@@ -170,10 +170,10 @@ html[data-sw-reduced-motion='true'] *, html[data-sw-reduced-motion='true'] *::be
 .verbind .links .knoop::after { right: -.6rem; }
 .verbind .rechts .knoop::after { left: -.6rem; }
 .verbind .knoop.is-gekozen { outline: 3px solid var(--sw-gold); outline-offset: 2px; }
-.verbind .knoop.is-verbonden { border-color: var(--sw-green); background: var(--sw-sage); }
-.verbind .knoop.is-verbonden::after { background: var(--sw-green); }
+.verbind .knoop.is-verbonden { border-color: #5b6f86; background: #eef2f7; }
+.verbind .knoop.is-verbonden::after { background: #5b6f86; border-color: #5b6f86; }
 .verbind svg.lijnen { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
-.verbind svg.lijnen line { stroke: var(--sw-green); stroke-width: 4; stroke-linecap: round; }
+.verbind svg.lijnen line { stroke: #5b6f86; stroke-width: 4; stroke-linecap: round; } /* neutraal: groen en rood pas na Controleer */
 .verbind svg.lijnen line.tijdelijk { stroke: var(--sw-gold); stroke-dasharray: 7 7; }
 .verbind svg.lijnen line.is-goed { stroke: var(--goed); }
 .verbind svg.lijnen line.is-fout { stroke: var(--fout); stroke-dasharray: 9 6; }
@@ -790,18 +790,20 @@ const ui = {
   // klaar(paren) krijgt { linksId: rechtsId }. Geeft { markeer(isJuist(l, r)) } om lijnen te kleuren.
   verbind(el, { links, rechts, klaar, knopIn = el, knopTekst = 'Controleer', start = {} }) {
     const w = document.createElement('div'); w.className = 'verbind';
-    const kol = (lijst, kant) => `<div class="kolom ${kant}">${lijst.map((x) => `<button type="button" class="knoop" data-kant="${kant}" data-id="${x.id}" aria-label="${swStrip(x.html)}">${x.html}</button>`).join('')}</div>`;
+    const kol = (lijst, kant) => `<div class="kolom ${kant}">${lijst.map((x) => `<button type="button" class="knoop" data-kant="${kant}" data-id="${x.id}" aria-label="${swStrip(x.html)}"><span>${x.html}</span></button>`).join('')}</div>`;
     w.innerHTML = `${kol(links, 'links')}<div aria-hidden="true"></div>${kol(rechts, 'rechts')}<svg class="lijnen" aria-hidden="true"></svg>`;
     el.append(w);
     const svg = w.querySelector('svg.lijnen');
     const paren = new Map();
-    let gekozen = null, vast = false, sleep = null, gesleept = false;
+    let gekozen = null, vast = false, sleep = null, gesleept = false, markering = null;
     const { knop, status } = swControleerKnop(knopIn, knopTekst);
     const knoop = (kant, id) => w.querySelector(`.knoop[data-kant="${kant}"][data-id="${CSS.escape(id)}"]`);
     const punt = (k) => { const r = k.getBoundingClientRect(), o = w.getBoundingClientRect(); return [(k.dataset.kant === 'links' ? r.right : r.left) - o.left, r.top + r.height / 2 - o.top]; };
     const lijn = (a, b, cls = '') => `<line class="${cls}" x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}"/>`;
     const teken = (extra = '') => {
       svg.innerHTML = [...paren].map(([l, r]) => lijn(punt(knoop('links', l)), punt(knoop('rechts', r))).replace('<line', `<line data-l="${l}" data-r="${r}"`)).join('') + extra;
+      // de kleuren na het antwoord blijven, ook als de lijnen opnieuw getekend worden (andere maat van het scherm)
+      if (markering) svg.querySelectorAll('line[data-l]').forEach((l) => l.classList.add(markering(l.dataset.l, l.dataset.r) ? 'is-goed' : 'is-fout'));
       const rechtsBezet = new Set(paren.values());
       w.querySelectorAll('.knoop').forEach((k) => k.classList.toggle('is-verbonden', k.dataset.kant === 'links' ? paren.has(k.dataset.id) : rechtsBezet.has(k.dataset.id)));
       const open = links.length - paren.size;
@@ -841,7 +843,7 @@ const ui = {
     opruimers.push(() => { removeEventListener('pointermove', beweeg); removeEventListener('pointerup', los); ro.disconnect(); });
     teken();
     knop.addEventListener('click', () => { vast = true; kies(null); teken(); klaar(Object.fromEntries(paren)); });
-    return { paren, markeer(isJuist) { svg.querySelectorAll('line[data-l]').forEach((l) => l.classList.add(isJuist(l.dataset.l, l.dataset.r) ? 'is-goed' : 'is-fout')); } };
+    return { paren, markeer(isJuist) { markering = isJuist; teken(); } };
   },
   // Sorteren: sleep elke kaart in de juiste bak (of tik een kaart en dan een bak). klaar(indeling) krijgt { kaartId: bakId }.
   sorteer(el, { kaarten, bakken, klaar, knopIn = el, knopTekst = 'Controleer', start = {} }) {
