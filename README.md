@@ -14,6 +14,8 @@ De regels voor een Schoolwijs-app staan in https://www.schoolwijs.be/llms.txt. G
   gh repo create mijn-app --template schoolwijs/template-app --private --clone
   ```
 
+  Maak je de repository in de org `schoolwijs`? Volg dan de naamgeving in het [org-profiel](https://github.com/schoolwijs/.github/blob/main/profile/README.md).
+
 - Zonder GitHub: download https://github.com/schoolwijs/template-app/archive/refs/heads/main.zip.
 
 Open daarna `app/index.html` in de browser. De demo werkt ook zonder Schoolwijs.
