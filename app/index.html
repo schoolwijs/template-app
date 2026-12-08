@@ -1,0 +1,1094 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sjabloon hero app</title>
+<!-- Schoolwijs SDK en UI-kit: alleen aanwezig in de Schoolwijs-speler. Zonder werkt de app gewoon (standalone). -->
+<script src="/_sdk/v1.js"></script>
+<!-- Lokale bibliotheken (klassieke scripts, werken ook vanaf file://). Laat weg wat je niet gebruikt.
+     Beschikbaar in _sjabloon/vendor/: interact.min.js (slepen) en three.iife.min.js (3D, window.THREE). -->
+<script src="./vendor/interact.min.js"></script>
+<style>
+/* ============================================================================
+   1. Terugval voor de Schoolwijs UI-kit (zelfde tokens als /_sdk/v1/theme.css)
+   ============================================================================ */
+:root {
+  --sw-bg: #f7f9f7; --sw-surface: #ffffff; --sw-ink: #263c36; --sw-muted: #6e7d76;
+  --sw-green: #366b52; --sw-deep: #28543e; --sw-line: #e3e9e3; --sw-pink: #e74d83;
+  --sw-gold: #df9e31; --sw-gold-ink: #7a4f00; --sw-gold-soft: #fff1cb; --sw-sage: #eaf0df;
+  --sw-lavender: #ece8f7; --sw-rose: #fbe6ee; --sw-radius: 22px; --sw-radius-sm: 14px;
+  --sw-shadow: 0 8px 28px #263c3610;
+  --sw-font-display: 'Nunito', system-ui, sans-serif;
+  --sw-font-body: 'DM Sans', system-ui, sans-serif;
+  /* app-eigen tokens */
+  --goed: #2f7d4f; --goed-zacht: #e3f1e6; --fout: #b4462b; --fout-zacht: #fde9e2; --blauw: #9fd3ee;
+  color-scheme: light;
+}
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--sw-bg); color: var(--sw-ink); font-family: var(--sw-font-body); line-height: 1.45; -webkit-font-smoothing: antialiased; }
+/* Digibord (≥1600×800) en de leesvoorkeur 'groot': alles 1,5× groter. Gebruik overal rem. */
+@media (min-width: 1600px) and (min-height: 800px) { html { font-size: 150%; } }
+html[data-sw-reading='large'] { font-size: 150%; }
+html[data-sw-reading='dyslexia'] { --sw-font-body: Verdana, 'DM Sans', system-ui, sans-serif; --sw-font-display: Verdana, 'Nunito', system-ui, sans-serif; letter-spacing: .04em; word-spacing: .12em; }
+html[data-sw-reduced-motion='true'] *, html[data-sw-reduced-motion='true'] *::before, html[data-sw-reduced-motion='true'] *::after { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+.sw-eyebrow { margin: 0; font: 800 .78rem/1.2 var(--sw-font-display); letter-spacing: .12em; text-transform: uppercase; color: var(--sw-green); }
+.sw-title { margin: .15em 0 .25em; font: 900 clamp(1.4rem, 3.2vw, 2.2rem)/1.1 var(--sw-font-display); color: var(--sw-ink); }
+.sw-card { background: var(--sw-surface); border: 1px solid var(--sw-line); border-radius: var(--sw-radius); box-shadow: var(--sw-shadow); padding: 1.25rem; }
+.sw-button { appearance: none; display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 3rem; padding: .8rem 1.4rem; border: 0; border-radius: 999px; background: var(--sw-deep); color: #fff; font: 800 1rem/1 var(--sw-font-display); cursor: pointer; transition: background .15s, transform .1s; }
+.sw-button:hover { background: var(--sw-green); }
+.sw-button:active { transform: translateY(1px); }
+.sw-button:disabled { opacity: .5; cursor: not-allowed; }
+.sw-button--secondary { background: var(--sw-surface); color: var(--sw-deep); box-shadow: inset 0 0 0 2px var(--sw-line); }
+.sw-button--secondary:hover { background: var(--sw-sage); }
+.sw-pill { display: inline-flex; align-items: center; gap: .35rem; margin: 0; padding: .3rem .8rem; border-radius: 999px; background: var(--sw-sage); color: var(--sw-deep); font: 800 .85rem/1.2 var(--sw-font-display); }
+.sw-tile { appearance: none; min-height: 3.5rem; padding: .6rem 1rem; border: 2px solid var(--sw-line); border-radius: 18px; background: var(--sw-surface); color: var(--sw-ink); font: 800 1.2rem/1.15 var(--sw-font-display); cursor: pointer; transition: border-color .15s, background .15s; }
+.sw-tile:hover { border-color: var(--sw-green); }
+.sw-tile[aria-pressed='true'] { border-color: var(--sw-green); background: var(--sw-sage); color: var(--sw-deep); }
+.sw-input { width: 100%; padding: .65rem .9rem; border: 2px solid var(--sw-line); border-radius: var(--sw-radius-sm); background: var(--sw-surface); color: var(--sw-ink); font: 700 1.35rem/1.2 var(--sw-font-display); }
+.sw-input:focus { outline: none; border-color: var(--sw-green); }
+:where(.sw-button, .sw-tile, .sw-input, a, button, input, select, textarea, [tabindex]):focus-visible { outline: 3px solid var(--sw-gold); outline-offset: 2px; }
+</style>
+<!-- In de speler neemt de officiële UI-kit de sw-*-klassen over (fonts inbegrepen). -->
+<link rel="stylesheet" href="/_sdk/v1/theme.css">
+<style>
+/* ============================================================================
+   2. Lay-out. Past zonder scrollen op 1920×870, 1366×550, 1024×610, 768×870
+      en 390×670. Geen vaste hoogtes: alles krimpt mee. Gebruik rem.
+   ============================================================================ */
+.app { height: 100%; max-width: 76rem; margin: 0 auto; padding: .6rem .9rem; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: .5rem; }
+.kop { min-width: 0; }
+.kop { display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-height: 2rem; }
+.kop .rechts { display: flex; gap: .4rem; align-items: center; min-width: 0; flex: 0 1 auto; }
+.kop .sw-eyebrow { min-width: 0; flex: 0 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kop .sw-pill { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.kop #voortgang { flex: none; }
+.scherm { min-height: 0; }
+
+/* startscherm */
+#start { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 1rem; }
+#start .uitleg { display: flex; flex-direction: column; gap: .6rem; min-height: 0; overflow: hidden; }
+#start .uitleg p { margin: 0; }
+#start .keuzes { display: flex; flex-direction: column; gap: .55rem; }
+#start .keuze-groep { display: flex; flex-wrap: wrap; gap: .45rem; align-items: center; }
+#start .keuze-label { flex-basis: 100%; margin: 0; font: 800 .78rem/1.2 var(--sw-font-display); letter-spacing: .06em; text-transform: uppercase; color: var(--sw-muted); }
+#start .acties { margin-top: auto; display: flex; gap: .6rem; flex-wrap: wrap; }
+.beeld { display: flex; align-items: center; justify-content: center; min-height: 0; overflow: hidden; }
+.beeld > svg { width: 100%; height: 100%; max-height: 100%; }
+
+/* oefenscherm: beeld links, vraag rechts (smal: beeld boven, vraag onder) */
+#oefen { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .9rem; height: 100%; }
+#oefen .stage { min-height: 0; display: flex; align-items: center; justify-content: center; padding: .75rem; overflow: hidden; position: relative; }
+#oefen .stage > svg { width: 100%; height: 100%; }
+#oefen .stage > canvas { width: 100% !important; height: 100% !important; display: block; }
+#oefen .paneel { min-height: 0; display: flex; flex-direction: column; gap: .6rem; overflow: hidden; }
+.vraag { margin: 0; font: 800 1.35rem/1.25 var(--sw-font-display); }
+.vraag-sub { margin: 0; color: var(--sw-muted); }
+.antwoord { display: flex; flex-direction: column; gap: .5rem; }
+.antwoord .rij { display: flex; gap: .5rem; }
+.antwoord .rij .sw-input { flex: 1; min-width: 0; }
+.keuzes-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: .5rem; }
+.keuzes-grid .sw-tile { text-align: left; display: flex; gap: .6rem; align-items: center; }
+.toets { flex: none; display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 8px; background: var(--sw-sage); color: var(--sw-deep); font: 800 .85rem/1 var(--sw-font-display); }
+.markeer-goed { border-color: var(--goed) !important; background: var(--goed-zacht) !important; }
+.markeer-fout { border-color: var(--fout) !important; background: var(--fout-zacht) !important; }
+
+/* slepen (interact.js) met klik/toetsenbord-alternatief */
+.sleepbaar { touch-action: none; user-select: none; cursor: grab; }
+.sleepbaar.is-gekozen { outline: 3px solid var(--sw-gold); outline-offset: 2px; }
+.sleepbaar.sleept { cursor: grabbing; z-index: 10; box-shadow: 0 10px 24px #263c3630; }
+.doel.is-boven { background: var(--sw-sage); border-color: var(--sw-green); }
+.kaarten { display: flex; flex-wrap: wrap; gap: .5rem; min-height: 3.2rem; }
+.kaart { min-width: 3.2rem; min-height: 3rem; padding: .4rem .8rem; border: 2px solid var(--sw-line); border-radius: 14px; background: var(--sw-surface); font: 800 1.25rem/1 var(--sw-font-display); color: var(--sw-ink); display: inline-flex; align-items: center; justify-content: center; }
+.vakken { display: flex; gap: .5rem; flex-wrap: wrap; }
+.vak { min-width: 4rem; min-height: 3.4rem; padding: .2rem; border: 2px dashed var(--sw-line); border-radius: 16px; display: inline-flex; align-items: center; justify-content: center; background: #fbfcfb; cursor: pointer; }
+.vak .kaart { border-style: solid; }
+
+/* feedback: na elk antwoord, met uitleg bij een fout */
+.feedback { border-radius: var(--sw-radius-sm); padding: .7rem 1rem; display: flex; flex-direction: column; gap: .35rem; animation: in .2s ease-out; }
+.feedback.is-goed { background: var(--goed-zacht); }
+.feedback.is-fout { background: var(--sw-gold-soft); }
+.feedback .titel { margin: 0; font: 900 1.15rem/1.2 var(--sw-font-display); }
+.feedback.is-goed .titel { color: var(--goed); }
+.feedback.is-fout .titel { color: var(--sw-gold-ink); }
+.feedback .tekst p { margin: 0 0 .3rem; }
+.feedback .tekst p:last-child { margin: 0; }
+.feedback .niveau { margin: 0; font-weight: 700; color: var(--sw-deep); }
+.paneel .volgende { margin-top: auto; align-self: flex-end; }
+@keyframes in { from { opacity: 0; transform: translateY(4px); } }
+
+/* uitgewerkt voorbeeld vóór nieuw materiaal */
+.voorbeeld { background: var(--sw-lavender); border-radius: var(--sw-radius-sm); padding: .8rem 1rem; }
+.voorbeeld ol { margin: .3rem 0 0; padding-left: 1.2rem; }
+
+/* einde */
+#einde { display: grid; place-items: center; text-align: center; }
+#einde .score { font: 900 2.4rem/1 var(--sw-font-display); color: var(--sw-green); margin: .4rem 0; }
+.niveaus { display: flex; flex-wrap: wrap; gap: .4rem; justify-content: center; margin-top: .6rem; }
+
+/* klasmodus (digibord): groter, geen persoonlijke XP */
+.is-klas .vraag { font-size: 1.8rem; }
+
+/* smal (< 800px): één kolom */
+@media (max-width: 799px) {
+  #start { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+  #start .beeld { order: -1; max-height: 28vh; }
+  #oefen { grid-template-columns: 1fr; grid-template-rows: minmax(0, .8fr) minmax(0, auto); }
+  .app { padding: .5rem .6rem; }
+  .sw-card { padding: .8rem; }
+  .vraag { font-size: 1.15rem; }
+}
+/* laag scherm (Chromebook): compacter */
+@media (max-height: 640px) {
+  .sw-card { padding: .75rem 1rem; }
+  .sw-title { font-size: 1.5rem; }
+  .sw-tile { min-height: 2.9rem; padding: .45rem .8rem; font-size: 1.05rem; }
+  .sw-button { min-height: 2.75rem; padding: .65rem 1.2rem; }
+}
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* >>> SJABLOON-COMPONENTEN (bijgewerkt door _tools/upgrade_motor.py; app-CSS hierbuiten) */
+/* opdracht op het beeld: zegt waar je iets doet (bv. "Verbind elk getal met zijn woord") */
+#oefen .stage:has(> .opdracht) { flex-direction: column; justify-content: flex-start; gap: .6rem; }
+.opdracht { margin: 0; display: flex; align-items: center; gap: .45rem; align-self: center; text-align: center; padding: .35rem .9rem; border-radius: 999px; background: var(--sw-sage); color: var(--sw-deep); font: 800 1rem/1.25 var(--sw-font-display); }
+.opdracht svg { flex: none; width: 1.1em; height: 1.1em; }
+.stage .opdracht + * { flex: 1 1 auto; min-height: 0; }
+
+/* Controleer-knop met status ("Nog 2 te verbinden") */
+.controleer-rij { display: flex; align-items: center; gap: .7rem; flex-wrap: wrap; }
+.controleer-rij .status { margin: 0; color: var(--sw-muted); font-size: .92rem; }
+
+/* verbinden: tik links en dan rechts, of sleep een lijn */
+.verbind { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(2.5rem, .5fr) minmax(0, 1fr); width: 100%; align-content: center; }
+.verbind .kolom { display: flex; flex-direction: column; justify-content: center; gap: .55rem; }
+.verbind .knoop { position: relative; display: flex; align-items: center; justify-content: center; text-align: center; min-height: 2.9rem; padding: .4rem .8rem; border: 2px solid var(--sw-line); border-radius: 14px; background: var(--sw-surface); font: 700 1.1rem/1.2 var(--sw-font-body); color: var(--sw-ink); cursor: pointer; touch-action: none; user-select: none; }
+.verbind .knoop::after { content: ''; position: absolute; top: 50%; width: .9rem; height: .9rem; margin-top: -.45rem; border-radius: 50%; background: var(--sw-surface); border: 3px solid var(--sw-green); }
+.verbind .links .knoop::after { right: -.6rem; }
+.verbind .rechts .knoop::after { left: -.6rem; }
+.verbind .knoop.is-gekozen { outline: 3px solid var(--sw-gold); outline-offset: 2px; }
+.verbind .knoop.is-verbonden { border-color: var(--sw-green); background: var(--sw-sage); }
+.verbind .knoop.is-verbonden::after { background: var(--sw-green); }
+.verbind svg.lijnen { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.verbind svg.lijnen line { stroke: var(--sw-green); stroke-width: 4; stroke-linecap: round; }
+.verbind svg.lijnen line.tijdelijk { stroke: var(--sw-gold); stroke-dasharray: 7 7; }
+.verbind svg.lijnen line.is-goed { stroke: var(--goed); }
+.verbind svg.lijnen line.is-fout { stroke: var(--fout); stroke-dasharray: 9 6; }
+
+/* sorteren in bakken */
+.sorteer { display: flex; flex-direction: column; gap: .7rem; width: 100%; }
+.sorteer .bron-bak { justify-content: center; padding: .3rem; border-radius: 14px; }
+.sorteer .bakken { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: .6rem; flex: 1 1 auto; min-height: 0; }
+.sorteer .bak { border: 2px dashed var(--sw-line); border-radius: 16px; padding: .45rem; display: flex; flex-direction: column; gap: .4rem; background: #fbfcfb; cursor: pointer; }
+.sorteer .bak-titel { margin: 0; text-align: center; font: 800 1.2rem/1.2 var(--sw-font-display); color: var(--sw-deep); }
+.sorteer .bak-inhoud { display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-start; gap: .35rem; min-height: 3rem; flex: 1 1 auto; }
+
+/* aantikken: woorden, getallen of stukken selecteren */
+.aantik { display: flex; flex-wrap: wrap; gap: .45rem; align-items: center; justify-content: center; }
+.aantik .stuk { min-height: 2.8rem; padding: .35rem .75rem; border: 2px solid var(--sw-line); border-radius: 12px; background: var(--sw-surface); font: 700 1.15rem/1.2 var(--sw-font-body); color: var(--sw-ink); cursor: pointer; }
+.aantik .stuk[aria-pressed='true'] { background: var(--sw-gold-soft); border-color: var(--sw-gold); }
+.markeer-gemist { border-color: var(--goed) !important; border-style: dashed !important; }
+.stage .aantik { gap: .6rem; }
+.stage .aantik .stuk { min-height: 3.4rem; padding: .45rem 1rem; font-size: 1.55rem; }
+.stage .kaart { font-size: 1.45rem; min-height: 3.2rem; }
+
+/* tip na een eerste fout antwoord */
+.feedback.is-tip { background: var(--sw-lavender); }
+.feedback.is-tip .titel { color: var(--sw-deep); }
+.tip-kader { margin: 0; padding: .5rem .85rem; border-radius: var(--sw-radius-sm); background: var(--sw-lavender); color: var(--sw-deep); }
+
+/* voorlezen en luisteren */
+.voorlees { flex: none; display: inline-grid; place-items: center; width: 2.4rem; height: 2.4rem; margin-right: .4rem; vertical-align: middle; border: 2px solid var(--sw-line); border-radius: 50%; background: var(--sw-surface); color: var(--sw-deep); cursor: pointer; }
+.voorlees svg { width: 1.2rem; height: 1.2rem; }
+.luister { display: inline-flex; align-items: center; gap: .6rem; }
+.luister .voorlees { width: 3.6rem; height: 3.6rem; margin: 0; border-color: var(--sw-green); }
+.luister .voorlees svg { width: 1.8rem; height: 1.8rem; }
+
+/* leesvoorkeur dyslexie: meer ruimte tussen letters, woorden en regels */
+html[data-sw-reading='dyslexia'] body { letter-spacing: .03em; word-spacing: .14em; }
+/* na het antwoord is de opdracht niet meer nodig: meer plaats voor het resultaat */
+#oefen:has(.feedback) .stage > .opdracht, #oefen:has(.feedback) .controleer-rij, #oefen:has(.feedback) .tip-kader { display: none; }
+/* compacter op kleine schermen */
+@media (max-width: 799px), (max-height: 640px) {
+  .verbind .kolom { gap: .35rem; }
+  .verbind .knoop { min-height: 2.4rem; padding: .25rem .6rem; font-size: 1rem; }
+  .sorteer { gap: .45rem; }
+  .sorteer .bak-inhoud { min-height: 2.6rem; }
+  .aantik .stuk, .stage .aantik .stuk { min-height: 2.5rem; padding: .25rem .6rem; font-size: 1.1rem; }
+  .stage .kaart { font-size: 1.2rem; min-height: 2.6rem; }
+  .sorteer .bak-titel { font-size: 1rem; }
+  .opdracht { font-size: .92rem; padding: .25rem .75rem; }
+}
+html[data-sw-reading='dyslexia'] .vraag, html[data-sw-reading='dyslexia'] .feedback, html[data-sw-reading='dyslexia'] .voorbeeld { line-height: 1.55; }
+/* Gsm: de titel (eyebrow) maakt plaats voor vaardigheid · niveau, die anders afgekapt wordt */
+@media (max-width: 799px) {
+  /* smal: het beeld krijgt alle vrije hoogte, het paneel wat het nodig heeft (.8fr liet lege ruimte in het paneel) */
+  #oefen { grid-template-rows: minmax(0, 1fr) minmax(0, auto); }
+}
+@media (max-width: 599px) {
+  .kop .sw-eyebrow { display: none; }
+  .kop .rechts { flex: 1 1 auto; justify-content: space-between; }
+}
+/* Controleer nog niet klaar: omlijnd in plaats van vaal (vaal leek "kapot"); de status zegt wat ontbreekt */
+.controleer-rij .sw-button:disabled { opacity: 1; background: var(--sw-surface); color: var(--sw-muted); box-shadow: inset 0 0 0 2px var(--sw-line); }
+.controleer-rij .status { color: var(--sw-ink); font-weight: 700; }
+/* <<< SJABLOON-COMPONENTEN */
+
+/* 2b. APP-SPECIFIEKE CSS: zet je eigen stijlen hieronder, met een app-prefix (bv. .bl-…) */
+</style>
+</head>
+<body>
+<main class="app">
+  <header class="kop">
+    <p class="sw-eyebrow" id="eyebrow">Sjabloon</p>
+    <div class="rechts"><p class="sw-pill" id="niveauPil" hidden></p><p class="sw-pill" id="voortgang" hidden></p></div>
+  </header>
+
+  <!-- 1. Start (alleen bij vrij oefenen): korte uitleg + keuze -->
+  <section class="scherm" id="start" hidden aria-labelledby="startTitel">
+    <div class="sw-card uitleg">
+      <h1 class="sw-title" id="startTitel">Titel</h1>
+      <div id="startTekst"></div>
+      <div class="keuzes" id="startKeuzes" role="group" aria-label="Kies"></div>
+      <div class="acties"><button class="sw-button" id="startKnop" type="button">Start</button></div>
+    </div>
+    <div class="sw-card beeld" id="startBeeld" aria-hidden="true"></div>
+  </section>
+
+  <!-- 2. Oefenen: beeld + vraag/antwoord/feedback -->
+  <section class="scherm" id="oefen" hidden aria-label="Oefenen">
+    <div class="sw-card stage" id="stage"></div>
+    <div class="sw-card paneel" id="paneel" aria-live="polite"></div>
+  </section>
+
+  <!-- 3. Einde (de speler toont daarna zelf de resultaatkaart met 'Nog eens') -->
+  <section class="scherm" id="einde" hidden aria-labelledby="eindeTitel">
+    <div class="sw-card">
+      <p class="sw-eyebrow">Reeks klaar</p>
+      <h1 class="sw-title" id="eindeTitel">Goed geoefend!</h1>
+      <p class="score" id="eindeScore"></p>
+      <div id="eindeTekst"></div>
+      <div class="niveaus" id="eindeNiveaus"></div>
+    </div>
+  </section>
+</main>
+
+<!-- Alle sleutels die de code gebruikt. Moet exact overeenkomen met schoolwijs.json (de checker controleert dit). -->
+<script type="application/json" id="sw-sleutels">
+{
+  "skills": ["vergelijken", "ordenen", "koppelen", "sorteren", "aantikken"],
+  "errorTypes": ["kleinste-gekozen", "volgorde-omgekeerd", "paar-verwisseld", "eerste-cijfer", "grens-meegeteld", "andere"],
+  "milestones": ["vergelijken-niveau-3", "ordenen-beheerst", "foutloze-vijf"],
+  "settings": ["skills", "aantal", "startNiveau", "voorlezen"]
+}
+</script>
+
+<script type="module">
+/* ============================================================================
+   3. APP-SPECIFIEK: vervang dit blok. De motor (deel 4) regelt adaptiviteit,
+   herhaling, feedback, evidence, mijlpalen, voortgang, klasmodus en testmodi.
+   Verplicht: titel, intro, skills, niveaus, maakItem, itemVanId, toon, beoordeel,
+   juistAntwoord, foutAntwoord. Optioneel: eyebrow, keuzes (+label per groep),
+   standaard, skillLabel, startBeeld, voorbeeld (→ {stage, html, na?(ctx)}),
+   naAntwoord(item, respons, oordeel, {stage, paneel, juist, el, klas}) voor app-eigen
+   reacties na het antwoord (oplossing tonen, knoppen verbergen), mijlpalen,
+   eindeTekst, kiesSkill. Zie Hero Apps/Bouwgids.md.
+   Gebruik voor eigen CSS-klassen een app-prefix (bv. .bl-…) tegen botsingen.
+   ============================================================================ */
+const VAARDIGHEID = { vergelijken: 'Vergelijken', ordenen: 'Ordenen', koppelen: 'Koppelen', sorteren: 'Sorteren', aantikken: 'Aantikken' };
+const MAX = [0, 20, 100, 1000]; // bereik per niveau
+const getal = (rnd, n) => 1 + Math.floor(rnd() * (MAX[n] - 1));
+const WOORD = ['nul', 'een', 'twee', 'drie', 'vier', 'vijf', 'zes', 'zeven', 'acht', 'negen', 'tien', 'elf', 'twaalf', 'dertien', 'veertien', 'vijftien', 'zestien', 'zeventien', 'achttien', 'negentien', 'twintig'];
+const uniek = (rnd, n, maak) => { const s = new Set(); let i = 0; while (s.size < n && i++ < 500) s.add(maak()); return [...s]; };
+const paren = (tekst) => Object.fromEntries(tekst.split(' ').filter(Boolean).map((x) => x.split('=')));
+const alsTekst = (obj) => Object.entries(obj).map(([k, v]) => `${k}=${v}`).sort().join(' ');
+const kaartSvg = (a, b, markeer) => `<svg viewBox="0 0 200 120" role="img" aria-label="${a} en ${b}"><rect x="10" y="20" width="80" height="80" rx="16" fill="${markeer === a ? '#e3f1e6' : '#eaf0df'}"/><text x="50" y="70" font-size="${a > 99 ? 28 : 36}" text-anchor="middle" font-weight="800" fill="#28543e">${a}</text><rect x="110" y="20" width="80" height="80" rx="16" fill="${markeer === b ? '#e3f1e6' : '#eaf0df'}"/><text x="150" y="70" font-size="${b > 99 ? 28 : 36}" text-anchor="middle" font-weight="800" fill="#28543e">${b}</text></svg>`;
+
+const OEFENING = {
+  titel: 'Sjabloon: getallen',
+  eyebrow: 'Sjabloon',
+  intro: '<p>Kiezen, slepen, verbinden, sorteren en aantikken. Fout? Dan krijg je eerst een tip.</p>',
+  // Keuzes op het startscherm bij vrij oefenen (sleutels = settings in het manifest). label = kopje van de groep.
+  keuzes: [
+    { setting: 'skills', label: 'Wat oefen je?', meervoud: true, opties: Object.entries(VAARDIGHEID).map(([value, label]) => ({ value, label })) },
+  ],
+  standaard: { skills: Object.keys(VAARDIGHEID), aantal: 10 },
+  // Vaardigheden in leerlijnvolgorde en het aantal niveaus per vaardigheid.
+  skills: Object.keys(VAARDIGHEID),
+  niveaus: 3,
+  skillLabel: (s) => VAARDIGHEID[s],
+  startBeeld: () => kaartSvg(7, 12),
+  // Uitgewerkt voorbeeld bij nieuw materiaal. Toon ook HOE de bediening werkt.
+  voorbeeld(skill, niveau) {
+    const ex = {
+      vergelijken: { stage: kaartSvg(48, 84, 84), html: `<div class="voorbeeld"><strong>Zo vergelijk je: 48 of 84?</strong><ol><li>Kijk eerst naar het hoogste rangcijfer: 4 T en 8 T.</li><li>8 T is meer dan 4 T, dus <strong>84 is groter</strong>. Tik dan op 84.</li></ol></div>` },
+      ordenen: { stage: '<svg viewBox="0 0 240 80"><g font-weight="800" font-size="28" fill="#28543e" text-anchor="middle"><text x="40" y="50">12</text><text x="120" y="50">35</text><text x="200" y="50">71</text></g><path d="M60 62 h40 M140 62 h40" stroke="#2f7d4f" stroke-width="4"/></svg>', html: '<div class="voorbeeld"><strong>Zo orden je: van klein naar groot</strong><ol><li>Zoek het kleinste getal en sleep het naar het eerste vak.</li><li>Zoek dan het kleinste van wat overblijft, enzovoort.</li></ol></div>' },
+      koppelen: { stage: '<svg viewBox="0 0 240 90"><g font-weight="800" font-size="22" fill="#28543e"><text x="20" y="35">7</text><text x="20" y="75">3</text><text x="150" y="35">drie</text><text x="150" y="75">zeven</text></g><path d="M45 28 L140 70 M45 68 L140 30" stroke="#2f7d4f" stroke-width="4"/></svg>', html: '<div class="voorbeeld"><strong>Zo verbind je</strong><ol><li>Tik op een getal links, dan op het woord rechts. Er komt een lijn.</li><li>Fout verbonden? Tik er nog eens op en kies opnieuw.</li></ol></div>' },
+      sorteren: { stage: '<svg viewBox="0 0 240 90"><g font-weight="800" font-size="22" fill="#28543e" text-anchor="middle"><text x="60" y="30">even</text><text x="180" y="30">oneven</text><text x="60" y="70">14</text><text x="180" y="70">7</text></g></svg>', html: '<div class="voorbeeld"><strong>Zo sorteer je: even of oneven?</strong><ol><li>Kijk alleen naar het <strong>laatste cijfer</strong>: 14 eindigt op 4, dat is even.</li><li>Sleep de kaart naar de bak (of tik de kaart en dan de bak).</li></ol></div>' },
+      aantikken: { stage: '<svg viewBox="0 0 240 70"><g font-weight="800" font-size="24" text-anchor="middle"><text x="40" y="45" fill="#6e7d76">8</text><text x="120" y="45" fill="#28543e">15</text><text x="200" y="45" fill="#6e7d76">10</text></g><rect x="96" y="15" width="48" height="42" rx="10" fill="none" stroke="#df9e31" stroke-width="4"/></svg>', html: '<div class="voorbeeld"><strong>Zo tik je aan: groter dan 10</strong><ol><li>Vergelijk elk getal met 10. 15 is groter: tik het aan.</li><li>10 zelf is <em>niet</em> groter dan 10.</li></ol></div>' },
+    };
+    return ex[skill] ?? null;
+  },
+  // Maak een nieuw item voor deze vaardigheid op dit niveau (gebruik rnd, nooit Math.random).
+  maakItem(skill, n, rnd) {
+    if (skill === 'vergelijken') { const a = getal(rnd, n); let b = getal(rnd, n); if (b === a) b = a + 1; return this.itemVanId(`v${n}-${a}-${b}`); }
+    if (skill === 'ordenen') return this.itemVanId(`o${n}-${uniek(rnd, n + 2, () => getal(rnd, n)).join('-')}`);
+    if (skill === 'koppelen') return this.itemVanId(`k${n}-${uniek(rnd, n + 2, () => 1 + Math.floor(rnd() * (n === 1 ? 10 : 20))).join('-')}`);
+    if (skill === 'sorteren') return this.itemVanId(`s${n}-${uniek(rnd, n + 3, () => getal(rnd, n)).join('-')}`);
+    const grens = [0, 10, 50, 500][n];
+    const rest = uniek(rnd, 5, () => getal(rnd, n)).filter((x) => x !== grens).slice(0, 4);
+    if (!rest.some((x) => x > grens)) rest[0] = grens + 1 + Math.floor(rnd() * 5);
+    return this.itemVanId(`a${n}-${grens}-${[...rest, grens].sort((x, y) => (x * 7) % 11 - (y * 7) % 11).join('-')}`);
+  },
+  // Een item opnieuw opbouwen uit zijn id (voor herhaling over sessies heen).
+  itemVanId(id) {
+    const [kop, ...rest] = id.split('-'); const soort = kop[0], niveau = Number(kop.slice(1)); const g = rest.map(Number);
+    if (!niveau || g.some(isNaN)) return null;
+    if (soort === 'v' && g.length === 2) return { id, skill: 'vergelijken', niveau, a: g[0], b: g[1], juist: String(Math.max(...g)) };
+    if (soort === 'o') return { id, skill: 'ordenen', niveau, getallen: g, juist: [...g].sort((x, y) => x - y).join(' ') };
+    if (soort === 'k') return { id, skill: 'koppelen', niveau, getallen: g, juist: alsTekst(Object.fromEntries(g.map((x) => [x, WOORD[x]]))) };
+    if (soort === 's') return { id, skill: 'sorteren', niveau, getallen: g, juist: alsTekst(Object.fromEntries(g.map((x) => [x, x % 2 ? 'oneven' : 'even']))) };
+    if (soort === 'a') { const [grens, ...getallen] = g; return { id, skill: 'aantikken', niveau, grens, getallen, juist: getallen.filter((x) => x > grens).sort((x, y) => x - y).join(' ') }; }
+    return null;
+  },
+  // Toon de vraag. Vraag (wat) in het paneel; bij een bediening op het beeld ook een opdracht (hoe) op het beeld.
+  toon(item, { stage, paneel, ui, antwoord, vorige }) {
+    if (item.skill === 'vergelijken') {
+      stage.innerHTML = kaartSvg(item.a, item.b);
+      ui.vraag(paneel, 'Welk getal is het grootst?');
+      ui.keuzes(paneel, [String(item.a), String(item.b)], antwoord);
+    } else if (item.skill === 'ordenen') {
+      stage.innerHTML = '<svg viewBox="0 0 240 120" aria-hidden="true"><path d="M20 90 L220 90" stroke="#e3e9e3" stroke-width="10" stroke-linecap="round"/><path d="M200 70 l20 20 l-20 20" fill="none" stroke="#9fb9a9" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><text x="20" y="60" font-size="22" font-weight="800" fill="#6e7d76">klein</text><text x="220" y="60" font-size="22" font-weight="800" fill="#6e7d76" text-anchor="end">groot</text></svg>';
+      ui.vraag(paneel, 'Sleep de getallen van klein naar groot.', 'Of tik een getal en dan een vak.');
+      ui.ordenen(paneel, item.getallen.map(String), (volgorde) => antwoord(volgorde.join(' ')), { start: vorige?.split(' ') });
+    } else if (item.skill === 'koppelen') {
+      ui.vraag(paneel, 'Welk woord hoort bij welk getal?');
+      ui.opdracht(stage, 'Verbind elk getal met zijn woord');
+      const woorden = [...item.getallen].sort((x, y) => WOORD[x].localeCompare(WOORD[y]));
+      this._v = ui.verbind(stage, { links: item.getallen.map((x) => ({ id: String(x), html: String(x) })), rechts: woorden.map((x) => ({ id: WOORD[x], html: WOORD[x] })), knopIn: paneel, start: vorige && paren(vorige), klaar: (p) => antwoord(alsTekst(p)) });
+    } else if (item.skill === 'sorteren') {
+      ui.vraag(paneel, 'Is het getal even of oneven?');
+      ui.opdracht(stage, 'Sleep elke kaart in de juiste bak');
+      this._s = ui.sorteer(stage, { kaarten: item.getallen.map((x) => ({ id: String(x), html: String(x) })), bakken: [{ id: 'even', html: 'even' }, { id: 'oneven', html: 'oneven' }], knopIn: paneel, start: vorige && paren(vorige), klaar: (p) => antwoord(alsTekst(p)) });
+    } else {
+      ui.vraag(paneel, `Welke getallen zijn groter dan ${item.grens}?`);
+      ui.opdracht(stage, `Tik alle getallen groter dan ${item.grens} aan`);
+      this._a = ui.aantik(stage, { stukken: item.getallen.map((x) => ({ id: String(x), html: String(x) })), knopIn: paneel, start: vorige?.split(' '), klaar: (ids) => antwoord(ids.map(Number).sort((x, y) => x - y).join(' ')) });
+    }
+  },
+  // Beoordeel (zuiver: geen DOM). Bij een fout ALTIJD uitleg; optioneel een tip voor de tweede kans (geen antwoord verklappen!).
+  beoordeel(item, respons) {
+    if (item.skill === 'vergelijken') {
+      if (respons === item.juist) return { correct: true, uitleg: `${item.juist} is groter.` };
+      return { correct: false, errorType: 'kleinste-gekozen', tip: 'Kijk eerst naar het aantal cijfers, en dan naar het eerste cijfer van elk getal.', uitleg: `<p>Je koos het kleinste getal.</p><p>Vergelijk eerst het hoogste rangcijfer: ${item.juist} is groter dan ${respons}.</p>` };
+    }
+    if (item.skill === 'ordenen') {
+      const r = respons.split(' '), j = item.juist.split(' ');
+      const goed = r.filter((x, i) => x === j[i]).length;
+      if (goed === j.length) return { correct: true, uitleg: `Juist: ${j.join(' < ')}.` };
+      const omgekeerd = r.join(' ') === [...j].reverse().join(' ');
+      return { score: goed / j.length, errorType: omgekeerd ? 'volgorde-omgekeerd' : 'andere', tip: omgekeerd ? 'Welk getal is het <strong>kleinste</strong>? Dat komt vooraan.' : 'Zoek eerst het kleinste getal. Staat het vooraan?', uitleg: omgekeerd ? `<p>Je ordende van groot naar klein.</p><p>Begin met het kleinste: ${j.join(' < ')}.</p>` : `<p>${goed} van de ${j.length} staan op hun plaats.</p><p>Juist is ${j.join(' < ')}: zoek telkens het kleinste getal dat overblijft.</p>` };
+    }
+    if (item.skill === 'koppelen' || item.skill === 'sorteren') {
+      const r = paren(respons), j = paren(item.juist), sleutels = Object.keys(j);
+      const fout = sleutels.filter((k) => r[k] !== j[k]);
+      if (!fout.length) return { correct: true, uitleg: 'Alles juist!' };
+      if (item.skill === 'koppelen') return { score: 1 - fout.length / sleutels.length, errorType: 'paar-verwisseld', tip: 'Lees elk woord hardop en tel mee op je vingers.', uitleg: `<p>${fout.map((k) => `${k} is <strong>${j[k]}</strong>`).join(', ')}.</p>` };
+      return { score: 1 - fout.length / sleutels.length, errorType: 'eerste-cijfer', tip: 'Kijk alleen naar het <strong>laatste</strong> cijfer van elk getal.', uitleg: `<p>${fout.map((k) => `${k} eindigt op ${k.slice(-1)}: <strong>${j[k]}</strong>`).join('; ')}.</p><p>Even getallen eindigen op 0, 2, 4, 6 of 8.</p>` };
+    }
+    if (respons === item.juist) return { correct: true, uitleg: `Juist: ${item.juist.split(' ').join(', ')}.` };
+    const r = respons.split(' ').filter(Boolean);
+    const grensMee = r.includes(String(item.grens));
+    return { score: 0, errorType: grensMee ? 'grens-meegeteld' : 'andere', tip: grensMee ? `Is ${item.grens} groter dan ${item.grens}?` : `Vergelijk elk getal met ${item.grens}, één voor één.`, uitleg: `<p>${grensMee ? `${item.grens} is niet groter dan zichzelf. ` : ''}Groter dan ${item.grens}: <strong>${item.juist.split(' ').join(', ')}</strong>.</p>` };
+  },
+  // Na het antwoord (ook in de testmodi): kleur verbindingen, kaarten en stukken.
+  naAntwoord(item) {
+    const j = paren(item.juist);
+    if (item.skill === 'koppelen') this._v?.markeer((l, r) => j[l] === r);
+    if (item.skill === 'sorteren') this._s?.markeer((k, b) => j[k] === b);
+    if (item.skill === 'aantikken') this._a?.markeer((id) => Number(id) > item.grens);
+  },
+  // Voor de automatische test (?shot=…): een juist en een typisch fout antwoord (zelfde vorm als de respons).
+  juistAntwoord: (item) => item.juist,
+  foutAntwoord(item) {
+    if (item.skill === 'vergelijken') return String(Math.min(item.a, item.b));
+    if (item.skill === 'ordenen') return item.juist.split(' ').reverse().join(' ');
+    if (item.skill === 'koppelen') { const g = item.getallen; return alsTekst(Object.fromEntries(g.map((x, i) => [x, WOORD[g[(i + 1) % g.length]]]))); }
+    if (item.skill === 'sorteren') return alsTekst(Object.fromEntries(item.getallen.map((x) => [x, Number(String(x)[0]) % 2 ? 'oneven' : 'even'])));
+    return item.getallen.filter((x) => x >= item.grens).sort((x, y) => x - y).join(' ');
+  },
+  // Mijlpalen (2–5): wat de leerling nu kan. Nooit snelheid of aantal keer spelen.
+  mijlpalen: [
+    { id: 'vergelijken-niveau-3', check: (s) => s.model.vergelijken?.niveau >= 3 },
+    { id: 'ordenen-beheerst', check: (s) => s.model.ordenen?.beheerst },
+    { id: 'foutloze-vijf', check: (s) => s.reeksJuist >= 5 },
+  ],
+};
+
+/* ============================================================================
+   4. MOTOR. Niet aanpassen tenzij nodig (verbeteringen terug naar _sjabloon).
+   Adaptief leren:
+   - leerlingmodel per vaardigheid {niveau, reeks, foutReeks, juist, fout, beheerst},
+     bewaard via sw.storage ('model') over sessies heen (niet in klasmodus)
+   - 2× na elkaar juist (eerste poging) → niveau omhoog; 2× na elkaar fout → niveau omlaag
+   - snelle instap: een vaardigheid zonder voorgeschiedenis stijgt na 1× juist, tot de eerste fout
+   - nieuw niveau → eerst een uitgewerkt voorbeeld (tijdens de snelle instap enkel op niveau 1)
+   - eerste poging fout en de app heeft een tip → eerst de tip en een tweede kans, dan pas de uitleg
+   - fout item komt terug na 3 andere vragen (max 2×) en vooraan in de volgende sessie
+   - eerst apart, dan gemengd: een nieuwe vaardigheid krijgt een blok tot de leerling ze apart kan
+     (niveau 2); daarna mengen de vaardigheden, zwakste eerst, nooit 3× na elkaar dezelfde
+   ============================================================================ */
+const OMHOOG = 2, OMLAAG = 2, BEHEERST = 3, TERUG_NA = 3, MAX_TERUG = 2;
+const $ = (id) => document.getElementById(id);
+const html = document.documentElement;
+const PARAMS = new URLSearchParams(location.search);
+const SHOT = PARAMS.get('shot'); // start|voorbeeld|vraag|feedback (tip of uitleg)|uitleg|einde|autoplay
+const SHOT_SKILL = PARAMS.get('skill'); // testmodi: forceer een vaardigheid, bv. ?shot=vraag&skill=ordenen
+const SHOT_NIVEAU = Number(PARAMS.get('niveau')) || 0; // testmodi: forceer een niveau
+const SW_SNELLE_INSTAP = (OEFENING.snelleInstap ?? true) && SHOT !== 'voorbeeld'; // shot=voorbeeld toont elk niveau
+const SHOT_ITEM = PARAMS.get('item'); // testmodi: toon precies dit item (via OEFENING.itemVanId), bv. &item=o2-3-2-54-63
+// testmodi: overschrijf instellingen, bv. &set.stroom=b of &set.skills=["ordenen"] (JSON of tekst)
+const SHOT_SET = Object.fromEntries([...PARAMS].filter(([k]) => k.startsWith('set.')).map(([k, v]) => { try { return [k.slice(4), JSON.parse(v)]; } catch { return [k.slice(4), v]; } }));
+const SLEUTELS = JSON.parse($('sw-sleutels').textContent);
+const log = (window.__swLog = []);
+const fouten = [];
+
+function registreerFout(msg) {
+  fouten.push(String(msg).slice(0, 300));
+  html.dataset.swErrors = String(fouten.length);
+  html.dataset.swErrorList = JSON.stringify(fouten.slice(0, 5));
+}
+window.addEventListener('error', (e) => registreerFout(e.message));
+window.addEventListener('unhandledrejection', (e) => registreerFout(e.reason?.message ?? e.reason));
+html.dataset.swErrors = '0';
+
+function meetOverloop() {
+  const meet = () => {
+    const over = html.scrollHeight > innerHeight + 2 || html.scrollWidth > innerWidth + 2;
+    html.dataset.swOverflow = String(over);
+  };
+  meet();
+  requestAnimationFrame(meet);
+}
+addEventListener('resize', meetOverloop);
+
+function maakRnd(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
+const rnd = maakRnd(SHOT ? 12345 : Date.now());
+
+// Standalone-stub met dezelfde vorm als de SDK (als /_sdk/v1.js niet laadt, bv. vanaf file://).
+function stub() {
+  const geheugen = new Map();
+  const leeg = { xp: 0, total: 0, capped: false };
+  const meld = (m, p) => { log.push({ m, p }); console.info('[standalone]', m, p ?? ''); };
+  let n = 0, juist = 0;
+  return {
+    context: { protocol: 1, app: { id: 'standalone', version: '0', title: document.title }, mode: 'standalone', locale: 'nl-BE', learner: null, assignment: null, subject: null, settings: {}, preferences: { sound: true, reducedMotion: false, reading: 'default', readAloud: false } },
+    ready: () => meld('ready'), progress: (d, t) => meld('progress', { d, t }), exit: () => meld('exit'),
+    choose: async () => null, on: () => () => {},
+    evidence: {
+      answer: async (a) => { n++; if (a.correct || a.score === 1) juist++; meld('answer', a); return { reward: leeg }; },
+      milestone: async (id) => { meld('milestone', id); return { reward: leeg, first: true }; },
+      complete: async (c) => { meld('complete', c); return { reward: leeg, summary: { answered: n, correct: juist, score: c?.score ?? null, max: c?.max ?? null, xp: 0 } }; },
+    },
+    storage: { get: async (k) => geheugen.get(k) ?? null, set: async (k, v) => void geheugen.set(k, v), remove: async (k) => void geheugen.delete(k), keys: async () => [...geheugen.keys()] },
+  };
+}
+async function verbind() {
+  if (window.Schoolwijs) { try { return await window.Schoolwijs.connect(); } catch (e) { console.warn('Schoolwijs:', e); } }
+  return stub();
+}
+
+const sw = await verbind();
+const ctx = sw.context;
+const klas = ctx.mode === 'classroom';
+const opdracht = Boolean(ctx.assignment);
+const bewaren = !klas && ctx.mode !== 'preview' && !SHOT;
+if (klas) html.classList.add('is-klas');
+const swRustig = () => !!SHOT || verminderdeBeweging(); // geen animaties in testmodi of bij verminderde beweging
+const verminderdeBeweging = () => html.dataset.swReducedMotion === 'true' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ---------- Evidence (valideert sleutels tegen sw-sleutels) ----------
+function controleerSleutel(soort, k) { if (!SLEUTELS[soort].includes(k)) registreerFout(`Onbekende ${soort}-sleutel: ${k}`); }
+const kort = (s) => String(s ?? '').replace(/<[^>]*>/g, '').slice(0, 200);
+async function meldAntwoord(a) {
+  (a.skills ?? []).forEach((k) => controleerSleutel('skills', k));
+  if (a.errorType) controleerSleutel('errorTypes', a.errorType);
+  const input = { item: String(a.item).slice(0, 64), skills: a.skills, response: kort(a.response), expected: kort(a.expected), ms: a.ms };
+  if (typeof a.score === 'number') input.score = Math.max(0, Math.min(1, a.score)); else input.correct = Boolean(a.correct);
+  if (a.errorType) input.errorType = a.errorType;
+  if (a.hints) input.hints = a.hints;
+  try { return await sw.evidence.answer(input); } catch (e) { console.warn('evidence.answer', e); }
+}
+const behaald = new Set();
+async function meldMijlpaal(id) {
+  if (behaald.has(id)) return;
+  behaald.add(id); controleerSleutel('milestones', id);
+  try { await sw.evidence.milestone(id); } catch (e) { console.warn('evidence.milestone', e); }
+}
+let afgerond = false;
+async function meldKlaar(score, max) {
+  if (afgerond) return; // precies één keer
+  afgerond = true; html.dataset.swComplete = '1';
+  try { return await sw.evidence.complete(klas ? {} : { score, max }); } catch (e) { console.warn('evidence.complete', e); }
+}
+
+// ---------- Leerlingmodel (adaptief) ----------
+const N = OEFENING.niveaus ?? 1;
+let model = {};
+async function laadModel() {
+  if (!bewaren) return {};
+  try { const m = await sw.storage.get('model'); return m && typeof m === 'object' ? m : {}; } catch { return {}; }
+}
+function ms(skill) {
+  return (model[skill] ??= { niveau: Math.min(N, Math.max(1, Number(instellingen().startNiveau) || 1)), reeks: 0, foutReeks: 0, juist: 0, fout: 0, beheerst: false, gezien: [], instap: SW_SNELLE_INSTAP });
+}
+async function bewaar() {
+  if (!bewaren) return;
+  try { await sw.storage.set('model', model); await sw.storage.set('herhaal', [...new Set(state.foutIds)].slice(-20)); } catch (e) { console.warn('storage', e); }
+}
+function updateModel(item, juist, eerstePoging) {
+  const m = ms(item.skill);
+  const melding = [];
+  if (!eerstePoging) return melding; // herkansingen sturen het niveau niet
+  if (juist) {
+    m.juist++; m.reeks++; m.foutReeks = 0;
+    if ((m.reeks >= OMHOOG || m.instap) && m.niveau < N) { m.niveau++; m.reeks = 0; melding.push(`Sterk! Je gaat naar niveau ${m.niveau}.`); }
+    else if (m.niveau === N && m.reeks >= BEHEERST && !m.beheerst) { m.beheerst = true; melding.push(`Je beheerst ${OEFENING.skillLabel?.(item.skill) ?? item.skill}!`); }
+  } else {
+    m.fout++; m.reeks = 0; m.foutReeks++; m.instap = false;
+    if (m.foutReeks >= OMLAAG && m.niveau > 1) { m.niveau--; m.foutReeks = 0; melding.push(`We oefenen even op niveau ${m.niveau}.`); }
+  }
+  return melding;
+}
+function gekozenSkills() {
+  const s = instellingen().skills;
+  const lijst = (Array.isArray(s) && s.length ? s : OEFENING.skills).filter((k) => OEFENING.skills.includes(k));
+  return lijst.length ? lijst : OEFENING.skills;
+}
+// "Kan de leerling deze vaardigheid apart?" Pas dan mengen we ze met andere (llms.txt: wissel soorten vragen af zodra de leerling ze apart kan).
+function swKanApart(s) { const m = ms(s); return m.beheerst || (N > 1 ? m.niveau >= 2 : m.juist >= OMHOOG); }
+function kiesSkill() {
+  if (SHOT && SHOT_SKILL && OEFENING.skills.includes(SHOT_SKILL) && SHOT !== 'autoplay' && SHOT !== 'einde') return SHOT_SKILL;
+  if (OEFENING.kiesSkill) return OEFENING.kiesSkill({ model, skills: gekozenSkills(), rnd, geschiedenis: state.geschiedenis });
+  const lijst = gekozenSkills();
+  // vrijgegeven: de eerste, of de vorige in de leerlijn staat op niveau ≥ 2 (of de leerkracht koos ze expliciet)
+  const expliciet = Array.isArray(instellingen().skills) && opdracht;
+  const vrij = lijst.filter((s, i) => expliciet || i === 0 || swKanApart(lijst[i - 1]));
+  // eerst apart: een vrijgegeven vaardigheid die de leerling nog niet apart kan, krijgt een blok (max. 6 na elkaar)
+  const blok = vrij.find((s) => !swKanApart(s) && !(state.geschiedenis.length >= 6 && state.geschiedenis.slice(-6).every((x) => x === s)));
+  if (blok) return blok;
+  // dan gemengd
+  const laatste = state.geschiedenis.slice(-2);
+  let kandidaten = vrij.filter((s) => !(laatste.length === 2 && laatste.every((x) => x === s)));
+  if (!kandidaten.length) kandidaten = vrij;
+  const gewicht = (s) => ms(s).niveau + (ms(s).beheerst ? N : 0) + rnd() * 0.9;
+  return kandidaten.reduce((a, b) => (gewicht(b) < gewicht(a) ? b : a));
+}
+
+// ---------- Voorlezen (voorkeur readAloud of instelling 'voorlezen') en luisteren ----------
+const SW_LUIDSPREKER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+const swKanSpreken = () => 'speechSynthesis' in window && html.dataset.swSound !== 'false';
+const swVoorlezen = () => swKanSpreken() && (ctx.preferences?.readAloud === true || instellingen().voorlezen === true);
+const swPlat = (h) => { const d = document.createElement('div'); d.innerHTML = h; return d.textContent.replace(/\s+/g, ' ').trim(); };
+function swSpreek(tekst, taal = OEFENING.taal ?? 'nl-BE') {
+  if (!swKanSpreken()) return false;
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(tekst); u.lang = taal; u.rate = 0.9;
+    const stem = speechSynthesis.getVoices().find((v) => v.lang.replace('_', '-').toLowerCase() === taal.toLowerCase()) ?? speechSynthesis.getVoices().find((v) => v.lang.toLowerCase().startsWith(taal.slice(0, 2).toLowerCase()));
+    if (stem) u.voice = stem;
+    speechSynthesis.speak(u);
+    return true;
+  } catch { return false; }
+}
+
+// ---------- UI-hulpjes voor OEFENING.toon ----------
+let toetsKeuze = null;
+const opruimers = [];
+const swStrip = (h) => swPlat(String(h)).replace(/"/g, '&quot;');
+// Controleer-knop met een status die zegt wat er nog ontbreekt ("Nog 2 te verbinden").
+function swControleerKnop(waar, tekst = 'Controleer') {
+  const rij = document.createElement('div'); rij.className = 'controleer-rij';
+  rij.innerHTML = `<button class="sw-button" type="button" disabled>${tekst}</button><p class="status" aria-live="polite"></p>`;
+  waar.append(rij);
+  return { knop: rij.querySelector('button'), status: (t) => { rij.querySelector('.status').textContent = t ?? ''; } };
+}
+const ui = {
+  // Controleer-knop met status, voor eigen interacties: const { knop, status } = ui.controleerKnop(paneel)
+  controleerKnop: swControleerKnop,
+  // De vraag (wat). Met voorlezen aan staat er een luidspreker voor.
+  vraag(el, tekst, sub, { taal } = {}) {
+    const h = document.createElement('p'); h.className = 'vraag'; h.innerHTML = tekst; el.append(h);
+    if (sub) { const s = document.createElement('p'); s.className = 'vraag-sub'; s.innerHTML = sub; el.append(s); }
+    if (swVoorlezen()) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'voorlees'; b.setAttribute('aria-label', 'Lees de vraag voor'); b.innerHTML = SW_LUIDSPREKER;
+      b.addEventListener('click', () => swSpreek(swPlat(tekst + (sub ? '. ' + sub : '')), taal));
+      h.prepend(b);
+    }
+  },
+  // De opdracht op het beeld (hoe): een korte werkwoordzin waar de leerling iets doet, bv. "Sleep de vlag naar de juiste plek".
+  opdracht(el, tekst) {
+    const o = document.createElement('p'); o.className = 'opdracht';
+    o.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V10m0-1.5a1.5 1.5 0 0 1 3 0V11m0-1a1.5 1.5 0 0 1 3 0v4.5a6 6 0 0 1-6 6h-.6a6 6 0 0 1-4.8-2.4L4.4 15a1.5 1.5 0 0 1 2.3-1.9L9 15.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span></span>`;
+    o.lastChild.innerHTML = tekst;
+    el.prepend(o);
+    return o;
+  },
+  // Luisteren als leerinhoud (bv. Frans: luister en kies). Zonder spraak toont het de tekst.
+  luister(el, tekst, { taal = OEFENING.taal ?? 'nl-BE', label = 'Luister' } = {}) {
+    const w = document.createElement('div'); w.className = 'luister';
+    if (swKanSpreken()) {
+      w.innerHTML = `<button type="button" class="voorlees" aria-label="${label}">${SW_LUIDSPREKER}</button><span>${label}</span>`;
+      w.querySelector('button').addEventListener('click', () => swSpreek(tekst, taal));
+      setTimeout(() => swSpreek(tekst, taal), 300);
+    } else w.innerHTML = `<span class="vraag-sub">Geen geluid: lees mee.</span> <strong lang="${taal}">${tekst}</strong>`;
+    el.append(w);
+    return w;
+  },
+  spreek: swSpreek,
+  // Meerkeuze: tegels, kiesbaar met klik of toets 1–9. Een optie is tekst of {value, label} (label mag HTML zijn).
+  keuzes(el, opties, kies) {
+    const g = document.createElement('div'); g.className = 'keuzes-grid'; g.setAttribute('role', 'group');
+    opties.forEach((o, i) => {
+      const waarde = typeof o === 'object' ? o.value : o, label = typeof o === 'object' ? (o.label ?? o.value) : o;
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'sw-tile'; b.dataset.waarde = String(waarde);
+      b.innerHTML = `<span class="toets" aria-hidden="true">${i + 1}</span><span></span>`;
+      if (typeof o === 'object') b.lastChild.innerHTML = label; else b.lastChild.textContent = label;
+      b.addEventListener('click', () => kies(waarde, b));
+      g.append(b);
+    });
+    el.append(g);
+    toetsKeuze = (n) => g.children[n]?.click();
+    return g;
+  },
+  // Open antwoord: invoerveld + Controleer (Enter).
+  invoer(el, { label = 'Jouw antwoord', inputmode = 'text', placeholder = '' } = {}, kies) {
+    const f = document.createElement('form'); f.className = 'antwoord'; f.autocomplete = 'off';
+    f.innerHTML = `<label class="sr-only" for="inv">${label}</label><div class="rij"><input class="sw-input" id="inv" inputmode="${inputmode}" placeholder="${placeholder}" autocomplete="off" spellcheck="false"><button class="sw-button" type="submit">Controleer</button></div>`;
+    f.addEventListener('submit', (e) => { e.preventDefault(); const v = f.querySelector('input').value.trim(); if (v) kies(v, f.querySelector('input')); });
+    el.append(f);
+    f.querySelector('input').focus({ preventScroll: true });
+    return f;
+  },
+  // Slepen met interact.js + alternatief: tik/Enter op een sleepbaar element, dan op een doel.
+  // plaats(bronEl, doelEl) verplaatst het element in de DOM (of doet iets anders).
+  sleep(container, { bron = '.sleepbaar', doel = '.doel', plaats }) {
+    let gekozen = null;
+    const kies = (el) => { container.querySelectorAll(bron).forEach((x) => x.classList.toggle('is-gekozen', x === el && el !== gekozen)); gekozen = el === gekozen ? null : el; };
+    const zet = (b, d) => { b.style.transform = ''; b.dataset.x = b.dataset.y = 0; gekozen = null; container.querySelectorAll(bron).forEach((x) => x.classList.remove('is-gekozen')); plaats(b, d); };
+    const klik = (e) => {
+      const b = e.target.closest(bron); const d = e.target.closest(doel);
+      if (b && container.contains(b) && !(gekozen && d && !d.contains(gekozen))) { kies(b); return; }
+      if (d && gekozen) zet(gekozen, d);
+    };
+    const toets = (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const b = e.target.closest(bron); const d = e.target.closest(doel);
+      if (b) { e.preventDefault(); kies(b); } else if (d && gekozen) { e.preventDefault(); zet(gekozen, d); }
+    };
+    container.addEventListener('click', klik); container.addEventListener('keydown', toets);
+    opruimers.push(() => { container.removeEventListener('click', klik); container.removeEventListener('keydown', toets); });
+    if (window.interact) {
+      const i1 = window.interact(bron, { context: container }).draggable({
+        listeners: {
+          start: (e) => e.target.classList.add('sleept'),
+          move: (e) => { const t = e.target; const x = (+t.dataset.x || 0) + e.dx, y = (+t.dataset.y || 0) + e.dy; t.style.transform = `translate(${x}px, ${y}px)`; t.dataset.x = x; t.dataset.y = y; },
+          end: (e) => { e.target.classList.remove('sleept'); if (!e.relatedTarget) { e.target.style.transform = ''; e.target.dataset.x = e.target.dataset.y = 0; } },
+        },
+      });
+      const i2 = window.interact(doel, { context: container }).dropzone({
+        accept: bron, overlap: 'pointer',
+        ondragenter: (e) => e.target.classList.add('is-boven'),
+        ondragleave: (e) => e.target.classList.remove('is-boven'),
+        ondrop: (e) => { e.target.classList.remove('is-boven'); zet(e.relatedTarget, e.target); },
+      });
+      opruimers.push(() => { i1.unset(); i2.unset(); });
+    }
+  },
+  // Kant-en-klaar: getallen/woorden in de juiste volgorde zetten. start = eerdere volgorde (tweede kans).
+  ordenen(el, kaarten, klaar, { start = [] } = {}) {
+    const w = document.createElement('div'); w.className = 'antwoord';
+    w.innerHTML = `<div class="vakken">${kaarten.map((_, i) => `<div class="vak doel" tabindex="0" aria-label="Plaats ${i + 1}"></div>`).join('')}</div><div class="kaarten doel bron-bak" tabindex="0" aria-label="Kaarten">${kaarten.map((k) => `<div class="kaart sleepbaar" tabindex="0" role="button">${k}</div>`).join('')}</div><button class="sw-button" type="button" disabled>Controleer</button>`;
+    el.append(w);
+    const knop = w.querySelector('button');
+    const vakken = [...w.querySelectorAll('.vak')];
+    ui.sleep(w, {
+      plaats(b, d) {
+        if (d.classList.contains('vak')) { const oud = d.querySelector('.kaart'); if (oud && oud !== b) b.parentElement.append(oud); d.append(b); }
+        else w.querySelector('.bron-bak').append(b);
+        knop.disabled = vakken.some((v) => !v.querySelector('.kaart'));
+      },
+    });
+    start.forEach((waarde, i) => { const k = [...w.querySelectorAll('.bron-bak .kaart')].find((x) => x.textContent.trim() === String(waarde)); if (k && vakken[i]) vakken[i].append(k); });
+    knop.disabled = vakken.some((v) => !v.querySelector('.kaart'));
+    knop.addEventListener('click', () => klaar(vakken.map((v) => v.textContent.trim())));
+    return w;
+  },
+  // Verbinden: koppel elk element links aan één element rechts. Tik links en dan rechts (of omgekeerd),
+  // of sleep een lijn. Nog eens tikken op een verbonden element maakt het los. Toetsenbord: Tab + Enter.
+  // klaar(paren) krijgt { linksId: rechtsId }. Geeft { markeer(isJuist(l, r)) } om lijnen te kleuren.
+  verbind(el, { links, rechts, klaar, knopIn = el, knopTekst = 'Controleer', start = {} }) {
+    const w = document.createElement('div'); w.className = 'verbind';
+    const kol = (lijst, kant) => `<div class="kolom ${kant}">${lijst.map((x) => `<button type="button" class="knoop" data-kant="${kant}" data-id="${x.id}" aria-label="${swStrip(x.html)}">${x.html}</button>`).join('')}</div>`;
+    w.innerHTML = `${kol(links, 'links')}<div aria-hidden="true"></div>${kol(rechts, 'rechts')}<svg class="lijnen" aria-hidden="true"></svg>`;
+    el.append(w);
+    const svg = w.querySelector('svg.lijnen');
+    const paren = new Map();
+    let gekozen = null, vast = false, sleep = null, gesleept = false;
+    const { knop, status } = swControleerKnop(knopIn, knopTekst);
+    const knoop = (kant, id) => w.querySelector(`.knoop[data-kant="${kant}"][data-id="${CSS.escape(id)}"]`);
+    const punt = (k) => { const r = k.getBoundingClientRect(), o = w.getBoundingClientRect(); return [(k.dataset.kant === 'links' ? r.right : r.left) - o.left, r.top + r.height / 2 - o.top]; };
+    const lijn = (a, b, cls = '') => `<line class="${cls}" x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}"/>`;
+    const teken = (extra = '') => {
+      svg.innerHTML = [...paren].map(([l, r]) => lijn(punt(knoop('links', l)), punt(knoop('rechts', r))).replace('<line', `<line data-l="${l}" data-r="${r}"`)).join('') + extra;
+      const rechtsBezet = new Set(paren.values());
+      w.querySelectorAll('.knoop').forEach((k) => k.classList.toggle('is-verbonden', k.dataset.kant === 'links' ? paren.has(k.dataset.id) : rechtsBezet.has(k.dataset.id)));
+      const open = links.length - paren.size;
+      knop.disabled = vast || open > 0;
+      status(vast ? '' : open > 0 ? `Nog ${open} te verbinden` : 'Klaar? Controleer.');
+    };
+    const maakLos = (k) => { if (k.dataset.kant === 'links') paren.delete(k.dataset.id); else for (const [a, b] of paren) if (b === k.dataset.id) paren.delete(a); };
+    const koppel = (a, b) => { const [l, r] = a.dataset.kant === 'links' ? [a, b] : [b, a]; maakLos(l); maakLos(r); paren.set(l.dataset.id, r.dataset.id); };
+    const kies = (k) => { gekozen?.classList.remove('is-gekozen'); gekozen = k; k?.classList.add('is-gekozen'); };
+    const tik = (k) => {
+      if (vast) return;
+      if (gekozen === k) { kies(null); return; }
+      if (gekozen && gekozen.dataset.kant !== k.dataset.kant) { koppel(gekozen, k); kies(null); teken(); return; }
+      maakLos(k); kies(k); teken();
+    };
+    w.addEventListener('click', (e) => { const k = e.target.closest('.knoop'); if (!k) return; if (gesleept) { gesleept = false; return; } tik(k); });
+    w.addEventListener('pointerdown', (e) => { const k = e.target.closest('.knoop'); if (!k || vast) return; sleep = { k, x: e.clientX, y: e.clientY, aan: false }; });
+    const beweeg = (e) => {
+      if (!sleep) return;
+      if (!sleep.aan && Math.hypot(e.clientX - sleep.x, e.clientY - sleep.y) < 8) return;
+      sleep.aan = true;
+      const o = w.getBoundingClientRect();
+      teken(lijn(punt(sleep.k), [e.clientX - o.left, e.clientY - o.top], 'tijdelijk'));
+    };
+    const los = (e) => {
+      if (!sleep) return;
+      const { k, aan } = sleep; sleep = null;
+      if (!aan) return;
+      gesleept = true; setTimeout(() => { gesleept = false; }, 0);
+      const doel = document.elementFromPoint(e.clientX, e.clientY)?.closest('.knoop');
+      if (doel && w.contains(doel) && doel.dataset.kant !== k.dataset.kant) { koppel(k, doel); kies(null); }
+      teken();
+    };
+    addEventListener('pointermove', beweeg); addEventListener('pointerup', los);
+    for (const [l, r] of Object.entries(start ?? {})) if (knoop('links', l) && knoop('rechts', r)) paren.set(l, r);
+    const ro = new ResizeObserver(() => teken()); ro.observe(w);
+    opruimers.push(() => { removeEventListener('pointermove', beweeg); removeEventListener('pointerup', los); ro.disconnect(); });
+    teken();
+    knop.addEventListener('click', () => { vast = true; kies(null); teken(); klaar(Object.fromEntries(paren)); });
+    return { paren, markeer(isJuist) { svg.querySelectorAll('line[data-l]').forEach((l) => l.classList.add(isJuist(l.dataset.l, l.dataset.r) ? 'is-goed' : 'is-fout')); } };
+  },
+  // Sorteren: sleep elke kaart in de juiste bak (of tik een kaart en dan een bak). klaar(indeling) krijgt { kaartId: bakId }.
+  sorteer(el, { kaarten, bakken, klaar, knopIn = el, knopTekst = 'Controleer', start = {} }) {
+    const w = document.createElement('div'); w.className = 'sorteer';
+    w.innerHTML = `<div class="kaarten doel bron-bak" tabindex="0" aria-label="Nog te sorteren">${kaarten.map((k) => `<div class="kaart sleepbaar" tabindex="0" role="button" data-id="${k.id}">${k.html}</div>`).join('')}</div>`
+      + `<div class="bakken">${bakken.map((b) => `<div class="bak doel" tabindex="0" data-id="${b.id}" aria-label="${swStrip(b.html)}"><p class="bak-titel">${b.html}</p><div class="bak-inhoud"></div></div>`).join('')}</div>`;
+    el.append(w);
+    const { knop, status } = swControleerKnop(knopIn, knopTekst);
+    let vast = false;
+    const tel = () => { const open = w.querySelectorAll('.bron-bak .kaart').length; knop.disabled = vast || open > 0; status(vast ? '' : open ? `Nog ${open} te sorteren` : 'Klaar? Controleer.'); };
+    ui.sleep(w, { plaats(b, d) { if (vast) return; const bak = d.closest('.bak'); (bak ? bak.querySelector('.bak-inhoud') : w.querySelector('.bron-bak')).append(b); tel(); } });
+    for (const [k, b] of Object.entries(start ?? {})) { const kaart = w.querySelector(`.kaart[data-id="${CSS.escape(k)}"]`), bak = w.querySelector(`.bak[data-id="${CSS.escape(b)}"] .bak-inhoud`); if (kaart && bak) bak.append(kaart); }
+    tel();
+    knop.addEventListener('click', () => { vast = true; tel(); klaar(Object.fromEntries([...w.querySelectorAll('.bak .kaart')].map((k) => [k.dataset.id, k.closest('.bak').dataset.id]))); });
+    return { markeer(isJuist) { w.querySelectorAll('.bak .kaart').forEach((k) => k.classList.add(isJuist(k.dataset.id, k.closest('.bak').dataset.id) ? 'markeer-goed' : 'markeer-fout')); } };
+  },
+  // Aantikken: tik woorden, getallen of stukken aan (nog eens tikken = weg). klaar(ids) krijgt de gekozen id's.
+  aantik(el, { stukken, klaar, min = 1, meervoud = true, knopIn = el, knopTekst = 'Controleer', start = [] }) {
+    const w = document.createElement('div'); w.className = 'aantik'; w.setAttribute('role', 'group');
+    w.innerHTML = stukken.map((x) => `<button type="button" class="stuk" aria-pressed="${(start ?? []).includes(x.id)}" data-id="${x.id}">${x.html}</button>`).join('');
+    el.append(w);
+    const { knop, status } = swControleerKnop(knopIn, knopTekst);
+    let vast = false;
+    const gekozen = () => [...w.querySelectorAll('.stuk[aria-pressed="true"]')].map((b) => b.dataset.id);
+    const tel = () => { const n = gekozen().length; knop.disabled = vast || n < min; status(vast ? '' : n < min ? (min === 1 ? 'Tik eerst iets aan.' : `Tik er minstens ${min} aan.`) : 'Klaar? Controleer.'); };
+    w.addEventListener('click', (e) => {
+      const b = e.target.closest('.stuk'); if (!b || vast) return;
+      const aan = b.getAttribute('aria-pressed') !== 'true';
+      if (!meervoud) w.querySelectorAll('.stuk').forEach((x) => x.setAttribute('aria-pressed', 'false'));
+      b.setAttribute('aria-pressed', String(aan)); tel();
+    });
+    tel();
+    knop.addEventListener('click', () => { vast = true; tel(); klaar(gekozen()); });
+    return { markeer(isJuist) { w.querySelectorAll('.stuk').forEach((b) => { const aan = b.getAttribute('aria-pressed') === 'true', moet = isJuist(b.dataset.id); if (aan) b.classList.add(moet ? 'markeer-goed' : 'markeer-fout'); else if (moet) b.classList.add('markeer-gemist'); }); } };
+  },
+  // 3D met three.js (laad ./vendor/three.iife.min.js). Geeft null zonder WebGL: toon dan een 2D-terugval.
+  scene3d(el, { achtergrond = 0xffffff, draaien = true } = {}) {
+    const T = window.THREE;
+    if (!T) return null;
+    let renderer;
+    try { renderer = new T.WebGLRenderer({ antialias: true, alpha: false }); } catch { return null; }
+    const scene = new T.Scene(); scene.background = new T.Color(achtergrond);
+    const camera = new T.PerspectiveCamera(40, 1, 0.1, 100); camera.position.set(4, 3, 5);
+    scene.add(new T.HemisphereLight(0xffffff, 0xdfe8df, 2.2));
+    const zon = new T.DirectionalLight(0xffffff, 1.6); zon.position.set(5, 8, 4); scene.add(zon);
+    el.append(renderer.domElement);
+    const controls = new T.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true; controls.enablePan = false; controls.autoRotate = draaien && !verminderdeBeweging(); controls.autoRotateSpeed = 1.2;
+    const maat = () => { const r = el.getBoundingClientRect(); const w = Math.max(1, r.width - 24), h = Math.max(1, r.height - 24); renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
+    const ro = new ResizeObserver(maat); ro.observe(el); maat();
+    let actief = true;
+    const lus = () => { if (!actief) return; controls.update(); renderer.render(scene, camera); requestAnimationFrame(lus); };
+    lus();
+    opruimers.push(() => { actief = false; ro.disconnect(); controls.dispose(); renderer.dispose(); renderer.forceContextLoss?.(); scene.traverse((o) => { o.geometry?.dispose?.(); o.material?.dispose?.(); }); });
+    return { THREE: T, scene, camera, renderer, controls };
+  },
+};
+
+// ---------- Reeks ----------
+const state = { stap: 0, nieuw: 0, terug: [], pogingen: new Map(), eersteKeerJuist: 0, nieuwJuist: 0, reeksJuist: 0, foutIds: [], geschiedenis: [], huidig: null, getoondOp: 0, bezig: false, keuze: null, herhaal: [], tipVoor: null, tip: null, wachtTip: false };
+const instellingen = () => ({ ...OEFENING.standaard, ...(ctx.settings ?? {}), ...(state.keuze ?? {}), ...SHOT_SET });
+const aantal = () => Math.max(1, Number(instellingen().aantal) || 8);
+
+function toonScherm(id) {
+  for (const s of ['start', 'oefen', 'einde']) $(s).hidden = s !== id;
+  meetOverloop();
+}
+function ruimOp() { while (opruimers.length) { try { opruimers.pop()(); } catch (e) { console.warn(e); } } toetsKeuze = null; try { if (swKanSpreken()) speechSynthesis.cancel(); } catch {} }
+
+function toonStart() {
+  $('startTitel').textContent = OEFENING.titel;
+  $('startTekst').innerHTML = OEFENING.intro;
+  $('startBeeld').innerHTML = OEFENING.startBeeld?.() ?? '';
+  state.keuze = null;
+  const huidig = instellingen();
+  state.keuze = Object.fromEntries((OEFENING.keuzes ?? []).map((k) => [k.setting, structuredClone(huidig[k.setting] ?? (k.meervoud ? [] : null))]));
+  const wrap = $('startKeuzes'); wrap.replaceChildren();
+  for (const k of OEFENING.keuzes ?? []) {
+    const groep = document.createElement('div'); groep.className = 'keuze-groep'; groep.setAttribute('role', 'group');
+    if (k.label) { const l = document.createElement('p'); l.className = 'keuze-label'; l.textContent = k.label; groep.append(l); groep.setAttribute('aria-label', k.label); }
+    wrap.append(groep);
+    for (const o of k.opties) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'sw-tile'; b.textContent = o.label;
+      const aan = () => (k.meervoud ? state.keuze[k.setting].includes(o.value) : state.keuze[k.setting] === o.value);
+      b.setAttribute('aria-pressed', String(aan()));
+      b.addEventListener('click', () => {
+        if (k.meervoud) {
+          const lijst = state.keuze[k.setting];
+          state.keuze[k.setting] = aan() ? (lijst.length > 1 ? lijst.filter((x) => x !== o.value) : lijst) : [...lijst, o.value];
+          b.setAttribute('aria-pressed', String(aan()));
+        } else {
+          state.keuze[k.setting] = o.value;
+          wrap.querySelectorAll(`[data-setting="${k.setting}"]`).forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+        }
+      });
+      b.dataset.setting = k.setting;
+      groep.append(b);
+    }
+  }
+  toonScherm('start');
+  $('startKnop').focus({ preventScroll: true });
+}
+
+async function startReeks() {
+  model = await laadModel();
+  state.herhaal = bewaren ? ((await sw.storage.get('herhaal').catch(() => null)) ?? []).slice(-3) : [];
+  Object.assign(state, { stap: 0, nieuw: 0, terug: [], pogingen: new Map(), eersteKeerJuist: 0, nieuwJuist: 0, reeksJuist: 0, foutIds: [], geschiedenis: [] });
+  if (SHOT && SHOT !== 'voorbeeld') for (const s of OEFENING.skills) for (let n = 1; n <= N; n++) ms(s).gezien.push(n); // testmodi: geen voorbeelden
+  if (SHOT && SHOT_NIVEAU) for (const s of OEFENING.skills) ms(s).niveau = Math.min(N, SHOT_NIVEAU);
+  toonScherm('oefen');
+  volgendeStap();
+}
+
+// Kies wat er nu komt: een herkansing die aan de beurt is, een herhaling uit de vorige sessie, of een nieuw item.
+function volgendeStap() {
+  ruimOp();
+  const klaarVoor = state.terug.findIndex((t) => t.na <= state.stap);
+  let item = null;
+  if (klaarVoor >= 0) item = state.terug.splice(klaarVoor, 1)[0].item;
+  else if (state.nieuw < aantal()) {
+    const id = SHOT && SHOT_ITEM && state.nieuw === 0 ? SHOT_ITEM : state.herhaal.shift();
+    item = (id && OEFENING.itemVanId(id)) || null;
+    if (SHOT && SHOT_ITEM && state.nieuw === 0 && !item) registreerFout(`itemVanId gaf niets voor ${SHOT_ITEM}`);
+    if (!item) {
+      const skill = kiesSkill();
+      const m = ms(skill);
+      if (!m.gezien.includes(m.niveau) && !(m.instap && m.niveau > 1) && OEFENING.voorbeeld?.(skill, m.niveau, instellingen())) {
+        m.gezien.push(m.niveau);
+        return toonVoorbeeld(skill, m.niveau);
+      }
+      item = OEFENING.maakItem(skill, m.niveau, rnd, instellingen());
+      for (let i = 0; i < 12 && item && state.pogingen.has(item.id); i++) item = OEFENING.maakItem(skill, m.niveau, rnd, instellingen());
+    }
+    state.nieuw++;
+  } else if (state.terug.length) item = state.terug.shift().item;
+  if (!item) return einde();
+  toonVraag(item);
+}
+
+function toonVoorbeeld(skill, niveau) {
+  const v = OEFENING.voorbeeld(skill, niveau, instellingen());
+  zetPillen(skill, niveau);
+  $('stage').innerHTML = v.stage ?? '';
+  const p = $('paneel'); p.innerHTML = v.html;
+  const b = document.createElement('button'); b.className = 'sw-button volgende'; b.type = 'button'; b.textContent = 'Ik snap het';
+  b.addEventListener('click', volgendeStap); p.append(b); b.focus({ preventScroll: true });
+  v.na?.({ stage: $('stage'), paneel: p, ui, klas, opruimen: (f) => opruimers.push(f), instellingen: instellingen(), shot: SHOT, rustig: swRustig() });
+  meetOverloop();
+}
+
+function zetPillen(skill, niveau) {
+  $('niveauPil').hidden = N <= 1;
+  $('niveauPil').textContent = `${OEFENING.skillLabel?.(skill) ?? ''} · niveau ${niveau}`.replace(/^ · /, '');
+  $('voortgang').hidden = false;
+  $('voortgang').textContent = `${Math.min(state.nieuw, aantal())} / ${aantal()}`;
+}
+
+function toonVraag(item, tip = null, vorige = tip ? state.vorigeRespons : null) {
+  ruimOp();
+  state.huidig = item; state.bezig = true;
+  const stage = $('stage'), paneel = $('paneel');
+  stage.replaceChildren(); paneel.replaceChildren();
+  zetPillen(item.skill, item.niveau ?? ms(item.skill).niveau);
+  OEFENING.toon(item, { stage, paneel, ui, antwoord: (r, el) => verwerk(item, r, el), instellingen: instellingen(), klas, opruimen: (f) => opruimers.push(f), tip, vorige, shot: SHOT, rustig: swRustig() });
+  if (tip) {
+    const t = document.createElement('p'); t.className = 'tip-kader'; t.innerHTML = `<strong>Tip:</strong> ${tip}`;
+    const na = paneel.querySelector('.vraag-sub') ?? paneel.querySelector('.vraag');
+    if (na) na.after(t); else paneel.prepend(t);
+  }
+  state.getoondOp = performance.now();
+  meetOverloop();
+}
+
+async function verwerk(item, respons, el) {
+  if (!state.bezig || item !== state.huidig) return;
+  state.bezig = false; toetsKeuze = null;
+  const tijd = Math.round(performance.now() - state.getoondOp);
+  const oordeel = OEFENING.beoordeel(item, respons);
+  const juist = oordeel.correct ?? oordeel.score === 1;
+  const metTip = state.tipVoor === item.id; // tweede kans, met tip
+  state.tipVoor = null;
+  let poging = state.pogingen.get(item.id) ?? 0, meldingen = [];
+  if (!metTip) {
+    poging++; state.pogingen.set(item.id, poging);
+    state.stap++; state.geschiedenis.push(item.skill);
+    if (juist) { state.reeksJuist++; if (poging === 1) state.eersteKeerJuist++; }
+    else {
+      state.reeksJuist = 0; state.foutIds.push(item.id);
+      if (poging <= MAX_TERUG) state.terug.push({ item, na: state.stap + TERUG_NA });
+    }
+    meldingen = updateModel(item, juist, poging === 1);
+  }
+  // Eerst zelf, dan een tip, dan pas de uitleg: bij een eerste foute poging toont de app een tip (als ze er een heeft).
+  let tip = null;
+  if (!juist && !metTip && poging === 1) { try { tip = oordeel.tip ?? OEFENING.tip?.(item, respons, oordeel) ?? null; } catch (e) { registreerFout(e.message); } }
+  if (el?.classList) el.classList.add(juist ? 'markeer-goed' : 'markeer-fout');
+  $('paneel').querySelectorAll('button, input').forEach((x) => { x.disabled = true; });
+  if (tip) swToonTip(item, respons, tip);
+  else {
+    toonFeedback(oordeel, juist, meldingen);
+    try { OEFENING.naAntwoord?.(item, respons, oordeel, { stage: $('stage'), paneel: $('paneel'), juist, el, klas, metTip }); } catch (e) { registreerFout(e.message); }
+  }
+  meldAntwoord({ item: item.id, skills: [item.skill], correct: juist, score: oordeel.score, response: respons, expected: OEFENING.juistAntwoord(item), errorType: juist ? undefined : (oordeel.errorType ?? 'andere'), hints: metTip ? 1 : undefined, ms: tijd });
+  sw.progress(state.stap, state.stap + Math.max(0, aantal() - state.nieuw) + state.terug.length);
+  for (const m of OEFENING.mijlpalen ?? []) if (m.check(stats())) meldMijlpaal(m.id);
+  bewaar();
+}
+
+function stats() {
+  return { klaar: state.nieuw >= aantal() && !state.terug.length, model, reeksJuist: state.reeksJuist, eersteKeerJuist: state.eersteKeerJuist, aantal: aantal(), foutIds: state.foutIds, instellingen: instellingen() };
+}
+
+function swToonTip(item, respons, tip) {
+  const p = $('paneel');
+  state.wachtTip = true; state.tip = tip; state.vorigeRespons = respons;
+  const f = document.createElement('div');
+  f.className = 'feedback is-tip';
+  f.innerHTML = `<p class="titel">Nog niet. Een tip:</p><div class="tekst">${tip}</div>`;
+  p.append(f);
+  const b = document.createElement('button'); b.className = 'sw-button volgende'; b.type = 'button'; b.textContent = 'Probeer opnieuw';
+  b.addEventListener('click', () => swHerprobeer(item)); p.append(b);
+  b.focus({ preventScroll: true });
+  meetOverloop();
+}
+function swHerprobeer(item) {
+  if (!state.wachtTip) return;
+  state.wachtTip = false; state.tipVoor = item.id;
+  toonVraag(item, state.tip);
+}
+
+function toonFeedback(oordeel, juist, meldingen) {
+  const p = $('paneel');
+  const f = document.createElement('div');
+  f.className = `feedback ${juist ? 'is-goed' : 'is-fout'}`;
+  f.innerHTML = `<p class="titel">${oordeel.titel ?? (juist ? 'Juist!' : 'Nog niet')}</p><div class="tekst">${oordeel.uitleg ?? ''}</div>${meldingen.map((m) => `<p class="niveau">${m}</p>`).join('')}`;
+  p.append(f);
+  const b = document.createElement('button'); b.className = 'sw-button volgende'; b.type = 'button';
+  b.textContent = state.nieuw >= aantal() && !state.terug.length ? 'Afronden' : 'Volgende';
+  b.addEventListener('click', volgendeStap); p.append(b);
+  b.focus({ preventScroll: true });
+  meetOverloop();
+}
+
+async function einde() {
+  ruimOp();
+  const max = aantal();
+  const score = Math.min(state.eersteKeerJuist, max);
+  for (const m of OEFENING.mijlpalen ?? []) if (m.check({ ...stats(), klaar: true })) meldMijlpaal(m.id);
+  await bewaar();
+  $('eindeTitel').textContent = klas ? 'Reeks klaar!' : score === max ? 'Alles in één keer juist!' : 'Goed geoefend!';
+  $('eindeScore').textContent = klas ? '' : `${score} van de ${max} in één keer juist`;
+  $('eindeTekst').innerHTML = OEFENING.eindeTekst?.(stats()) ?? '';
+  $('eindeNiveaus').innerHTML = N > 1 ? gekozenSkills().map((s) => `<span class="sw-pill">${OEFENING.skillLabel?.(s) ?? s}: niveau ${ms(s).niveau}${ms(s).beheerst ? ' ★' : ''}</span>`).join('') : '';
+  $('voortgang').hidden = true; $('niveauPil').hidden = true;
+  toonScherm('einde');
+  await meldKlaar(score, max);
+}
+
+// Toetsenbord: 1–9 kiest een tegel. Enter = volgende (de focus staat al op de knop).
+addEventListener('keydown', (e) => {
+  if (e.target.matches?.('input, textarea')) return;
+  const n = Number(e.key);
+  if (toetsKeuze && n >= 1 && n <= 9) { e.preventDefault(); toetsKeuze(n - 1); }
+});
+
+// ---------- Schermafdruk- en testmodi (?shot=…) ----------
+async function speelAutomatisch() {
+  // Speelt de hele reeks: fout bij de eerste poging van elk derde item, anders juist.
+  let stappen = 0;
+  while (!$('oefen').hidden && stappen++ < 300) {
+    if (!state.bezig) { if (state.wachtTip) swHerprobeer(state.huidig); else volgendeStap(); await new Promise((r) => setTimeout(r, 0)); continue; }
+    const item = state.huidig;
+    const fout = !state.pogingen.has(item.id) && state.stap % 3 === 0;
+    await verwerk(item, fout ? OEFENING.foutAntwoord(item) : OEFENING.juistAntwoord(item));
+    await new Promise((r) => setTimeout(r, 0));
+  }
+  html.dataset.swAutoplay = JSON.stringify({ stappen, antwoorden: log.filter((x) => x.m === 'answer').length, tips: log.filter((x) => x.m === 'answer' && x.p?.hints).length, complete: log.filter((x) => x.m === 'complete').length, volgorde: log.filter((x) => x.m === 'answer').map((x) => `${x.p.skills[0]}${x.p.correct === false || (x.p.score ?? 1) < 1 ? '✗' : '✓'}${x.p.hints ? '(tip)' : ''}`).join(' '), mijlpalen: log.filter((x) => x.m === 'milestone').map((x) => x.p), model: Object.fromEntries(Object.entries(model).map(([k, v]) => [k, v.niveau])) });
+}
+
+$('eyebrow').textContent = OEFENING.eyebrow ?? OEFENING.titel;
+$('startKnop').addEventListener('click', startReeks);
+document.title = OEFENING.titel;
+
+if (SHOT === 'start') toonStart();
+else if (SHOT === 'voorbeeld' || SHOT === 'vraag') await startReeks();
+else if (SHOT === 'feedback') {
+  await startReeks();
+  const fout = OEFENING.foutAntwoord(state.huidig);
+  if (typeof fout === 'string' && !$('paneel').querySelector('[data-waarde]')) toonVraag(state.huidig, null, fout); // bediening toont het antwoord
+  const tegel = [...$('paneel').querySelectorAll('[data-waarde]')].find((b) => b.dataset.waarde === String(fout));
+  await verwerk(state.huidig, fout, tegel);
+} else if (SHOT === 'uitleg') {
+  // volledige uitleg: fout, (tip,) opnieuw fout
+  await startReeks();
+  const item = state.huidig;
+  toonVraag(item, null, OEFENING.foutAntwoord(item));
+  await verwerk(item, OEFENING.foutAntwoord(item));
+  if (state.wachtTip) { swHerprobeer(item); await verwerk(item, OEFENING.foutAntwoord(item)); }
+}
+else if (SHOT === 'einde' || SHOT === 'autoplay') { await startReeks(); await speelAutomatisch(); }
+else if (opdracht || klas) await startReeks();
+else toonStart();
+html.dataset.swMatrix = JSON.stringify({ skills: OEFENING.skills, niveaus: N, voorbeeld: Boolean(OEFENING.voorbeeld) });
+html.dataset.swShotReady = '1';
+sw.ready();
+</script>
+</body>
+</html>

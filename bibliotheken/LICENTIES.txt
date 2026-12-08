@@ -1,0 +1,11 @@
+Externe bibliotheken in de hero apps (lokaal meegeleverd, want Schoolwijs blokkeert CDN's)
+
+three.js r187 — MIT License — Copyright © 2010-2026 three.js authors — https://threejs.org
+  three.iife.min.js: three + examples/jsm/controls/OrbitControls, gebundeld met esbuild
+  als klassiek script (globale variabele THREE), zodat het ook werkt vanaf file://.
+
+interact.js 1.10.29 — MIT License — Copyright (c) 2012-present Taye Adeyemi — https://interactjs.io
+  interact.min.js: officiële UMD-build (globale variabele interact).
+
+Gebruik: kopieer enkel wat je app nodig heeft naar <vakmap>/app/vendor/ en laad het met
+  <script src="./vendor/interact.min.js"></script>  (klassiek script, geen type="module")
