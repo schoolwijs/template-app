@@ -9,7 +9,8 @@ Geef je een hogere map op, dan worden alle schoolwijs.json eronder gecontroleerd
 De schermafdrukken komen in .check/ naast de app-map.
 
 Statisch: manifest, sleutels (sw-sleutels-blok == manifest), verboden API's, externe bronnen,
-cover.svg, bestandstypes en -groottes.
+cover.svg, bestandstypes en -groottes. Of een doelcode in de doelencatalogus staat, controleert
+check.mjs van Schoolwijs (zie README.md).
 Dynamisch (headless Chrome, uit te schakelen met --statisch):
   - ?shot=start|voorbeeld|vraag|feedback op 1920×870, 1366×550, 1024×610, 768×870 en 390×670
     (exacte viewport via het DevTools-protocol, zie browser_check.mjs; vereist node ≥ 22):
@@ -46,6 +47,10 @@ XP_PLAFOND = {"perCorrect": 10, "perMilestone": 20, "perComplete": 30, "dailyCap
 EXTENSIES = {"html", "htm", "css", "js", "mjs", "json", "txt", "md", "csv", "xml", "svg", "png", "jpg", "jpeg", "gif",
              "webp", "avif", "ico", "woff", "woff2", "ttf", "otf", "mp3", "ogg", "wav", "m4a", "mp4", "webm", "map"}
 SETTING_TYPES = {"integer", "boolean", "choice", "multi", "text", "app"}
+# Het langste tekstveld dat de upload aanvaardt; label geldt voor vaardigheden, fouttypes en mijlpalen.
+LIMIETEN = {"title": 60, "summary": 160, "description": 4000, "label": 80}
+# Een doelcode: de doelenset en het block-ID, zoals lo:l4-2-2-17 (https://www.schoolwijs.be/doelen/llms.txt).
+DOELCODE = re.compile(r"(lo|so[123]):[a-z0-9-]{1,60}")
 VERBODEN = [
     (r"(?<![\w.])(window\.)?alert\s*\(", "alert() is geblokkeerd: toon meldingen in de pagina"),
     (r"(?<![\w.])(window\.)?confirm\s*\(", "confirm() is geblokkeerd"),
@@ -103,8 +108,9 @@ def controleer_manifest(app: pathlib.Path, r: Rapport) -> dict | None:
     for veld in ("title", "summary"):
         if not str(m.get(veld, "")).strip():
             r.fout(f"'{veld}' ontbreekt")
-    if len(str(m.get("summary", ""))) > 160:
-        r.let_op("summary is lang (>160 tekens) voor een bibliotheekkaart")
+    for veld in ("title", "summary", "description"):
+        if len(str(m.get(veld) or "")) > LIMIETEN[veld]:
+            r.fout(f"'{veld}' is langer dan {LIMIETEN[veld]} tekens")
     for g in m.get("grades", []):
         if g not in GRADES:
             r.fout(f"onbekende grade '{g}' (toegelaten: 1–6, s1–s6)")
@@ -133,12 +139,20 @@ def controleer_manifest(app: pathlib.Path, r: Rapport) -> dict | None:
             r.fout(f"skill '{k}' heeft geen label")
         elif not isinstance(v.get("goals", []), list):
             r.fout(f"skill '{k}': goals moet een lijst zijn")
-        elif v.get("goals"):
-            r.let_op(f"skill '{k}' heeft goals {v['goals']}: verzin geen catalogus-codes (laat leeg tenzij bevestigd)")
+        elif not v.get("goals"):
+            r.let_op(f"skill '{k}' heeft geen doel: zoek een doelcode op https://www.schoolwijs.be/doelen/llms.txt")
+        else:
+            for g in v["goals"]:
+                if not isinstance(g, str) or not DOELCODE.fullmatch(g):
+                    r.fout(f"skill '{k}': '{g}' is geen doelcode zoals lo:l4-2-2-17")
+        if isinstance(v, dict) and len(str(v.get("label") or "")) > LIMIETEN["label"]:
+            r.fout(f"skill '{k}': het label is langer dan {LIMIETEN['label']} tekens")
     for soort in ("errorTypes", "milestones"):
         for k, v in (m.get(soort) or {}).items():
             if not isinstance(v, str) or not v.strip():
                 r.fout(f"{soort}.{k} heeft geen label")
+            elif len(v) > LIMIETEN["label"]:
+                r.fout(f"{soort}.{k}: het label is langer dan {LIMIETEN['label']} tekens")
     n_milestones = len(m.get("milestones") or {})
     if n_milestones and not 2 <= n_milestones <= 5:
         r.let_op(f"{n_milestones} mijlpalen (richtlijn: 2–5)")
