@@ -7,7 +7,7 @@
 <!-- Schoolwijs SDK en UI-kit: alleen aanwezig in de Schoolwijs-speler. Zonder werkt de app gewoon (standalone). -->
 <script src="/_sdk/v1.js"></script>
 <!-- Lokale bibliotheken (klassieke scripts, werken ook vanaf file://). Laat weg wat je niet gebruikt.
-     Beschikbaar in _sjabloon/vendor/: interact.min.js (slepen) en three.iife.min.js (3D, window.THREE). -->
+     Beschikbaar in bibliotheken/: interact.min.js (slepen) en three.iife.min.js (3D, window.THREE). -->
 <script src="./vendor/interact.min.js"></script>
 <style>
 /* ============================================================================
@@ -151,7 +151,7 @@ html[data-sw-reduced-motion='true'] *, html[data-sw-reduced-motion='true'] *::be
 }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-/* >>> SJABLOON-COMPONENTEN (bijgewerkt door _tools/upgrade_motor.py; app-CSS hierbuiten) */
+/* >>> SJABLOON-COMPONENTEN (bijgewerkt door tools/upgrade_motor.py; app-CSS hierbuiten) */
 /* opdracht op het beeld: zegt waar je iets doet (bv. "Verbind elk getal met zijn woord") */
 #oefen .stage:has(> .opdracht) { flex-direction: column; justify-content: flex-start; gap: .6rem; }
 .opdracht { margin: 0; display: flex; align-items: center; gap: .45rem; align-self: center; text-align: center; padding: .35rem .9rem; border-radius: 999px; background: var(--sw-sage); color: var(--sw-deep); font: 800 1rem/1.25 var(--sw-font-display); }
@@ -297,7 +297,7 @@ html[data-sw-reading='dyslexia'] .vraag, html[data-sw-reading='dyslexia'] .feedb
    standaard, skillLabel, startBeeld, voorbeeld (→ {stage, html, na?(ctx)}),
    naAntwoord(item, respons, oordeel, {stage, paneel, juist, el, klas}) voor app-eigen
    reacties na het antwoord (oplossing tonen, knoppen verbergen), mijlpalen,
-   eindeTekst, kiesSkill. Zie Hero Apps/Bouwgids.md.
+   eindeTekst, kiesSkill. Zie README.md.
    Gebruik voor eigen CSS-klassen een app-prefix (bv. .bl-…) tegen botsingen.
    ============================================================================ */
 const VAARDIGHEID = { vergelijken: 'Vergelijken', ordenen: 'Ordenen', koppelen: 'Koppelen', sorteren: 'Sorteren', aantikken: 'Aantikken' };
@@ -431,7 +431,7 @@ const OEFENING = {
 };
 
 /* ============================================================================
-   4. MOTOR. Niet aanpassen tenzij nodig (verbeteringen terug naar _sjabloon).
+   4. MOTOR. Niet aanpassen tenzij nodig (verbeteringen naar schoolwijs/template-app).
    Adaptief leren:
    - leerlingmodel per vaardigheid {niveau, reeks, foutReeks, juist, fout, beheerst},
      bewaard via sw.storage ('model') over sessies heen (niet in klasmodus)
