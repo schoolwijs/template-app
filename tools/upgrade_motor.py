@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Breng een hero app op de laatste versie van het sjabloon, zonder de app-eigen code te raken.
+"""Breng een app op de laatste versie van het sjabloon, zonder de app-eigen code te raken.
 
-Gebruik (vanuit de root van de kennisbank):
-    python3 -I "Hero Apps/_tools/upgrade_motor.py" "Hero Apps/<pad>/app" [meer apps…]
+Gebruik:
+    python3 -I tools/upgrade_motor.py <index.html van het nieuwe sjabloon> <app-map> [meer app-mappen…]
+
+Haal het nieuwe sjabloon op met git clone https://github.com/schoolwijs/template-app.
 
 Wat het doet in index.html:
-  - deel 4 (MOTOR, tot het einde van het bestand) wordt dat van _sjabloon/app/index.html;
+  - deel 4 (MOTOR, tot het einde van het bestand) wordt dat van het nieuwe sjabloon;
   - het CSS-blok tussen /* >>> SJABLOON-COMPONENTEN */ en /* <<< SJABLOON-COMPONENTEN */ wordt dat van
     het sjabloon (ontbreekt het, dan wordt het vlak voor </style> ingevoegd);
   - een kopie van het origineel komt in <vakmap>/.check/index.voor-upgrade.html.
@@ -17,8 +19,6 @@ import pathlib
 import shutil
 import sys
 
-HIER = pathlib.Path(__file__).resolve().parent
-SJABLOON = HIER.parent / "_sjabloon" / "app" / "index.html"
 MOTOR = "/* ============================================================================\n   4. MOTOR"
 CSS_BEGIN = "/* >>> SJABLOON-COMPONENTEN"
 CSS_EINDE = "/* <<< SJABLOON-COMPONENTEN */"
@@ -30,8 +30,8 @@ def css_blok(s: str) -> str:
     return s[i:j]
 
 
-def upgrade(app: pathlib.Path) -> str:
-    bron = SJABLOON.read_text(encoding="utf-8")
+def upgrade(sjabloon: pathlib.Path, app: pathlib.Path) -> str:
+    bron = sjabloon.read_text(encoding="utf-8")
     f = app / "index.html"
     s = f.read_text(encoding="utf-8")
     if s.count(MOTOR) != 1:
@@ -54,12 +54,15 @@ def upgrade(app: pathlib.Path) -> str:
 
 
 def main() -> int:
-    if len(sys.argv) < 2:
+    if len(sys.argv) < 3:
         print(__doc__)
         return 2
+    sjabloon = pathlib.Path(sys.argv[1]).resolve()
+    if sjabloon.is_dir():
+        sjabloon = sjabloon / "index.html"
     ok = True
-    for a in sys.argv[1:]:
-        r = upgrade(pathlib.Path(a).resolve())
+    for a in sys.argv[2:]:
+        r = upgrade(sjabloon, pathlib.Path(a).resolve())
         ok &= r.startswith("✓")
         print(r)
     print("Draai nu de checker op deze apps.")

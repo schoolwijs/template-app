@@ -2,11 +2,11 @@
 """Controleer Schoolwijs hero apps tegen de regels uit https://www.schoolwijs.be/llms.txt.
 
 Gebruik:
-    python3 -I "Hero Apps/_tools/check_app.py" <app-map of map met apps> [...] [opties]
+    python3 -I tools/check_app.py <app-map of map met apps> [...] [opties]
 
-Een app-map is een map met schoolwijs.json (bij de hero apps: <vakmap>/app/).
-Geef je een hogere map op, dan worden alle */app/schoolwijs.json eronder gecontroleerd
-(behalve _sjabloon, tenzij je die expliciet opgeeft).
+Een app-map is een map met schoolwijs.json, zoals app/ in dit sjabloon.
+Geef je een hogere map op, dan worden alle schoolwijs.json eronder gecontroleerd.
+De schermafdrukken komen in .check/ naast de app-map.
 
 Statisch: manifest, sleutels (sw-sleutels-blok == manifest), verboden API's, externe bronnen,
 cover.svg, bestandstypes en -groottes.
@@ -394,7 +394,7 @@ def vind_apps(paden: list[pathlib.Path]) -> list[pathlib.Path]:
             apps.append(p)
             continue
         for m in sorted(p.rglob("schoolwijs.json")):
-            if "_sjabloon" in m.parts or ".check" in m.parts:
+            if ".check" in m.parts or "node_modules" in m.parts:
                 continue
             apps.append(m.parent)
     return apps
