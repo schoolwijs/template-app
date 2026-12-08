@@ -244,6 +244,8 @@ html[data-sw-reading='dyslexia'] .vraag, html[data-sw-reading='dyslexia'] .feedb
 @media (min-width: 800px) {
   #oefen { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
   #oefen:has(.paneel :is(.keuzes-grid, .sw-tile, .antwoord, .aantik, .verbind, .sorteer, input, textarea, select, .voorbeeld, .feedback, .paneel-breed)) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  /* Controleer staat rechtsonder in het paneel: de plaats waar daarna Probeer opnieuw en Volgende komen. */
+  .paneel > .controleer-rij { margin-top: auto; flex-direction: row-reverse; justify-content: flex-start; }
 }
 /* <<< SJABLOON-COMPONENTEN */
 
@@ -478,7 +480,23 @@ window.addEventListener('error', (e) => registreerFout(e.message));
 window.addEventListener('unhandledrejection', (e) => registreerFout(e.reason?.message ?? e.reason));
 html.dataset.swErrors = '0';
 
+// Leesvoorkeur groot (1,25×): past een scherm niet, dan worden de letters stap voor stap kleiner, tot de gewone grootte.
+// Zo zijn de letters groter waar het kan, en past alles toch zonder scrollen. Op het digibord blijft het 1,5×.
+function swTeGroot() {
+  if (html.scrollHeight > innerHeight + 2 || html.scrollWidth > innerWidth + 2) return true;
+  const scherm = document.querySelector('.scherm:not([hidden])');
+  if (!scherm) return false;
+  // het scherm zelf, en elk deel dat afknipt (overflow: hidden) of zelf scrolt
+  return [scherm, ...scherm.querySelectorAll('*')].some((el) => (el.scrollHeight > el.clientHeight + 2 || el.scrollWidth > el.clientWidth + 2)
+    && (el === scherm || /hidden|auto|scroll|clip/.test(getComputedStyle(el).overflow)));
+}
+function swPasLettersAan() {
+  html.style.removeProperty('font-size');
+  if (html.dataset.swReading !== 'large' || matchMedia('(min-width: 1600px) and (min-height: 800px)').matches) return;
+  for (let p = 120; p >= 100 && swTeGroot(); p -= 5) html.style.fontSize = `${p}%`;
+}
 function meetOverloop() {
+  swPasLettersAan();
   const meet = () => {
     const over = html.scrollHeight > innerHeight + 2 || html.scrollWidth > innerWidth + 2;
     html.dataset.swOverflow = String(over);
