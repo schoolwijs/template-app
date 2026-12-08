@@ -235,6 +235,8 @@ html[data-sw-reading='dyslexia'] .vraag, html[data-sw-reading='dyslexia'] .feedb
 /* Controleer nog niet klaar: omlijnd in plaats van vaal (vaal leek "kapot"); de status zegt wat ontbreekt */
 .controleer-rij .sw-button:disabled { opacity: 1; background: var(--sw-surface); color: var(--sw-muted); box-shadow: inset 0 0 0 2px var(--sw-line); }
 .controleer-rij .status { color: var(--sw-ink); font-weight: 700; }
+/* Versie van de app: klein en grijs in de hoek van het startscherm, zoals het beheer van Schoolwijs ze toont */
+.sw-versie { position: fixed; right: .5rem; bottom: .25rem; margin: 0; font: 600 .7rem/1 var(--sw-font-body); color: var(--sw-muted); pointer-events: none; }
 /* <<< SJABLOON-COMPONENTEN */
 
 /* 2b. APP-SPECIFIEKE CSS: zet je eigen stijlen hieronder, met een app-prefix (bv. .bl-…) */
@@ -503,6 +505,11 @@ async function verbind() {
 
 const sw = await verbind();
 const ctx = sw.context;
+// Zonder Schoolwijs is er geen versie.
+if (ctx.mode !== 'standalone' && ctx.app?.version) {
+  const versie = document.createElement('p'); versie.className = 'sw-versie'; versie.textContent = `Versie ${ctx.app.version}`;
+  $('start').append(versie);
+}
 const klas = ctx.mode === 'classroom';
 const opdracht = Boolean(ctx.assignment);
 const bewaren = !klas && ctx.mode !== 'preview' && !SHOT;
