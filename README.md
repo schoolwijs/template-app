@@ -95,6 +95,9 @@ De demo in `app/` gebruikt elke component in een eigen vaardigheid. Kijk daar ee
 - Een nieuwe vaardigheid krijgt eerst een eigen blok. Kan de leerling ze apart, dan mengt de motor de vaardigheden, de zwakste eerst.
 - De motor bewaart per leerling het niveau van elke vaardigheid, met `sw.storage`.
 - Op het startscherm staat de versie van de app klein in de hoek. Ze komt uit `sw.context.app.version`.
+- Op een breed scherm krijgt het beeld twee derde en het paneel een derde als de leerling op het beeld antwoordt. Zo staat het paneel tijdens de vraag niet bijna leeg. Toont het paneel een bediening (`ui.keuzes`, `ui.ordenen`, een invoerveld …), een voorbeeld of feedback, dan krijgen ze elk de helft. Geef een eigen bediening in het paneel de klasse `paneel-breed`.
+- Voorlezen en `ui.luister` gebruiken een stem voor de taal (`nl-BE`, anders een andere `nl`-stem). Is er geen stem, of staat het geluid uit, dan toont de motor geen luidspreker en toont `ui.luister` de tekst.
+- De leesvoorkeur groot maakt alles 1,25× groter, zoals `theme.css`; op het digibord 1,5×.
 
 ## Controleren
 
@@ -117,6 +120,7 @@ python3 -I tools/check_app.py app
 - het opent de app op 1920 × 870, 1366 × 550, 1024 × 610, 768 × 870 en 390 × 670 pixels. Het meldt alles wat niet past, wat afgeknipt is en elke fout in de console;
 - het doet dat voor elke vaardigheid, elk niveau, het voorbeeld, de vraag, de feedback en de uitleg;
 - het speelt een hele reeks en controleert dat de app `evidence.complete` één keer oproept;
+- met `--lees large` (of `dyslexia`) doet het dat met die leesvoorkeur, en met `--geluid-uit` zonder geluid. De schermafdrukken komen dan in `.check-large/` of `.check-geluid-uit/`;
 - het zet schermafdrukken in `.check/` en een nieuwe `schermafdruk.png` in de hoofdmap.
 
 Gebruik `--statisch` om Chrome over te slaan.
@@ -133,6 +137,7 @@ node tools/browser_check.mjs --foto app/index.html "shot=vraag&skill=ordenen&niv
 | `skill`, `niveau` | Een vaardigheid en een niveau |
 | `item` | Het `id` van één vraag |
 | `set.<setting>` | Een instelling, zoals `set.voorlezen=true` |
+| `lees`, `geluid` | Een voorkeur van de leerling: `lees=large` of `lees=dyslexia`, en `geluid=uit` |
 | formaat | `digibord`, `chromebook`, `ipad-liggend`, `ipad-staand`, `gsm` of `BxH` |
 
 Test ook zelf: slepen, tikken en het toetsenbord. De automatische test antwoordt zonder de bediening.

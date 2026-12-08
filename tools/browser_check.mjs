@@ -21,6 +21,8 @@ import { pathToFileURL } from 'node:url';
 const FOTO = process.argv[2] === '--foto';
 const [entry, outDir] = FOTO ? [process.argv[3], null] : process.argv.slice(2, 4);
 const CHROME = process.env.CHROME_BIN || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+// Extra parameters voor elke pagina, bv. SW_QUERY='lees=large' (leesvoorkeur groot) of 'geluid=uit'
+const EXTRA = (process.env.SW_QUERY || '').replace(/^[?&]/, '');
 const FORMATEN = [
   [1920, 870, 'digibord'], [1366, 550, 'chromebook'], [1024, 610, 'ipad-liggend'], [768, 870, 'ipad-staand'], [390, 670, 'gsm'],
 ];
@@ -153,7 +155,7 @@ async function main() {
   async function bezoek(shot, w, h, extra = '', rust = 150) {
     await cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: w < 600 });
     consoleFouten = [];
-    await cdp.send('Page.navigate', { url: `${basis}?shot=${shot}${extra}` });
+    await cdp.send('Page.navigate', { url: `${basis}?shot=${shot}${extra}${EXTRA ? `&${EXTRA}` : ''}` });
     let meting = null;
     const limiet = shot === 'autoplay' ? 15000 : 8000;
     const t0 = Date.now();
@@ -194,7 +196,7 @@ async function main() {
     const [w, h] = f ?? formaat.split('x').map(Number);
     const q = query.replace(/^\?/, '');
     await cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: w < 600 });
-    await cdp.send('Page.navigate', { url: `${basis}?${q}` });
+    await cdp.send('Page.navigate', { url: `${basis}?${q}${EXTRA ? `&${EXTRA}` : ''}` });
     for (let i = 0; i < 100; i++) {
       await sleep(50);
       try { const r = await cdp.send('Runtime.evaluate', { expression: METING, returnByValue: true }); if (r.result.value?.klaar) break; } catch {}

@@ -29,9 +29,9 @@
 [hidden] { display: none !important; }
 html, body { height: 100%; }
 body { margin: 0; background: var(--sw-bg); color: var(--sw-ink); font-family: var(--sw-font-body); line-height: 1.45; -webkit-font-smoothing: antialiased; }
-/* Digibord (≥1600×800) en de leesvoorkeur 'groot': alles 1,5× groter. Gebruik overal rem. */
-@media (min-width: 1600px) and (min-height: 800px) { html { font-size: 150%; } }
-html[data-sw-reading='large'] { font-size: 150%; }
+/* Leesvoorkeur 'groot': 1,25× (zoals theme.css). Digibord (≥1600×800): 1,5×, ook met 'groot'. Gebruik overal rem. */
+html[data-sw-reading='large'] { font-size: 125%; }
+@media (min-width: 1600px) and (min-height: 800px) { html, html[data-sw-reading='large'] { font-size: 150%; } }
 html[data-sw-reading='dyslexia'] { --sw-font-body: Verdana, 'DM Sans', system-ui, sans-serif; --sw-font-display: Verdana, 'Nunito', system-ui, sans-serif; letter-spacing: .04em; word-spacing: .12em; }
 html[data-sw-reduced-motion='true'] *, html[data-sw-reduced-motion='true'] *::before, html[data-sw-reduced-motion='true'] *::after { animation: none !important; transition: none !important; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
@@ -237,6 +237,14 @@ html[data-sw-reading='dyslexia'] .vraag, html[data-sw-reading='dyslexia'] .feedb
 .controleer-rij .status { color: var(--sw-ink); font-weight: 700; }
 /* Versie van de app: klein en grijs in de hoek van het startscherm, zoals het beheer van Schoolwijs ze toont */
 .sw-versie { position: fixed; right: .5rem; bottom: .25rem; margin: 0; font: 600 .7rem/1 var(--sw-font-body); color: var(--sw-muted); pointer-events: none; }
+/* Breed scherm. Antwoordt de leerling op het beeld, dan krijgt het beeld twee derde en het paneel een derde:
+   zo staat het paneel tijdens de vraag niet bijna leeg. Staat de bediening in het paneel, of toont het paneel
+   een voorbeeld of feedback, dan krijgen beeld en paneel elk de helft. De knop Volgende blijft rechtsonder.
+   Een eigen bediening in het paneel krijgt de klasse paneel-breed. */
+@media (min-width: 800px) {
+  #oefen { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+  #oefen:has(.paneel :is(.keuzes-grid, .sw-tile, .antwoord, .aantik, .verbind, .sorteer, input, textarea, select, .voorbeeld, .feedback, .paneel-breed)) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
 /* <<< SJABLOON-COMPONENTEN */
 
 /* 2b. APP-SPECIFIEKE CSS: zet je eigen stijlen hieronder, met een app-prefix (bv. .bl-…) */
@@ -454,6 +462,9 @@ const SW_SNELLE_INSTAP = (OEFENING.snelleInstap ?? true) && SHOT !== 'voorbeeld'
 const SHOT_ITEM = PARAMS.get('item'); // testmodi: toon precies dit item (via OEFENING.itemVanId), bv. &item=o2-3-2-54-63
 // testmodi: overschrijf instellingen, bv. &set.stroom=b of &set.skills=["ordenen"] (JSON of tekst)
 const SHOT_SET = Object.fromEntries([...PARAMS].filter(([k]) => k.startsWith('set.')).map(([k, v]) => { try { return [k.slice(4), JSON.parse(v)]; } catch { return [k.slice(4), v]; } }));
+// testmodi: voorkeuren van de leerling, bv. &lees=large (of dyslexia) en &geluid=uit
+if (SHOT && PARAMS.get('lees')) html.dataset.swReading = PARAMS.get('lees');
+if (SHOT && PARAMS.get('geluid') === 'uit') html.dataset.swSound = 'false';
 const SLEUTELS = JSON.parse($('sw-sleutels').textContent);
 const log = (window.__swLog = []);
 const fouten = [];
@@ -597,16 +608,26 @@ function kiesSkill() {
 
 // ---------- Voorlezen (voorkeur readAloud of instelling 'voorlezen') en luisteren ----------
 const SW_LUIDSPREKER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
-const swKanSpreken = () => 'speechSynthesis' in window && html.dataset.swSound !== 'false';
-const swVoorlezen = () => swKanSpreken() && (ctx.preferences?.readAloud === true || instellingen().voorlezen === true);
+// Een stem voor de taal: nl-BE, anders een andere nl-stem (nl-NL). Zonder stem toont de app geen luidspreker.
+function swStem(taal = OEFENING.taal ?? 'nl-BE') {
+  if (!('speechSynthesis' in window)) return null;
+  const t = taal.replace('_', '-').toLowerCase(), stemmen = speechSynthesis.getVoices();
+  return stemmen.find((v) => v.lang.replace('_', '-').toLowerCase() === t) ?? stemmen.find((v) => v.lang.toLowerCase().startsWith(t.slice(0, 2))) ?? null;
+}
+const swKanSpreken = (taal) => html.dataset.swSound !== 'false' && Boolean(swStem(taal));
+const swVoorlezen = (taal) => swKanSpreken(taal) && (ctx.preferences?.readAloud === true || instellingen().voorlezen === true);
+// Sommige browsers laden de stemmen pas na even: wacht er bij de start hoogstens 1 s op.
+async function swWachtOpStemmen() {
+  if (!('speechSynthesis' in window) || speechSynthesis.getVoices().length) return;
+  await new Promise((klaar) => { speechSynthesis.addEventListener('voiceschanged', klaar, { once: true }); setTimeout(klaar, 1000); });
+}
 const swPlat = (h) => { const d = document.createElement('div'); d.innerHTML = h; return d.textContent.replace(/\s+/g, ' ').trim(); };
 function swSpreek(tekst, taal = OEFENING.taal ?? 'nl-BE') {
-  if (!swKanSpreken()) return false;
+  if (!swKanSpreken(taal)) return false;
   try {
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(tekst); u.lang = taal; u.rate = 0.9;
-    const stem = speechSynthesis.getVoices().find((v) => v.lang.replace('_', '-').toLowerCase() === taal.toLowerCase()) ?? speechSynthesis.getVoices().find((v) => v.lang.toLowerCase().startsWith(taal.slice(0, 2).toLowerCase()));
-    if (stem) u.voice = stem;
+    u.voice = swStem(taal);
     speechSynthesis.speak(u);
     return true;
   } catch { return false; }
@@ -630,7 +651,7 @@ const ui = {
   vraag(el, tekst, sub, { taal } = {}) {
     const h = document.createElement('p'); h.className = 'vraag'; h.innerHTML = tekst; el.append(h);
     if (sub) { const s = document.createElement('p'); s.className = 'vraag-sub'; s.innerHTML = sub; el.append(s); }
-    if (swVoorlezen()) {
+    if (swVoorlezen(taal)) {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'voorlees'; b.setAttribute('aria-label', 'Lees de vraag voor'); b.innerHTML = SW_LUIDSPREKER;
       b.addEventListener('click', () => swSpreek(swPlat(tekst + (sub ? '. ' + sub : '')), taal));
       h.prepend(b);
@@ -647,7 +668,7 @@ const ui = {
   // Luisteren als leerinhoud (bv. Frans: luister en kies). Zonder spraak toont het de tekst.
   luister(el, tekst, { taal = OEFENING.taal ?? 'nl-BE', label = 'Luister' } = {}) {
     const w = document.createElement('div'); w.className = 'luister';
-    if (swKanSpreken()) {
+    if (swKanSpreken(taal)) {
       w.innerHTML = `<button type="button" class="voorlees" aria-label="${label}">${SW_LUIDSPREKER}</button><span>${label}</span>`;
       w.querySelector('button').addEventListener('click', () => swSpreek(tekst, taal));
       setTimeout(() => swSpreek(tekst, taal), 300);
@@ -858,7 +879,7 @@ function toonScherm(id) {
   for (const s of ['start', 'oefen', 'einde']) $(s).hidden = s !== id;
   meetOverloop();
 }
-function ruimOp() { while (opruimers.length) { try { opruimers.pop()(); } catch (e) { console.warn(e); } } toetsKeuze = null; try { if (swKanSpreken()) speechSynthesis.cancel(); } catch {} }
+function ruimOp() { while (opruimers.length) { try { opruimers.pop()(); } catch (e) { console.warn(e); } } toetsKeuze = null; try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch {} }
 
 function toonStart() {
   $('startTitel').textContent = OEFENING.titel;
@@ -1073,6 +1094,7 @@ async function speelAutomatisch() {
 $('eyebrow').textContent = OEFENING.eyebrow ?? OEFENING.titel;
 $('startKnop').addEventListener('click', startReeks);
 document.title = OEFENING.titel;
+await swWachtOpStemmen();
 
 if (SHOT === 'start') toonStart();
 else if (SHOT === 'voorbeeld' || SHOT === 'vraag') await startReeks();

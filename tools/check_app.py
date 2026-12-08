@@ -18,6 +18,7 @@ Dynamisch (headless Chrome, uit te schakelen met --statisch):
   - ?shot=autoplay: de hele reeks automatisch spelen; complete precies één keer
   - schermafdrukken van ?shot=feedback op alle formaten in <vakmap>/.check/
   - <vakmap>/schermafdruk.png = feedback op 1366×550 (voor de notitie; --geen-schermafdruk om over te slaan)
+  - --lees large|dyslexia en --geluid-uit: dezelfde test met die voorkeur van de leerling (in .check-<voorkeur>/)
 
 Exitcode 0 = alles groen, 1 = minstens één fout. Waarschuwingen laten de exitcode ongemoeid.
 """
@@ -322,7 +323,8 @@ def controleer_bestanden(app: pathlib.Path, r: Rapport):
 # ------------------------------------------------------------------ dynamisch
 
 
-def controleer_dynamisch(app: pathlib.Path, m: dict | None, r: Rapport, schermafdruk: bool):
+def controleer_dynamisch(app: pathlib.Path, m: dict | None, r: Rapport, schermafdruk: bool,
+                         lees: str | None = None, geluid_uit: bool = False):
     if not pathlib.Path(CHROME).exists():
         r.let_op(f"Chrome niet gevonden op {CHROME}: dynamische controle overgeslagen (zet CHROME_BIN)")
         return
@@ -332,13 +334,15 @@ def controleer_dynamisch(app: pathlib.Path, m: dict | None, r: Rapport, schermaf
         return
     entry = (m or {}).get("entry") or "index.html"
     vakmap = app.parent
-    uit = vakmap / ".check"
+    extra = "&".join(x for x in (f"lees={lees}" if lees else "", "geluid=uit" if geluid_uit else "") if x)
+    uit = vakmap / (".check" + "".join(f"-{x}" for x in (lees, "geluid-uit" if geluid_uit else None) if x))
+    schermafdruk = schermafdruk and not extra  # de schermafdruk voor de notitie is die met de standaardvoorkeuren
     if uit.exists():
         shutil.rmtree(uit)
     script = pathlib.Path(__file__).with_name("browser_check.mjs")
     try:
         res = subprocess.run([node, str(script), str((app / entry).resolve()), str(uit)], capture_output=True, text=True,
-                             timeout=620, env={**os.environ, "CHROME_BIN": CHROME})
+                             timeout=620, env={**os.environ, "CHROME_BIN": CHROME, "SW_QUERY": extra})
         data = json.loads(res.stdout or "{}")
     except (subprocess.TimeoutExpired, json.JSONDecodeError) as e:
         r.fout(f"browsertest mislukt: {e}")
@@ -419,6 +423,8 @@ def main() -> int:
     ap.add_argument("paden", nargs="+", type=pathlib.Path)
     ap.add_argument("--statisch", action="store_true", help="alleen statische controles (geen Chrome)")
     ap.add_argument("--geen-schermafdruk", action="store_true", help="schermafdruk.png niet (over)schrijven")
+    ap.add_argument("--lees", choices=["large", "dyslexia"], help="test met de leesvoorkeur van de leerling (uitvoer in .check-<lees>/)")
+    ap.add_argument("--geluid-uit", action="store_true", help="test zonder geluid, zoals de voorkeur sound: false")
     args = ap.parse_args()
     apps = vind_apps(args.paden)
     if not apps:
@@ -441,7 +447,7 @@ def main() -> int:
         controleer_cover(app, m, r)
         controleer_bestanden(app, r)
         if not args.statisch:
-            controleer_dynamisch(app, m, r, not args.geen_schermafdruk)
+            controleer_dynamisch(app, m, r, not args.geen_schermafdruk, args.lees, args.geluid_uit)
         r.druk()
         rood += bool(r.fouten)
     print(f"\n{len(apps) - rood}/{len(apps)} apps groen")
