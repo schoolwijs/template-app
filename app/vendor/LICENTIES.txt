@@ -1,0 +1,4 @@
+Bibliotheken in deze app
+
+interact.js 1.10.29 — MIT License — Copyright (c) 2012-present Taye Adeyemi — https://interactjs.io
+  interact.min.js: officiële UMD-build (globale variabele interact).
