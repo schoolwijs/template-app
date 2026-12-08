@@ -142,7 +142,7 @@ Pak de inhoud van `app/` in als zip, en laad die op bij "Mijn apps" in Schoolwij
 Staat de app op GitHub, dan doet de workflow dat voor jou:
 
 - Na elke push staat de zip bij de run in het tabblad Actions, onder Artifacts. Je moet aangemeld zijn om ze te downloaden, en ze verdwijnt na 90 dagen.
-- Maak een tag zoals `v1` en push die (`git tag v1`, dan `git push --tags`). De workflow maakt dan een release met `<id>.zip`. Die zip downloadt iedereen zonder aanmelden, ook via `https://github.com/<eigenaar>/<repository>/releases/latest/download/<id>.zip`.
+- Maak een tag zoals `v1` en push die (`git tag v1`, dan `git push --tags`). De workflow maakt dan een release met `<id>.zip`. Is de repository publiek, dan downloadt iedereen die zip zonder aanmelden, ook via `https://github.com/<eigenaar>/<repository>/releases/latest/download/<id>.zip`. Is ze privé, dan moet je aangemeld zijn en toegang hebben.
 
 ## Een nieuwe versie van het sjabloon
 
