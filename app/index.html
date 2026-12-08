@@ -483,17 +483,29 @@ html.dataset.swErrors = '0';
 // Leesvoorkeur groot (1,25×): past een scherm niet, dan worden de letters stap voor stap kleiner, tot de gewone grootte.
 // Zo zijn de letters groter waar het kan, en past alles toch zonder scrollen. Op het digibord blijft het 1,5×.
 function swTeGroot() {
-  if (html.scrollHeight > innerHeight + 2 || html.scrollWidth > innerWidth + 2) return true;
+  const W = innerWidth, H = innerHeight, T = 2;
+  if (html.scrollHeight > H + T || html.scrollWidth > W + T) return true;
   const scherm = document.querySelector('.scherm:not([hidden])');
   if (!scherm) return false;
-  // het scherm zelf, en elk deel dat afknipt (overflow: hidden) of zelf scrolt
-  return [scherm, ...scherm.querySelectorAll('*')].some((el) => (el.scrollHeight > el.clientHeight + 2 || el.scrollWidth > el.clientWidth + 2)
-    && (el === scherm || /hidden|auto|scroll|clip/.test(getComputedStyle(el).overflow)));
+  // Zoals de checker: valt een knop of tekst buiten het scherm, of buiten een deel dat afknipt?
+  const knipt = new Map();
+  const knipper = (a) => { if (!knipt.has(a)) { const st = getComputedStyle(a); knipt.set(a, /hidden|clip|auto|scroll/.test(st.overflow + st.overflowX + st.overflowY)); } return knipt.get(a); };
+  const buiten = (r, q) => r.bottom > q.bottom + T || r.right > q.right + T || r.top < q.top - T || r.left < q.left - T;
+  const zichtbaar = (el) => { const st = getComputedStyle(el); return st.visibility !== 'hidden' && st.display !== 'none' && Number(st.opacity) !== 0; };
+  for (const el of scherm.querySelectorAll('button, input, select, textarea, h1, h2, h3, p, li, label, .feedback, [role=button]')) {
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height) continue;
+    let fout = buiten(r, { top: 0, left: 0, bottom: H, right: W });
+    for (let a = el.parentElement; !fout && a && a !== html; a = a.parentElement) fout = knipper(a) && buiten(r, a.getBoundingClientRect());
+    if (fout && zichtbaar(el)) return true;
+  }
+  return false;
 }
-function swPasLettersAan() {
-  html.style.removeProperty('font-size');
-  if (html.dataset.swReading !== 'large' || matchMedia('(min-width: 1600px) and (min-height: 800px)').matches) return;
-  for (let p = 120; p >= 100 && swTeGroot(); p -= 5) html.style.fontSize = `${p}%`;
+// opnieuw: begin terug bij 1,25×. Anders enkel nog kleiner (na een tekening die later klaar is).
+function swPasLettersAan(opnieuw = true) {
+  if (html.dataset.swReading !== 'large' || matchMedia('(min-width: 1600px) and (min-height: 800px)').matches) { html.style.removeProperty('font-size'); return; }
+  if (opnieuw) html.style.removeProperty('font-size');
+  for (let p = (parseInt(html.style.fontSize, 10) || 125) - 5; p >= 100 && swTeGroot(); p -= 5) html.style.fontSize = `${p}%`;
 }
 function meetOverloop() {
   swPasLettersAan();
@@ -502,7 +514,7 @@ function meetOverloop() {
     html.dataset.swOverflow = String(over);
   };
   meet();
-  requestAnimationFrame(meet);
+  requestAnimationFrame(() => { swPasLettersAan(false); meet(); });
 }
 addEventListener('resize', meetOverloop);
 
@@ -1031,6 +1043,7 @@ async function verwerk(item, respons, el) {
   else {
     toonFeedback(oordeel, juist, meldingen);
     try { OEFENING.naAntwoord?.(item, respons, oordeel, { stage: $('stage'), paneel: $('paneel'), juist, el, klas, metTip }); } catch (e) { registreerFout(e.message); }
+    meetOverloop();
   }
   meldAntwoord({ item: item.id, skills: [item.skill], correct: juist, score: oordeel.score, response: respons, expected: OEFENING.juistAntwoord(item), errorType: juist ? undefined : (oordeel.errorType ?? 'andere'), hints: metTip ? 1 : undefined, ms: tijd });
   sw.progress(state.stap, state.stap + Math.max(0, aantal() - state.nieuw) + state.terug.length);
