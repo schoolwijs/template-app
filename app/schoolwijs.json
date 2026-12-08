@@ -26,23 +26,34 @@
   "skills": {
     "vergelijken": {
       "label": "Getallen vergelijken",
-      "goals": []
+      "goals": [
+        "lo:l4-2-1-7"
+      ]
     },
     "ordenen": {
       "label": "Getallen ordenen",
-      "goals": []
+      "goals": [
+        "lo:l4-2-1-7"
+      ]
     },
     "koppelen": {
       "label": "Getal en getalwoord koppelen",
-      "goals": []
+      "goals": [
+        "lo:l4-2-1-3"
+      ]
     },
     "sorteren": {
       "label": "Even en oneven sorteren",
-      "goals": []
+      "goals": [
+        "lo:l4-2-1-5",
+        "lo:l4-2-1-6"
+      ]
     },
     "aantikken": {
       "label": "Getallen groter dan … aantikken",
-      "goals": []
+      "goals": [
+        "lo:l4-2-1-7"
+      ]
     }
   },
   "errorTypes": {
