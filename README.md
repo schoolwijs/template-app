@@ -79,12 +79,12 @@ Elke component werkt met de muis, met een vinger en met het toetsenbord. Een com
 | `invoer(el, { label, inputmode, placeholder }, kies)` | Een open antwoord |
 | `aantik(el, { stukken, klaar, min, meervoud, knopIn, start })` | Stukken aantikken |
 | `verbind(el, { links, rechts, klaar, knopIn, start })` | Verbinden met een lijn, of eerst links en dan rechts tikken. Een element is `{ id, html, label? }`: `label` is wat een schermlezer zegt, bv. bij een tekening. |
-| `sorteer(el, { kaarten, bakken, klaar, knopIn, start, rijen })` | Kaarten in bakken sorteren. Met `rijen: true` staan de bakken op een gsm onder elkaar, de naam links en de kaarten rechts: dat werkt beter dan drie smalle kolommen. |
+| `sorteer(el, { kaarten, bakken, klaar, knopIn, start, rijen, pas })` | Kaarten in bakken sorteren. Met `rijen: true` staan de bakken op een gsm onder elkaar, de naam links en de kaarten rechts: dat werkt beter dan drie smalle kolommen. Past het geheel niet, dan wordt het kleiner, zoals met `pasIn`, maar de letters niet kleiner dan 0,85 rem. Met `pas: false` zet je dat uit. |
 | `ordenen(el, kaarten, klaar, { start, knopIn })` | Een volgorde leggen |
 | `invullen(el, { sjabloon, kaarten, vakLabels, klaar, knopIn, start })` | Kaarten in de open vakken van een formule of zin slepen of tikken. `sjabloon` is HTML met `{naam}` voor elk vak, bv. `'y = {a} · x + {b}'`. Een kaart is `{ id, html, label?, meermaals? }`; met `meermaals` blijft ze liggen en sleept de leerling een kopie (bv. een + of −). `klaar` krijgt `{ vak: kaartId }`. |
 | `schuif(el, { min, max, stap, waarde, nulInMidden, label, eenheid, klaar, knopIn, start })` | Een schuifregelaar met een grote knop en de pijltjestoetsen. `klaar` krijgt een getal; `markeer(isJuist, juist)` toont daarna ook de juiste plaats. |
 | `stapper(el, { waarde, min, max, stap, label, eenheid, typen, klaar, knopIn, start })` | Een getal kiezen met − en +, of typen (met `typen: true`, ook met een komma) |
-| `pasIn(el, { minLetter })` | Laat `el` passen in het beeld: past het niet, dan wordt het kleiner, ook als het scherm draait of de feedback eronder komt. Tekst wordt nooit kleiner dan `minLetter` rem (standaard 0,85). |
+| `pasIn(el, { minLetter })` | Laat `el` passen in het beeld: past het niet, dan wordt het kleiner, ook als het scherm draait of de feedback eronder komt. Tekst wordt nooit kleiner dan `minLetter` rem (standaard 0,85). Met `letters: '.kaart, .bak-titel'` tellen enkel die elementen voor die ondergrens. |
 | `sleep(container, { bron, doel, plaats })` | Een eigen sleepoefening, met interact.js |
 | `controleerKnop(el, tekst?)` | Een knop Controleren met status voor een eigen interactie: `const { knop, status } = ui.controleerKnop(paneel)` |
 | `scene3d(el, { achtergrond, draaien })` | Een 3D-scène met three.js. Zonder WebGL geeft ze `null`: toon dan een tekening in SVG. |

@@ -707,15 +707,28 @@ function swTeGroot() {
   if (stage && (W < 800 || $('oefen').dataset.layout === 'gestapeld') && stage.getBoundingClientRect().height < 0.28 * H) return true;
   // Zoals de checker: valt een knop of tekst buiten het scherm, of buiten een deel dat afknipt?
   const knipt = new Map();
-  const knipper = (a) => { if (!knipt.has(a)) { const st = getComputedStyle(a); knipt.set(a, /hidden|clip|auto|scroll/.test(st.overflow + st.overflowX + st.overflowY)); } return knipt.get(a); };
+  const knipper = (a) => { if (!knipt.has(a)) { const st = getComputedStyle(a); knipt.set(a, st.display !== 'contents' && /hidden|clip|auto|scroll/.test(st.overflow + st.overflowX + st.overflowY)); } return knipt.get(a); };
   const buiten = (r, q) => r.bottom > q.bottom + T || r.right > q.right + T || r.top < q.top - T || r.left < q.left - T;
   const zichtbaar = (el) => { const st = getComputedStyle(el); return st.visibility !== 'hidden' && st.display !== 'none' && Number(st.opacity) !== 0; };
-  for (const el of scherm.querySelectorAll('button, input, select, textarea, h1, h2, h3, p, li, label, .feedback, [role=button], .kaart, .bak, .vak')) {
+  const SLEEP = '.kaart, .bak, .vak, .invul-vak, .invul-kaart, .sleepbaar, .doel';
+  for (const el of scherm.querySelectorAll(`button, input, select, textarea, h1, h2, h3, p, li, label, .feedback, [role=button], ${SLEEP}`)) {
     const r = el.getBoundingClientRect();
     if (!r.width || !r.height) continue;
     let fout = buiten(r, { top: 0, left: 0, bottom: H, right: W });
     for (let a = el.parentElement; !fout && a && a !== html; a = a.parentElement) fout = knipper(a) && buiten(r, a.getBoundingClientRect());
     if (fout && zichtbaar(el)) return true;
+  }
+  // Zoals de checker: een kaart, bak of vak (iets om te slepen, of een doel) dat buiten zijn dichtste blok-container valt, past niet.
+  // Een element dat de leerling sleept (transform) of dat absoluut staat, telt niet.
+  for (const el of scherm.querySelectorAll(SLEEP)) {
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height || !zichtbaar(el)) continue;
+    const st = getComputedStyle(el);
+    if (st.position === 'absolute' || st.position === 'fixed' || st.transform !== 'none') continue;
+    let c = el.parentElement;
+    while (c && c !== html && /^(inline|contents)$/.test(getComputedStyle(c).display)) c = c.parentElement;
+    if (!c || c === html || c === document.body || knipper(c)) continue;
+    if (buiten(r, c.getBoundingClientRect())) return true;
   }
   return false;
 }
@@ -998,7 +1011,7 @@ const ui = {
       const i1 = window.interact(bron, { context: container }).draggable({
         listeners: {
           start: (e) => e.target.classList.add('sleept'),
-          move: (e) => { const t = e.target; const x = (+t.dataset.x || 0) + e.dx, y = (+t.dataset.y || 0) + e.dy; t.style.transform = `translate(${x}px, ${y}px)`; t.dataset.x = x; t.dataset.y = y; },
+          move: (e) => { const t = e.target, z = t.currentCSSZoom || 1; const x = (+t.dataset.x || 0) + e.dx / z, y = (+t.dataset.y || 0) + e.dy / z; t.style.transform = `translate(${x}px, ${y}px)`; t.dataset.x = x; t.dataset.y = y; }, // z: in een element met zoom (ui.pasIn) volgt de kaart de vinger
           end: (e) => { e.target.classList.remove('sleept'); if (!e.relatedTarget) { e.target.style.transform = ''; e.target.dataset.x = e.target.dataset.y = 0; } },
         },
       });
@@ -1054,7 +1067,8 @@ const ui = {
     let gekozen = null, vast = alleenLezen, sleep = null, gesleept = false, markering = null;
     const { knop, status } = alleenLezen ? swGeenKnop : swControleerKnop(knopIn, knopTekst);
     const knoop = (kant, id) => w.querySelector(`.knoop[data-kant="${kant}"][data-id="${CSS.escape(id)}"]`);
-    const punt = (k) => { const r = k.getBoundingClientRect(), o = w.getBoundingClientRect(); return [(k.dataset.kant === 'links' ? r.right : r.left) - o.left, r.top + r.height / 2 - o.top]; };
+    const z = () => w.currentCSSZoom || 1; // met een zoom (ui.pasIn) rekent de svg in de maat van w zelf
+    const punt = (k) => { const r = k.getBoundingClientRect(), o = w.getBoundingClientRect(); return [((k.dataset.kant === 'links' ? r.right : r.left) - o.left) / z(), (r.top + r.height / 2 - o.top) / z()]; };
     const lijn = (a, b, cls = '') => `<line class="${cls}" x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}"/>`;
     const teken = (extra = '') => {
       svg.innerHTML = [...paren].map(([l, r]) => lijn(punt(knoop('links', l)), punt(knoop('rechts', r))).replace('<line', `<line data-l="${l}" data-r="${r}"`)).join('') + extra;
@@ -1081,7 +1095,7 @@ const ui = {
       if (!sleep.aan && Math.hypot(e.clientX - sleep.x, e.clientY - sleep.y) < 8) return;
       sleep.aan = true;
       const o = w.getBoundingClientRect();
-      teken(lijn(punt(sleep.k), [e.clientX - o.left, e.clientY - o.top], 'tijdelijk'));
+      teken(lijn(punt(sleep.k), [(e.clientX - o.left) / z(), (e.clientY - o.top) / z()], 'tijdelijk'));
     };
     const los = (e) => {
       if (!sleep) return;
@@ -1103,16 +1117,18 @@ const ui = {
   },
   // Sorteren: sleep elke kaart in de juiste bak (of tik een kaart en dan een bak). klaar(indeling) krijgt { kaartId: bakId }.
   // rijen: op een gsm staan de bakken onder elkaar (de naam links, de kaarten rechts) in plaats van in smalle kolommen.
-  sorteer(el, { kaarten, bakken, klaar, knopIn = el, knopTekst = 'Controleer', start = {}, alleenLezen = false, rijen = false }) {
+  // Past het geheel niet (een gsm, grote letters), dan wordt het kleiner zoals met ui.pasIn (pas: false zet dat uit).
+  sorteer(el, { kaarten, bakken, klaar, knopIn = el, knopTekst = 'Controleer', start = {}, alleenLezen = false, rijen = false, pas = true }) {
     const w = document.createElement('div'); w.className = `sorteer${rijen ? ' is-rijen' : ''}`;
     w.innerHTML = `<div class="kaarten doel bron-bak" tabindex="0" aria-label="Nog te sorteren">${kaarten.map((k) => `<div class="kaart sleepbaar" tabindex="0" role="button" data-id="${k.id}">${k.html}</div>`).join('')}</div>`
       + `<div class="bakken">${bakken.map((b) => `<div class="bak doel" tabindex="0" data-id="${b.id}" aria-label="${swStrip(b.html)}"><p class="bak-titel">${b.html}</p><div class="bak-inhoud"></div></div>`).join('')}</div>`;
     el.append(w);
     const { knop, status } = alleenLezen ? swGeenKnop : swControleerKnop(knopIn, knopTekst);
-    let vast = alleenLezen;
-    const tel = () => { if (!knop) return; const open = w.querySelectorAll('.bron-bak .kaart').length; knop.disabled = vast || open > 0; status(vast ? '' : open ? `Nog ${open} te sorteren` : 'Klaar? Controleer.'); };
+    let vast = alleenLezen, passer = null;
+    const tel = () => { passer?.pas(); if (!knop) return; const open = w.querySelectorAll('.bron-bak .kaart').length; knop.disabled = vast || open > 0; status(vast ? '' : open ? `Nog ${open} te sorteren` : 'Klaar? Controleer.'); };
     ui.sleep(w, { plaats(b, d) { if (vast) return; const bak = d.closest('.bak'); (bak ? bak.querySelector('.bak-inhoud') : w.querySelector('.bron-bak')).append(b); tel(); } });
     for (const [k, b] of Object.entries(start ?? {})) { const kaart = w.querySelector(`.kaart[data-id="${CSS.escape(k)}"]`), bak = w.querySelector(`.bak[data-id="${CSS.escape(b)}"] .bak-inhoud`); if (kaart && bak) bak.append(kaart); }
+    if (pas) passer = ui.pasIn(w, { letters: '.kaart, .bak-titel' });
     tel();
     knop?.addEventListener('click', () => { vast = true; tel(); klaar(Object.fromEntries([...w.querySelectorAll('.bak .kaart')].map((k) => [k.dataset.id, k.closest('.bak').dataset.id]))); });
     if (alleenLezen) swAlleenLezen(w);
@@ -1247,13 +1263,15 @@ const ui = {
     return { input: inp, waarde: () => v, markeer(isJuist) { inp.classList.add(isJuist(v) ? 'markeer-goed' : 'markeer-fout'); } };
   },
   // Laat inhoud in het beeld passen: past el niet in zijn ouder (een gsm, grote letters, de feedback eronder), dan wordt
-  // el kleiner (CSS zoom), opnieuw bij elke maatwijziging. Tekst wordt nooit kleiner dan minLetter rem; past het dan nog
-  // niet, dan maakt de motor bij grote letters alles samen kleiner. Geeft { pas() } om opnieuw te passen na een wijziging.
-  pasIn(el, { minLetter = 0.85 } = {}) {
+  // el kleiner (CSS zoom), opnieuw bij elke maatwijziging. Tekst wordt nooit kleiner dan minLetter rem (met letters, bv.
+  // '.kaart', telt enkel de lettergrootte van die elementen); past het dan nog niet, dan maakt de motor bij grote letters
+  // alles samen kleiner. Geeft { pas() } om opnieuw te passen na een wijziging van de inhoud.
+  pasIn(el, { minLetter = 0.85, letters = null } = {}) {
     const ouder = el.parentElement;
     const pas = () => {
-      if (!el.isConnected || !ouder) return;
+      if (!el.isConnected || !ouder || !ouder.clientHeight || getComputedStyle(ouder).display === 'contents') return;
       el.style.zoom = '';
+      const z0 = Number(getComputedStyle(el).zoom) || 1; // een zoom uit de CSS van de app blijft de basis
       const oud = el.getAttribute('style') ?? '';
       el.style.flex = 'none'; el.style.height = 'auto'; el.style.minHeight = '0'; el.style.maxHeight = 'none';
       const r = el.getBoundingClientRect(), nodigH = Math.max(r.height, el.scrollHeight), nodigB = Math.max(r.width, el.scrollWidth);
@@ -1267,18 +1285,23 @@ const ui = {
       let k = Math.min(1, vrijH / Math.max(1, nodigH), vrijB / Math.max(1, nodigB));
       if (k >= 0.995) return;
       let kleinste = Infinity;
-      const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-      for (let n = tw.nextNode(), i = 0; n && i < 400; n = tw.nextNode(), i++) if (n.data.trim() && !n.parentElement.closest('svg')) kleinste = Math.min(kleinste, parseFloat(getComputedStyle(n.parentElement).fontSize) || Infinity);
+      if (letters) for (const x of el.querySelectorAll(letters)) kleinste = Math.min(kleinste, parseFloat(getComputedStyle(x).fontSize) || Infinity);
+      else {
+        const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        for (let n = tw.nextNode(), i = 0; n && i < 400; n = tw.nextNode(), i++) if (n.data.trim() && !n.parentElement.closest('svg')) kleinste = Math.min(kleinste, parseFloat(getComputedStyle(n.parentElement).fontSize) || Infinity);
+      }
       const rem = parseFloat(getComputedStyle(html).fontSize) || 16;
-      if (Number.isFinite(kleinste)) k = Math.max(k, Math.min(1, (minLetter * rem) / kleinste));
-      if (k < 0.995) el.style.zoom = String(Math.floor(k * 100) / 100);
+      if (Number.isFinite(kleinste)) k = Math.max(k, Math.min(1, (minLetter * rem) / (kleinste * z0)));
+      if (k < 0.995) el.style.zoom = String(Math.floor(z0 * k * 100) / 100);
     };
+    // na een nieuwe zoom kijkt de motor opnieuw of de grote letters nog passen (enkel kleiner, dus dit stopt)
+    const passen = () => { pas(); requestAnimationFrame(() => swPasLettersAan(false)); };
     let maat = '';
-    const ro = new ResizeObserver(() => { const m = `${ouder?.clientWidth}x${ouder?.clientHeight}`; if (m !== maat) { maat = m; pas(); } });
+    const ro = new ResizeObserver(() => { const m = `${ouder?.clientWidth}x${ouder?.clientHeight}`; if (m !== maat) { maat = m; passen(); } });
     if (ouder) ro.observe(ouder);
     opruimers.push(() => ro.disconnect());
     pas();
-    return { pas };
+    return { pas: passen };
   },
   // 3D met three.js (laad ./vendor/three.iife.min.js). Geeft null zonder WebGL: toon dan een 2D-terugval.
   scene3d(el, { achtergrond = 0xffffff, draaien = true } = {}) {
