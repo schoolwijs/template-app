@@ -1,84 +1,50 @@
 // Browsertest voor één hero app via het Chrome DevTools-protocol (geen dependencies, Node ≥ 22).
-// Gebruik: node browser_check.mjs <pad/naar/index.html> <uitvoermap>
-//          node browser_check.mjs --foto <pad/naar/index.html> "<query>" <formaat|BxH> <uit.png>
-//            bv. --foto app/index.html "shot=vraag&skill=getallenas&niveau=3" gsm /tmp/x.png
-//            (formaten: digibord, chromebook, ipad-liggend, ipad-staand, gsm; exacte viewport)
-// Schrijft JSON naar stdout. Wordt aangeroepen door check_app.py.
+// Gebruik:
+//   node browser_check.mjs <pad/naar/index.html> <uitvoermap> [--items <bestand>]
+//     de volledige test (zo roept check_app.py het op); --items: per regel een item-id
+//   node browser_check.mjs --foto <pad/naar/index.html> "<query>" <formaat|BxH> <uit.png>
+//     bv. --foto app/index.html "shot=vraag&skill=getallenas&niveau=3" gsm /tmp/x.png
+//     klik=<css-selector> in de query (herhaalbaar) klikt daarna, in volgorde, op die elementen,
+//     met echte muisgebeurtenissen, en wacht telkens kort: bv. "shot=vraag&skill=x&klik=.kaart&klik=.bak"
+//   node browser_check.mjs --fotos <pad/naar/index.html> <lijst>
+//     per regel query<TAB>formaat<TAB>uit.png (lege regels en regels met # overgeslagen), in één Chrome
+// Formaten: digibord, chromebook, ipad-liggend, ipad-staand, gsm (exacte viewport via Emulation, ook 390 px).
+// Schrijft JSON naar stdout.
 //
-// Per formaat (exacte viewport via Emulation, ook 390 px breed) en per ?shot=start|voorbeeld|vraag|feedback:
+// Eén Chrome per oproep, met SW_PARALLEL werkers tegelijk (standaard 4). Elke werker heeft een eigen
+// browsercontext; voor elke meting laadt hij de pagina opnieuw, na about:blank en met lege storage.
+// SW_QUERY komt bij elke pagina, bv. 'lees=large&set.stroom=b'.
+//
+// Per formaat en per ?shot=start|voorbeeld|vraag|feedback|uitleg:
 //   - klaar (data-sw-shot-ready), JS-fouten (exceptions + console.error), overloop van de pagina
-//   - afgeknipte elementen: zichtbare tekst/knoppen die buiten het scherm of buiten een
+//   - geknipt: zichtbare tekst, knoppen, kaarten en bakken die buiten het scherm of buiten een
 //     ouder met overflow:hidden vallen (dat geeft geen scrollbalk, maar je ziet het niet)
+//   - bedekt: een tikbaar element (knop, kaart, bak …) dat buiten zijn container valt of een ander tikbaar element bedekt
+//   - layoutFouten: regels van de lay-out (data-layout): gestapeld = beeld ≥ 28 % van de hoogte, podium = beeld en paneel
+//     overlappen niet; naast en andere lay-outs: geen extra regels
 // Daarna ?shot=autoplay (hele reeks) en schermafdrukken.
-// Matrix: elke vaardigheid × niveau × voorbeeld|vraag|feedback (uit data-sw-matrix van de motor),
+// Matrix: elke vaardigheid × niveau × voorbeeld|vraag|feedback|uitleg (uit data-sw-matrix van de motor),
 // één keer geladen en gemeten op de 5 formaten door de viewport te wijzigen (zoals een iPad draaien).
+// Items (--items): elk item als vraag, feedback en uitleg, op dezelfde manier.
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const FOTO = process.argv[2] === '--foto';
-const [entry, outDir] = FOTO ? [process.argv[3], null] : process.argv.slice(2, 4);
 const CHROME = process.env.CHROME_BIN || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 // Extra parameters voor elke pagina, bv. SW_QUERY='lees=large' (leesvoorkeur groot) of 'geluid=uit'
 const EXTRA = (process.env.SW_QUERY || '').replace(/^[?&]/, '');
+const PARALLEL = Math.max(1, Math.min(16, Number(process.env.SW_PARALLEL) || 4));
 const FORMATEN = [
   [1920, 870, 'digibord'], [1366, 550, 'chromebook'], [1024, 610, 'ipad-liggend'], [768, 870, 'ipad-staand'], [390, 670, 'gsm'],
 ];
 const SHOTS = ['start', 'voorbeeld', 'vraag', 'feedback', 'uitleg'];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const START = Date.now();
+let BUDGET = 520000; // de matrix stopt na 520 s (+ 20 s per item)
 
-const profiel = mkdtempSync(join(tmpdir(), 'swcdp-'));
-const proc = spawn(CHROME, [
-  '--headless=new', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--hide-scrollbars', '--no-first-run', '--no-default-browser-check',
-  '--disable-extensions', `--user-data-dir=${profiel}`, '--remote-debugging-port=0', 'about:blank',
-], { stdio: ['ignore', 'ignore', 'ignore'] });
-
-function opruimen() {
-  try { proc.kill('SIGKILL'); } catch {}
-  try { rmSync(profiel, { recursive: true, force: true }); } catch {}
-}
-
-async function devtoolsPoort() {
-  const f = join(profiel, 'DevToolsActivePort');
-  for (let i = 0; i < 200; i++) {
-    if (existsSync(f)) {
-      const [poort] = readFileSync(f, 'utf8').split('\n');
-      if (poort) return poort;
-    }
-    await sleep(50);
-  }
-  throw new Error('Chrome startte niet (geen DevToolsActivePort)');
-}
-
-class CDP {
-  constructor(url) {
-    this.ws = new WebSocket(url);
-    this.id = 0;
-    this.wacht = new Map();
-    this.luisteraars = new Set();
-    this.ws.onmessage = (e) => {
-      const m = JSON.parse(e.data);
-      if (m.id && this.wacht.has(m.id)) {
-        const { ok, nok } = this.wacht.get(m.id);
-        this.wacht.delete(m.id);
-        if (m.error) nok(new Error(m.error.message)); else ok(m.result);
-      } else for (const l of this.luisteraars) l(m);
-    };
-  }
-  open() { return new Promise((ok, nok) => { this.ws.onopen = ok; this.ws.onerror = nok; }); }
-  send(method, params = {}, ms = 6000) {
-    const id = ++this.id;
-    this.ws.send(JSON.stringify({ id, method, params }));
-    return new Promise((ok, nok) => {
-      const t = setTimeout(() => { this.wacht.delete(id); nok(new Error(`time-out op ${method}`)); }, ms);
-      this.wacht.set(id, { ok: (v) => { clearTimeout(t); ok(v); }, nok: (e) => { clearTimeout(t); nok(e); } });
-    });
-  }
-}
-
-// Draait in de pagina: meet overloop en afgeknipte elementen.
+// Draait in de pagina: meet overloop, afgeknipte en bedekte elementen.
 const METING = `(() => {
   const d = document.documentElement;
   const W = innerWidth, H = innerHeight, T = 2;
@@ -88,11 +54,21 @@ const METING = `(() => {
     const r = el.getBoundingClientRect();
     return r.width > 0 && r.height > 0;
   };
+  // tekst zonder .sr-only (een pil heeft de tekst twee keer: zichtbaar en voor schermlezers)
+  const tekst = (el) => {
+    if (el.closest('.sr-only')) return el.textContent;
+    let t = '';
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n = w.nextNode(); n; n = w.nextNode()) if (!n.parentElement.closest('.sr-only')) t += n.data;
+    return t;
+  };
   const naam = (el) => {
-    const t = (el.textContent || el.getAttribute('aria-label') || '').trim().replace(/\\s+/g, ' ').slice(0, 40);
+    const t = (tekst(el) || el.getAttribute('aria-label') || '').trim().replace(/\\s+/g, ' ').slice(0, 40);
     return el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (el.classList.length ? '.' + [...el.classList].join('.') : '') + (t ? ' "' + t + '"' : '');
   };
-  const sel = 'main button, main input, main select, main textarea, main h1, main h2, main h3, main p, main li, main label, main .feedback, main [role=button], main td, main th';
+  const knipt = (s) => /(hidden|clip|auto|scroll)/.test(s.overflow + s.overflowX + s.overflowY);
+  const buiten = (r, q) => r.bottom > q.bottom + T || r.right > q.right + T || r.top < q.top - T || r.left < q.left - T;
+  const sel = 'main button, main input, main select, main textarea, main h1, main h2, main h3, main p, main li, main label, main .feedback, main [role=button], main td, main th, main :is(.kaart, .bak, .vak, .invul-vak, .invul-kaart, .stap-getal, .stap-knop, .schuif input)';
   const geknipt = [];
   for (const el of document.querySelectorAll(sel)) {
     if (!zichtbaar(el) || el.closest('.sr-only')) continue;
@@ -101,165 +77,464 @@ const METING = `(() => {
     if (r.bottom > H + T || r.right > W + T || r.top < -T || r.left < -T) probleem = 'buiten het scherm';
     else {
       for (let a = el.parentElement; a && a !== d; a = a.parentElement) {
-        const s = getComputedStyle(a);
-        if (/(hidden|clip|auto|scroll)/.test(s.overflow + s.overflowX + s.overflowY)) {
-          const ar = a.getBoundingClientRect();
-          if (r.bottom > ar.bottom + T || r.right > ar.right + T || r.top < ar.top - T || r.left < ar.left - T) {
-            probleem = 'afgeknipt door ' + naam(a).split(' ')[0];
-            break;
-          }
+        const st = getComputedStyle(a);
+        if (st.display !== 'contents' && knipt(st) && buiten(r, a.getBoundingClientRect())) {
+          probleem = 'afgeknipt door ' + naam(a).split(' ')[0];
+          break;
         }
       }
     }
     if (probleem) geknipt.push(naam(el) + ': ' + probleem);
     if (geknipt.length >= 6) break;
   }
+  // Tikbare elementen: een kaart die uit haar bak schuift, of een knop over een andere knop.
+  // (een vergrendeld beeld, na het antwoord, zet pointer-events: none: die kaarten tellen nog mee)
+  const tik = [...document.querySelectorAll('main :is(button, [role=button], a[href], input:not([type=hidden]), select, textarea, .kaart, .bak, .vak, .invul-vak, .invul-kaart, .stap-knop, .sleepbaar, .doel)')]
+    .filter((el) => zichtbaar(el) && !el.closest('.sr-only') && (getComputedStyle(el).pointerEvents !== 'none' || el.closest('.is-vergrendeld')));
+  const vak = tik.map((el) => el.getBoundingClientRect());
+  const meld = new Map();
+  const voeg = (i, tekst, ernstig) => { const m = meld.get(i) || { delen: [], ernstig: false, ook: 0 }; m.delen.push(tekst); m.ernstig ||= ernstig; meld.set(i, m); return m; };
+  // buiten de container: de dichtste ouder die een blok is (afknippen meet de lus hierboven al); per container één melding
+  const perContainer = new Map();
+  for (let i = 0; i < tik.length; i++) {
+    const s = getComputedStyle(tik[i]);
+    if (s.position === 'absolute' || s.position === 'fixed' || s.transform !== 'none') continue;
+    let c = tik[i].parentElement;
+    while (c && c !== d && /^(inline|contents)$/.test(getComputedStyle(c).display)) c = c.parentElement;
+    if (!c || c === d || c === document.body || knipt(getComputedStyle(c))) continue;
+    if (buiten(vak[i], c.getBoundingClientRect())) perContainer.set(c, [...(perContainer.get(c) || []), i]);
+  }
+  for (const [c, lijst] of perContainer) voeg(lijst[0], (lijst.length > 1 ? 'vallen' : 'valt') + ' buiten ' + naam(c).split(' ')[0], false).ook = lijst.length - 1;
+  let punten = 0;
+  for (let i = 0; i < tik.length && punten < 60; i++) {
+    for (let j = i + 1; j < tik.length && punten < 60; j++) {
+      if (tik[i].contains(tik[j]) || tik[j].contains(tik[i])) continue;
+      const x1 = Math.max(vak[i].left, vak[j].left), x2 = Math.min(vak[i].right, vak[j].right);
+      const y1 = Math.max(vak[i].top, vak[j].top), y2 = Math.min(vak[i].bottom, vak[j].bottom);
+      if (x2 - x1 <= T || y2 - y1 <= T) continue;
+      punten++;
+      const boven = document.elementFromPoint((x1 + x2) / 2, (y1 + y2) / 2);
+      if (boven && tik[j].contains(boven)) voeg(j, 'bedekt ' + naam(tik[i]), true);
+      else if (boven && tik[i].contains(boven)) voeg(i, 'bedekt ' + naam(tik[j]), true);
+      else voeg(i, 'overlapt ' + naam(tik[j]), true);
+    }
+  }
+  // eerst wat iets bedekt, dan wat enkel uit zijn container steekt; per element één regel
+  const bedekt = [...meld].sort((a, b) => b[1].ernstig - a[1].ernstig || a[0] - b[0]).slice(0, 6)
+    .map(([i, m]) => naam(tik[i]) + (m.ook ? ' en ' + m.ook + ' andere' : '') + ': ' + m.delen.slice(0, 2).join(', ') + (m.delen.length > 2 ? ' (en nog ' + (m.delen.length - 2) + ')' : ''));
+  // Regels die van de lay-out afhangen (data-layout op #oefen of main.app; zonder: naast).
+  // naast: geen extra regels. gestapeld: het beeld is minstens 28 % van de hoogte (zoals de motor bij grote letters).
+  // podium: beeld en paneel overlappen niet. Een andere lay-out: enkel de algemene regels.
+  const oefen = document.getElementById('oefen');
+  const layout = oefen?.dataset.layout || document.querySelector('main.app')?.dataset.layout || 'naast';
+  const layoutFouten = [];
+  const stage = oefen && !oefen.hidden ? oefen.querySelector('.stage') : null;
+  if (stage && zichtbaar(stage)) {
+    const sr = stage.getBoundingClientRect();
+    if (layout === 'gestapeld' && sr.height < 0.28 * H) layoutFouten.push('het beeld (' + naam(stage).split(' ')[0] + ') is maar ' + Math.round(100 * sr.height / H) + ' % van de hoogte: minstens 28 % bij gestapeld');
+    const paneel = oefen.querySelector('.paneel');
+    if (layout === 'podium' && paneel && zichtbaar(paneel)) {
+      const pr = paneel.getBoundingClientRect();
+      const x = Math.min(sr.right, pr.right) - Math.max(sr.left, pr.left), y = Math.min(sr.bottom, pr.bottom) - Math.max(sr.top, pr.top);
+      if (x > T && y > T) layoutFouten.push('het paneel overlapt het beeld (' + Math.round(x) + '×' + Math.round(y) + ' px): bij podium mag dat niet');
+    }
+  }
+  const antwoord = (window.__swLog || []).find((x) => x.m === 'answer');
   return {
     klaar: d.dataset.swShotReady === '1',
     fouten: Number(d.dataset.swErrors || 0),
     foutLijst: d.dataset.swErrorList || '',
     overloopY: d.scrollHeight - H, overloopX: d.scrollWidth - W,
-    geknipt, autoplay: d.dataset.swAutoplay || null, breedte: W, hoogte: H, tip: Boolean(document.querySelector('.feedback.is-tip')),
+    geknipt, bedekt, autoplay: d.dataset.swAutoplay || null, breedte: W, hoogte: H, tip: Boolean(document.querySelector('.feedback.is-tip')),
+    item: antwoord && antwoord.p && antwoord.p.item ? String(antwoord.p.item) : null,
+    layout, layoutFouten,
   };
 })()`;
 
-async function main() {
-  const poort = await devtoolsPoort();
-  const lijst = await (await fetch(`http://127.0.0.1:${poort}/json/list`)).json();
-  const pagina = lijst.find((t) => t.type === 'page');
-  const cdp = new CDP(pagina.webSocketDebuggerUrl);
-  await cdp.open();
-  let consoleFouten = [];
-  cdp.luisteraars.add((m) => {
+// ------------------------------------------------------------------ Chrome
+
+class Chrome {
+  constructor() { this.id = 0; this.wacht = new Map(); this.sessies = new Map(); }
+
+  async start() {
+    this.profiel = mkdtempSync(join(tmpdir(), 'swcdp-'));
+    this.proc = spawn(CHROME, [
+      // Software-rendering zonder GPU-proces voor het tekenen: 5 à 8 keer minder CPU dan SwiftShader voor alles.
+      // WebGL (three.js) blijft werken, via SwiftShader.
+      '--headless=new', '--disable-gpu', '--enable-unsafe-swiftshader', '--hide-scrollbars', '--no-first-run', '--no-default-browser-check',
+      '--disable-extensions', '--use-mock-keychain', '--password-store=basic', '--disable-background-networking', '--disable-component-update',
+      '--disable-sync', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows',
+      '--disable-features=BackForwardCache', '--mute-audio', `--user-data-dir=${this.profiel}`, '--remote-debugging-port=0', 'about:blank',
+    ], { stdio: ['ignore', 'ignore', 'ignore'] });
+    const f = join(this.profiel, 'DevToolsActivePort');
+    let poort = '', pad = '';
+    for (let i = 0; i < 400 && !pad; i++) {
+      if (existsSync(f)) [poort, pad = ''] = readFileSync(f, 'utf8').split('\n');
+      if (!pad) await sleep(25);
+    }
+    if (!pad) throw new Error('Chrome startte niet (geen DevToolsActivePort)');
+    this.ws = new WebSocket(`ws://127.0.0.1:${poort}${pad}`);
+    this.ws.onmessage = (e) => {
+      const m = JSON.parse(e.data);
+      if (m.id && this.wacht.has(m.id)) {
+        const { ok, nok } = this.wacht.get(m.id);
+        this.wacht.delete(m.id);
+        if (m.error) nok(new Error(m.error.message)); else ok(m.result);
+      } else if (m.sessionId) this.sessies.get(m.sessionId)?.(m);
+    };
+    await new Promise((ok, nok) => { this.ws.onopen = ok; this.ws.onerror = () => nok(new Error('geen verbinding met Chrome')); });
+  }
+
+  send(method, params = {}, sessionId = undefined, ms = 6000) {
+    const id = ++this.id;
+    this.ws.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
+    return new Promise((ok, nok) => {
+      const t = setTimeout(() => { this.wacht.delete(id); nok(new Error(`time-out op ${method}`)); }, ms);
+      this.wacht.set(id, { ok: (v) => { clearTimeout(t); ok(v); }, nok: (e) => { clearTimeout(t); nok(e); } });
+    });
+  }
+
+  // Een werker: een eigen browsercontext (storage gescheiden van de andere werkers) met één pagina.
+  async werker() {
+    const ctx = (await this.send('Target.createBrowserContext', { disposeOnDetach: true })).browserContextId;
+    const p = new Pagina(this);
+    await p.open(ctx);
+    return p;
+  }
+
+  stop() {
+    try { this.proc?.kill('SIGKILL'); } catch {}
+    try { if (this.profiel) rmSync(this.profiel, { recursive: true, force: true }); } catch {}
+  }
+}
+
+class Pagina {
+  constructor(chrome) { this.c = chrome; this.consoleFouten = []; }
+
+  async open(ctx) {
+    const c = this.c;
+    this.ctx = ctx;
+    const { targetId } = await c.send('Target.createTarget', { url: 'about:blank', browserContextId: ctx });
+    this.sessie = (await c.send('Target.attachToTarget', { targetId, flatten: true })).sessionId;
+    c.sessies.set(this.sessie, (m) => this.gebeurtenis(m));
+    await Promise.all(['Runtime.enable', 'Log.enable', 'Page.enable', 'DOMStorage.enable'].map((m) => this.send(m)));
+    await this.send('Emulation.setFocusEmulationEnabled', { enabled: true }).catch(() => {});
+  }
+
+  // Voor elke meting: de vorige pagina weg (about:blank, ook window.name leeg), de storage leeg (localStorage,
+  // sessionStorage, IndexedDB, caches) en geen oude fouten. Zo begint elke meting met een nieuwe pagina zonder
+  // sporen van de vorige. (Een nieuwe target per meting isoleert niet beter, maar maakt de hele test 1,7 keer trager.)
+  async schoon() {
+    await this.send('Page.navigate', { url: 'about:blank' });
+    for (let t0 = Date.now(); Date.now() - t0 < 3000; await sleep(10)) {
+      try { if (await this.evalueer("location.href === 'about:blank' && document.readyState === 'complete' && !(window.name = '')", 1000)) break; } catch {}
+    }
+    await this.send('Storage.clearDataForOrigin', { origin: 'file://', storageTypes: 'all' }).catch(() => {});
+    await this.send('DOMStorage.clear', { storageId: { securityOrigin: 'file://', isLocalStorage: false } }).catch(() => {});
+    this.consoleFouten = [];
+    return this;
+  }
+
+  send(method, params = {}, ms = 6000) { return this.c.send(method, params, this.sessie, ms); }
+
+  gebeurtenis(m) {
     if (m.method === 'Runtime.exceptionThrown') {
       const d = m.params.exceptionDetails;
-      consoleFouten.push((d.exception?.description || d.text || 'exception').split('\n')[0].slice(0, 200));
+      this.consoleFouten.push((d.exception?.description || d.text || 'exception').split('\n')[0].slice(0, 200));
     }
     if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error') {
       const e = m.params.entry;
-      if (!(e.url || '').includes('/_sdk/') && !/_sdk/.test(e.text)) consoleFouten.push(e.text.slice(0, 200));
+      if (!(e.url || '').includes('/_sdk/') && !/_sdk/.test(e.text)) this.consoleFouten.push(e.text.slice(0, 200));
     }
     if (m.method === 'Page.javascriptDialogOpening') {
-      consoleFouten.push(`${m.params.type}()-dialoog geopend: "${m.params.message.slice(0, 60)}" (geblokkeerd in Schoolwijs)`);
-      cdp.send('Page.handleJavaScriptDialog', { accept: false }).catch(() => {});
+      this.consoleFouten.push(`${m.params.type}()-dialoog geopend: "${m.params.message.slice(0, 60)}" (geblokkeerd in Schoolwijs)`);
+      this.send('Page.handleJavaScriptDialog', { accept: false }).catch(() => {});
     }
     if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') {
-      consoleFouten.push(m.params.args.map((a) => a.value ?? a.description ?? '').join(' ').slice(0, 200));
+      this.consoleFouten.push(m.params.args.map((a) => a.value ?? a.description ?? '').join(' ').slice(0, 200));
     }
-  });
-  await cdp.send('Runtime.enable');
-  await cdp.send('Log.enable');
-  await cdp.send('Page.enable');
-
-  const basis = pathToFileURL(entry).href;
-  async function bezoek(shot, w, h, extra = '', rust = 150) {
-    await cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: w < 600 });
-    consoleFouten = [];
-    await cdp.send('Page.navigate', { url: `${basis}?shot=${shot}${extra}${EXTRA ? `&${EXTRA}` : ''}` });
-    let meting = null;
-    const limiet = shot === 'autoplay' ? 15000 : 8000;
-    const t0 = Date.now();
-    while (Date.now() - t0 < limiet) {
-      await sleep(50);
-      try {
-        const r = await cdp.send('Runtime.evaluate', { expression: METING, returnByValue: true });
-        meting = r.result.value;
-        if (meting?.klaar && (shot !== 'autoplay' || meting.autoplay)) break;
-      } catch { /* pagina laadt nog */ }
-    }
-    await sleep(rust); // animaties en fonts
-    try {
-      const r = await cdp.send('Runtime.evaluate', { expression: METING, returnByValue: true });
-      meting = r.result.value;
-    } catch {}
-    return { shot, w, h, ...(meting || { klaar: false }), consoleFouten: [...new Set(consoleFouten)] };
   }
-  async function foto(pad) {
-    // Onder load (veel Chromes tegelijk, software-rendering) duurt een frame soms seconden: ruime time-out + 1 herkansing.
-    let r;
-    try { r = await cdp.send('Page.captureScreenshot', { format: 'png' }, 30000); }
-    catch { r = await cdp.send('Page.captureScreenshot', { format: 'png' }, 30000); }
-    writeFileSync(pad, Buffer.from(r.data, 'base64'));
+
+  viewport(w, h) { return this.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: w < 600 }); }
+
+  async evalueer(expression, ms = 6000) {
+    const r = await this.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }, ms);
+    return r.result?.value;
+  }
+
+  // Laad de pagina en wacht tot de motor klaar is (data-sw-shot-ready, bij autoplay ook data-sw-autoplay).
+  async laad(url, { limiet = 8000, autoplay = false } = {}) {
+    await this.send('Page.navigate', { url });
+    const klaar = `(() => { const d = document.documentElement.dataset; return location.href !== 'about:blank' && d.swShotReady === '1' && ${autoplay ? 'Boolean(d.swAutoplay)' : 'true'}; })()`;
+    for (let t0 = Date.now(); Date.now() - t0 < limiet;) {
+      await sleep(25);
+      try { if (await this.evalueer(klaar, 2000)) return true; } catch { /* pagina laadt nog */ }
+    }
+    return false;
+  }
+
+  async meet() {
+    try { return await this.evalueer(METING); } catch { return null; }
   }
 
   // Meet de geladen pagina opnieuw op een ander formaat (zonder herladen).
-  async function herMeet(w, h) {
-    await cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: w < 600 });
+  async herMeet(w, h) {
+    await this.viewport(w, h);
     await sleep(60);
-    const r = await cdp.send('Runtime.evaluate', { expression: `new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok(${METING}))))`, awaitPromise: true, returnByValue: true });
-    return r.result.value;
+    return this.evalueer(`new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok(${METING}))))`);
   }
 
-  if (FOTO) {
-    const [, , , , query, formaat, uit] = process.argv;
-    const f = FORMATEN.find((x) => x[2] === formaat);
-    const [w, h] = f ?? formaat.split('x').map(Number);
-    const q = query.replace(/^\?/, '');
-    await cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: w < 600 });
-    await cdp.send('Page.navigate', { url: `${basis}?${q}${EXTRA ? `&${EXTRA}` : ''}` });
-    for (let i = 0; i < 100; i++) {
-      await sleep(50);
-      try { const r = await cdp.send('Runtime.evaluate', { expression: METING, returnByValue: true }); if (r.result.value?.klaar) break; } catch {}
-    }
-    await sleep(250);
-    const r = await cdp.send('Runtime.evaluate', { expression: METING, returnByValue: true });
-    await foto(uit);
-    process.stdout.write(JSON.stringify({ foto: uit, meting: r.result.value, consoleFouten }));
-    return;
+  async foto(pad) {
+    // Onder load (veel Chromes tegelijk, software-rendering) duurt een frame soms seconden: ruime time-out + 1 herkansing.
+    let r;
+    try { r = await this.send('Page.captureScreenshot', { format: 'png' }, 30000); }
+    catch { r = await this.send('Page.captureScreenshot', { format: 'png' }, 30000); }
+    mkdirSync(dirname(pad), { recursive: true });
+    writeFileSync(pad, Buffer.from(r.data, 'base64'));
   }
 
-  mkdirSync(outDir, { recursive: true });
-  const resultaten = [];
-  const fotos = [];
-  for (const [w, h, naam] of FORMATEN) {
-    for (const shot of SHOTS) {
-      const r = await bezoek(shot, w, h);
-      r.formaat = naam;
-      resultaten.push(r);
-      if (shot === 'feedback' || shot === 'uitleg' || naam === 'chromebook') {
-        const pad = join(outDir, `${shot}-${naam}-${w}x${h}.png`);
-        await foto(pad);
-        fotos.push(pad);
-      }
+  // Klik in het midden van het eerste element dat bij de selector past (wacht er tot 2 s op), met echte muisgebeurtenissen.
+  async klik(selector) {
+    const zoek = `(() => {
+      let el;
+      try { el = document.querySelector(${JSON.stringify(selector)}); } catch { return { fout: 'ongeldige selector' }; }
+      if (!el) return null;
+      let r = el.getBoundingClientRect();
+      if (r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) { el.scrollIntoView({ block: 'center', inline: 'center' }); r = el.getBoundingClientRect(); }
+      const x = r.left + r.width / 2, y = r.top + r.height / 2;
+      const boven = document.elementFromPoint(x, y);
+      const t = (e) => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (e.classList.length ? '.' + [...e.classList].join('.') : '');
+      return { x, y, raak: Boolean(boven) && (boven === el || el.contains(boven)), boven: boven ? t(boven) : null };
+    })()`;
+    let p = null;
+    for (let t0 = Date.now(); Date.now() - t0 < 2000; await sleep(100)) {
+      p = await this.evalueer(zoek).catch(() => null);
+      if (p) break;
     }
+    if (!p) return { klik: selector, fout: 'niet gevonden' };
+    if (p.fout) return { klik: selector, fout: p.fout };
+    const muis = { x: p.x, y: p.y, button: 'left', clickCount: 1, pointerType: 'mouse' };
+    await this.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: p.x, y: p.y });
+    await this.send('Input.dispatchMouseEvent', { type: 'mousePressed', buttons: 1, ...muis });
+    await this.send('Input.dispatchMouseEvent', { type: 'mouseReleased', buttons: 0, ...muis });
+    await sleep(300); // animaties na de klik
+    await this.evalueer('new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok(true))))').catch(() => {});
+    return { klik: selector, x: Math.round(p.x), y: Math.round(p.y), ...(p.raak ? {} : { bedektDoor: p.boven }) };
   }
-  const auto = await bezoek('autoplay', 1366, 550);
-  const pad = join(outDir, 'einde-chromebook-1366x550.png');
-  await foto(pad);
-  fotos.push(pad);
 
-  // Matrix over alle vaardigheden × niveaus
-  const matrix = { combinaties: 0, metingen: 0, problemen: [] };
-  let info = null;
-  try { info = JSON.parse((await cdp.send('Runtime.evaluate', { expression: 'document.documentElement.dataset.swMatrix || null', returnByValue: true })).result.value || 'null'); } catch {}
-  if (!info) matrix.overgeslagen = 'geen data-sw-matrix (motor ouder dan het sjabloon)';
-  else {
-    const shots = info.voorbeeld ? ['voorbeeld', 'vraag', 'feedback'] : ['vraag', 'feedback'];
-    const [w0, h0] = FORMATEN[1];
-    for (const skill of info.skills) for (let n = 1; n <= info.niveaus; n++) for (const shot of [...shots, 'uitleg']) {
-      if (Date.now() - START > 520000) { matrix.afgebroken = true; break; }
-      if (shot === 'uitleg' && !matrix.laatsteTip) continue; // enkel als er een tip was: dan is de uitleg een apart scherm
-      const eerste = await bezoek(shot, w0, h0, `&skill=${encodeURIComponent(skill)}&niveau=${n}`, 60);
-      if (shot === 'feedback') matrix.laatsteTip = eerste.tip;
-      matrix.combinaties++;
-      const waar = `${shot} ${skill} niveau ${n}`;
-      if (!eerste.klaar) { matrix.problemen.push(`${waar}: niet klaar`); continue; }
-      if (eerste.fouten || eerste.consoleFouten.length) matrix.problemen.push(`${waar}: JS-fouten ${eerste.foutLijst} ${eerste.consoleFouten.join(' | ')}`);
-      for (const [w, h, naam] of FORMATEN) {
-        const m = await herMeet(w, h);
-        matrix.metingen++;
-        if (!m) continue;
-        if (m.overloopY > 2 || m.overloopX > 2) matrix.problemen.push(`${waar} @ ${naam}: overloop ${m.overloopX}×${m.overloopY} px`);
-        if (m.breedte > w + 1) matrix.problemen.push(`${waar} @ ${naam}: inhoud te breed, de pagina wordt ${m.breedte} px i.p.v. ${w} px (gsm zoomt uit)`);
-        for (const g of m.geknipt) matrix.problemen.push(`${waar} @ ${naam}: ${g}`);
-      }
-    }
+  sluit() {
+    this.c.sessies.delete(this.sessie);
+    return this.c.send('Target.disposeBrowserContext', { browserContextId: this.ctx }).catch(() => {});
   }
-  delete matrix.laatsteTip;
-  process.stdout.write(JSON.stringify({ resultaten, autoplay: auto, fotos, matrix }));
 }
 
-const START = Date.now();
-const wachter = setTimeout(() => { process.stdout.write(JSON.stringify({ fout: 'time-out (580 s)' })); opruimen(); process.exit(2); }, 580000);
-main().then(() => { clearTimeout(wachter); opruimen(); process.exit(0); })
-  .catch((e) => { clearTimeout(wachter); process.stdout.write(JSON.stringify({ fout: String(e?.message || e) })); opruimen(); process.exit(2); });
+// Voer jobs uit met PARALLEL werkers; de resultaten blijven in de volgorde van de jobs.
+// Een job krijgt nieuw(): de pagina van zijn werker, schoon voor een nieuwe meting.
+async function pool(chrome, jobs, fn) {
+  const res = new Array(jobs.length);
+  let i = 0;
+  await Promise.all(Array.from({ length: Math.min(PARALLEL, jobs.length) }, async () => {
+    const p = await chrome.werker();
+    try {
+      while (i < jobs.length) { const k = i++; res[k] = await fn(jobs[k], () => p.schoon()); }
+    } finally { p.sluit(); }
+  }));
+  return res;
+}
+
+const metExtra = (q) => [q.replace(/^[?&]/, ''), EXTRA].filter(Boolean).join('&');
+
+function formaatMaat(formaat) {
+  const f = FORMATEN.find((x) => x[2] === formaat);
+  const [w, h] = f ?? String(formaat).split('x').map(Number);
+  if (!(w > 0 && h > 0)) throw new Error(`onbekend formaat '${formaat}' (${FORMATEN.map((x) => x[2]).join(', ')} of BxH)`);
+  return [w, h];
+}
+
+// Haal klik=<selector> uit de query (rauw, zodat + en # in een selector blijven staan; & schrijf je als %26).
+function splitsKlik(query) {
+  const klik = [], rest = [];
+  for (const deel of query.replace(/^\?/, '').split('&')) {
+    if (deel.startsWith('klik=')) { const s = deel.slice(5); try { klik.push(decodeURIComponent(s)); } catch { klik.push(s); } }
+    else if (deel) rest.push(deel);
+  }
+  return { query: rest.join('&'), klik };
+}
+
+// ------------------------------------------------------------------ foto's
+
+async function maakFoto(nieuw, basis, query, formaat, uit) {
+  const [w, h] = formaatMaat(formaat);
+  const { query: q, klik } = splitsKlik(query);
+  const p = await nieuw();
+  await p.viewport(w, h);
+  const lang = /(^|&)shot=(autoplay|einde)(&|$)/.test(q);
+  await p.laad(`${basis}?${metExtra(q)}`, { limiet: lang ? 15000 : 5000 });
+  await sleep(250);
+  const kliks = [];
+  for (const s of klik) kliks.push(await p.klik(s));
+  const meting = await p.meet();
+  await p.foto(uit);
+  return { foto: uit, meting, consoleFouten: [...p.consoleFouten], ...(klik.length ? { kliks } : {}) };
+}
+
+// ------------------------------------------------------------------ volledige test
+
+async function bezoek(p, basis, query, w, h, { rust = 150, autoplay = false } = {}) {
+  await p.viewport(w, h);
+  await p.laad(`${basis}?${query}`, { limiet: autoplay ? 15000 : 8000, autoplay });
+  await sleep(rust); // animaties en fonts
+  const meting = await p.meet();
+  return { ...(meting || { klaar: false }), consoleFouten: [...new Set(p.consoleFouten)] };
+}
+
+async function herMeet(p, w, h) {
+  try { return await p.herMeet(w, h); } catch { return null; }
+}
+
+// Eén vaardigheid × niveau (of één item): de schermen na elkaar, elk vers geladen, gemeten op de 5 formaten.
+async function meetGroep(nieuw, basis, { label, params, shots }) {
+  const uit = { combinaties: 0, metingen: 0, problemen: [], afgebroken: false };
+  const [w0, h0] = FORMATEN[1];
+  let tip = false;
+  for (const shot of shots) {
+    if (Date.now() - START > BUDGET) { uit.afgebroken = true; break; }
+    if (shot === 'uitleg' && !tip) continue; // enkel als er een tip was: dan is de uitleg een apart scherm
+    const q = metExtra(`shot=${shot}&${params}`);
+    const waar = `${shot} ${label}`;
+    const problemen = [];
+    let item = null;
+    try {
+      const p = await nieuw();
+      const eerste = await bezoek(p, basis, q, w0, h0, { rust: 60 });
+      if (shot === 'feedback') tip = eerste.tip;
+      item = eerste.item;
+      uit.combinaties++;
+      if (!eerste.klaar) { problemen.push(`${waar}: niet klaar`); continue; }
+      if (eerste.fouten || eerste.consoleFouten.length) problemen.push(`${waar}: JS-fouten ${[eerste.foutLijst, ...eerste.consoleFouten].filter(Boolean).join(' | ')}`);
+      for (const [w, h, naam] of FORMATEN) {
+        const m = await herMeet(p, w, h);
+        uit.metingen++;
+        if (!m) continue;
+        if (m.overloopY > 2 || m.overloopX > 2) problemen.push(`${waar} @ ${naam}: overloop ${m.overloopX}×${m.overloopY} px`);
+        if (m.breedte > w + 1) problemen.push(`${waar} @ ${naam}: inhoud te breed, de pagina wordt ${m.breedte} px i.p.v. ${w} px (gsm zoomt uit)`);
+        for (const g of m.geknipt) problemen.push(`${waar} @ ${naam}: ${g}`);
+        for (const g of [...(m.bedekt || []), ...(m.layoutFouten || [])]) problemen.push(`${waar} @ ${naam}: ${g}`);
+      }
+    } catch (e) {
+      problemen.push(`${waar}: meting mislukt (${String(e?.message || e)})`);
+    } finally {
+      // De query om het na te spelen (met --foto), met het item als de motor het meldde.
+      const naspelen = item && !/(^|&)item=/.test(q) ? `${q}&item=${encodeURIComponent(item)}` : q;
+      for (const pr of problemen) uit.problemen.push(`${pr} [${naspelen}]`);
+    }
+  }
+  return uit;
+}
+
+async function volledigeTest(chrome, basis, outDir, itemIds) {
+  mkdirSync(outDir, { recursive: true });
+  // 1. Elk scherm op elk formaat, en de hele reeks (autoplay duurt het langst: eerst).
+  const jobs = [{ shot: 'autoplay', w: 1366, h: 550, naam: 'chromebook' }];
+  for (const [w, h, naam] of FORMATEN) for (const shot of SHOTS) jobs.push({ shot, w, h, naam });
+  let info = null;
+  const gedaan = await pool(chrome, jobs, async ({ shot, w, h, naam }, nieuw) => {
+    const query = metExtra(`shot=${shot}`);
+    try {
+      const p = await nieuw();
+      const r = { shot, w, h, ...(await bezoek(p, basis, query, w, h, { autoplay: shot === 'autoplay' })), formaat: naam, query };
+      let pad = null;
+      if (shot === 'autoplay') pad = join(outDir, 'einde-chromebook-1366x550.png');
+      else if (shot === 'feedback' || shot === 'uitleg' || naam === 'chromebook') pad = join(outDir, `${shot}-${naam}-${w}x${h}.png`);
+      if (pad) await p.foto(pad);
+      if (!info) { try { info = JSON.parse((await p.evalueer('document.documentElement.dataset.swMatrix || null')) || 'null'); } catch {} }
+      return { r, pad };
+    } catch (e) {
+      return { r: { shot, w, h, klaar: false, formaat: naam, query, consoleFouten: [`meting mislukt: ${String(e?.message || e)}`] }, pad: null };
+    }
+  });
+  const auto = gedaan[0].r;
+  const resultaten = gedaan.slice(1).map((x) => x.r);
+  const fotos = [...gedaan.slice(1), gedaan[0]].map((x) => x.pad).filter(Boolean); // per formaat de schermen, dan het einde
+
+  // 2. Matrix over alle vaardigheden × niveaus, en de items.
+  const matrix = { combinaties: 0, metingen: 0, problemen: [] };
+  const items = itemIds ? { ids: itemIds.length, combinaties: 0, metingen: 0, problemen: [] } : null;
+  const groepen = [];
+  if (!info) matrix.overgeslagen = 'geen data-sw-matrix (motor ouder dan het sjabloon)';
+  else {
+    const shots = info.voorbeeld ? ['voorbeeld', 'vraag', 'feedback', 'uitleg'] : ['vraag', 'feedback', 'uitleg'];
+    for (const skill of info.skills) for (let n = 1; n <= info.niveaus; n++) {
+      groepen.push({ doel: matrix, label: `${skill} niveau ${n}`, params: `skill=${encodeURIComponent(skill)}&niveau=${n}`, shots });
+    }
+  }
+  for (const id of itemIds || []) groepen.push({ doel: items, label: `item ${id}`, params: `item=${encodeURIComponent(id)}`, shots: ['vraag', 'feedback', 'uitleg'] });
+  const res = await pool(chrome, groepen, (g, nieuw) => meetGroep(nieuw, basis, g));
+  res.forEach((r, k) => {
+    const doel = groepen[k].doel;
+    doel.combinaties += r.combinaties;
+    doel.metingen += r.metingen;
+    doel.problemen.push(...r.problemen);
+    if (r.afgebroken) doel.afgebroken = true;
+  });
+  const layout = resultaten.find((r) => r.shot === 'vraag' && r.formaat === 'chromebook')?.layout || null;
+  return { resultaten, autoplay: auto, fotos, matrix, ...(items ? { items } : {}), layout, layouts: info?.layouts || null, parallel: PARALLEL, duur: Math.round((Date.now() - START) / 1000) };
+}
+
+// ------------------------------------------------------------------ main
+
+function leesItems(pad) {
+  return readFileSync(pad, 'utf8').split('\n').map((x) => x.replace(/#.*/, '').trim()).filter(Boolean);
+}
+
+async function main(chrome, args) {
+  if (args[0] === '--foto') {
+    const [, entry, query, formaat, uit] = args;
+    if (!uit) throw new Error('gebruik: --foto <index.html> "<query>" <formaat> <uit.png>');
+    await chrome.start();
+    return (await pool(chrome, [0], (_, nieuw) => maakFoto(nieuw, pathToFileURL(entry).href, query, formaat, uit)))[0];
+  }
+  if (args[0] === '--fotos') {
+    const [, entry, lijst] = args;
+    if (!lijst) throw new Error('gebruik: --fotos <index.html> <lijst met per regel query<TAB>formaat<TAB>uit.png>');
+    const regels = readFileSync(lijst, 'utf8').split('\n').map((x) => x.replace(/\r$/, '')).filter((x) => x.trim() && !x.trim().startsWith('#'));
+    await chrome.start();
+    const basis = pathToFileURL(entry).href;
+    const fotos = await pool(chrome, regels, async (regel, nieuw) => {
+      const [query = '', formaat = '', uit = ''] = regel.split('\t').map((x) => x.trim());
+      try {
+        if (!uit) throw new Error('verwacht query<TAB>formaat<TAB>uit.png');
+        return { query, formaat, ...(await maakFoto(nieuw, basis, query, formaat, uit)) };
+      } catch (e) { return { query, formaat, foto: uit || null, fout: String(e?.message || e) }; }
+    });
+    return { fotos, mislukt: fotos.filter((f) => f.fout).length };
+  }
+  const pos = [], opties = {};
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--items') opties.items = args[++i];
+    else pos.push(args[i]);
+  }
+  const [entry, outDir] = pos;
+  if (!outDir) throw new Error('gebruik: <index.html> <uitvoermap> [--items <bestand>]');
+  const itemIds = opties.items ? leesItems(opties.items) : null;
+  await chrome.start();
+  return volledigeTest(chrome, pathToFileURL(entry).href, outDir, itemIds);
+}
+
+const args = process.argv.slice(2);
+// Zonder antwoord van Chrome stopt het script na de time-out (20 s extra per item en per foto).
+let extraTijd = 0;
+try {
+  const i = args.indexOf('--items');
+  if (i >= 0) extraTijd = 20000 * leesItems(args[i + 1]).length;
+  if (args[0] === '--fotos') extraTijd = 20000 * readFileSync(args[2], 'utf8').split('\n').filter((x) => x.trim()).length;
+} catch {}
+BUDGET += extraTijd;
+const chrome = new Chrome();
+const wachter = setTimeout(() => {
+  process.stdout.write(JSON.stringify({ fout: `time-out (${Math.round((580000 + extraTijd) / 1000)} s)` }));
+  chrome.stop(); process.exit(2);
+}, 580000 + extraTijd);
+main(chrome, args)
+  .then((uit) => { clearTimeout(wachter); process.stdout.write(JSON.stringify(uit)); chrome.stop(); process.exit(uit?.mislukt ? 2 : 0); })
+  .catch((e) => { clearTimeout(wachter); process.stdout.write(JSON.stringify({ fout: String(e?.message || e) })); chrome.stop(); process.exit(2); });
