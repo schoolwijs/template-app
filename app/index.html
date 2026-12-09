@@ -152,26 +152,148 @@ html[data-sw-reduced-motion='true'] *, html[data-sw-reduced-motion='true'] *::be
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* >>> SJABLOON-COMPONENTEN (bijgewerkt door tools/upgrade_motor.py; app-CSS hierbuiten) */
-/* opdracht op het beeld: zegt waar je iets doet (bv. "Verbind elk getal met zijn woord") */
+/* ---------- Eigen gezicht. Zet deze variabelen op :root in blok 2b. Standaard is het de stijl van Schoolwijs.
+   Tekst staat op kaarten en tegels (--app-kaart): houd die licht, met donkere --app-inkt (contrast 4,5:1). ---------- */
+:root {
+  --app-achtergrond: var(--sw-bg);   /* de pagina; mag een verloop zijn */
+  --app-scene: radial-gradient(ellipse at 20% 0%, #ffffffc0, transparent 60%), linear-gradient(165deg, var(--sw-sage), #d6e9dd); /* het beeld in de lay-out podium */
+  --app-kaart: var(--sw-surface);
+  --app-rand: var(--sw-line);
+  --app-hoek: var(--sw-radius);
+  --app-schaduw: var(--sw-shadow);
+  --app-accent: var(--sw-deep);      /* knoppen, wat gekozen is, de focusring */
+  --app-accent-inkt: #fff;           /* tekst op het accent */
+  --app-inkt: var(--sw-ink);
+  --app-gedempt: #5f6e67;            /* uitleg onder de vraag (--sw-muted haalt geen 4,5:1 op wit) */
+  --app-zacht: var(--sw-sage);       /* pillen, een gekozen tegel */
+  --app-font-kop: var(--sw-font-display);
+  --app-font: var(--sw-font-body);
+}
+html[data-sw-reading='dyslexia'] { --app-font: var(--sw-font-body); --app-font-kop: var(--sw-font-display); }
+body { background: var(--app-achtergrond); color: var(--app-inkt); font-family: var(--app-font); }
+.sw-card { background: var(--app-kaart); border-color: var(--app-rand); border-radius: var(--app-hoek); box-shadow: var(--app-schaduw); }
+.sw-eyebrow { color: var(--app-accent); font-family: var(--app-font-kop); }
+.sw-title { color: var(--app-inkt); font-family: var(--app-font-kop); }
+.vraag, .feedback .titel, .sw-tile, .sw-pill, .sw-button, .toets, .kaart, #einde .score { font-family: var(--app-font-kop); }
+.sw-button { background: var(--app-accent); color: var(--app-accent-inkt); }
+.sw-button:hover { background: var(--app-accent); filter: brightness(1.2); }
+.sw-button--secondary { background: var(--app-kaart); color: var(--app-accent); box-shadow: inset 0 0 0 2px var(--app-rand); }
+.sw-button--secondary:hover { background: var(--app-zacht); filter: none; }
+.sw-button:is(:disabled, [aria-disabled='true']):hover { filter: none; }
+.sw-pill { background: var(--app-zacht); color: var(--app-accent); }
+.sw-tile { background: var(--app-kaart); border-color: var(--app-rand); border-radius: min(18px, var(--app-hoek)); color: var(--app-inkt); }
+.sw-tile:hover { border-color: var(--app-accent); }
+.sw-tile[aria-pressed='true'] { border-color: var(--app-accent); background: var(--app-zacht); color: var(--app-accent); }
+.sw-input { background: var(--app-kaart); border-color: var(--app-rand); color: var(--app-inkt); }
+.sw-input:focus { border-color: var(--app-accent); }
+.vraag-sub, #start .keuze-label, .sw-versie { color: var(--app-gedempt); }
+.toets { background: var(--app-zacht); color: var(--app-accent); }
+.kaart { background: var(--app-kaart); border-color: var(--app-rand); border-radius: min(14px, var(--app-hoek)); color: var(--app-inkt); }
+.vak { background: var(--app-kaart); border-color: var(--app-rand); }
+.doel.is-boven { background: var(--app-zacht); border-color: var(--app-accent); }
+.feedback.is-goed .titel { color: #24693f; } /* --goed haalt op --goed-zacht net geen 4,5:1 */
+.feedback .niveau, #einde .score { color: var(--app-accent); }
+/* Focusring: dun, in de accentkleur, en enkel als de leerling het toetsenbord gebruikt (de motor zet dan data-sw-toets) */
+:is(.sw-button, .sw-tile, .sw-input, a, button, input, select, textarea, [tabindex]):focus-visible:not(.is-gekozen) { outline: 2px solid var(--app-accent); outline-offset: 2px; }
+html:not([data-sw-toets]) :focus-visible:not(.is-gekozen) { outline: none; }
+
+/* ---------- Lay-out. De motor zet data-layout op main.app en #oefen: naast (standaard), gestapeld, podium of eigen.
+   Vast voor elke lay-out: alles past zonder scrollen, en de vraag, het antwoord, de feedback en Volgende zijn samen
+   zichtbaar. Controleer, Probeer opnieuw en Volgende staan rechtsonder. ---------- */
+
+/* naast: beeld links, paneel rechts. Smal: beeld boven, paneel onder (met OEFENING.vraagBoven de vraag bovenaan).
+   Breed: antwoordt de leerling op het beeld, dan krijgt het beeld twee derde en het paneel een derde. Staat de bediening
+   in het paneel, of toont het een voorbeeld of feedback, dan elk de helft. Een eigen bediening krijgt .paneel-breed. */
+@media (max-width: 799px) {
+  #oefen:where([data-layout='naast']) { grid-template-rows: minmax(0, 1fr) minmax(0, auto); }
+}
+@media (min-width: 800px) {
+  #oefen:where([data-layout='naast']) { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+  #oefen:where([data-layout='naast']):has(.paneel :is(.keuzes-grid, .sw-tile, .antwoord, .aantik, .verbind, .sorteer, .schuif, .stapper, .invullen, input, textarea, select, .voorbeeld, .feedback, .paneel-breed)) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .paneel > .controleer-rij { margin-top: auto; }
+}
+
+/* gestapeld: de vraag over de hele breedte bovenaan, het beeld breed in het midden, en antwoord, feedback en knop
+   onderaan (breed naast elkaar). Het paneel krijgt display: contents: zijn kinderen komen in het rooster van #oefen,
+   per klasse: .vraag, .vraag-sub en .tip-kader boven; .feedback en .voorbeeld in het midden onderaan; .volgende en
+   .controleer-rij rechtsonder; al de rest (de bediening) links onderaan, onder elkaar. */
+@media (min-width: 800px) {
+  #oefen:where([data-layout='gestapeld']) {
+    grid-template-columns: [ctrl] minmax(0, 1fr) [uitleg] minmax(0, auto) [knop] auto [eind];
+    grid-template-rows: [vraag] auto [sub] auto [tip] auto [beeld] minmax(0, 1fr) [onder] auto;
+    grid-auto-flow: row dense; gap: 0 .9rem;
+  }
+  #oefen:where([data-layout='gestapeld']):has(.paneel > :is(.feedback, .voorbeeld)) { grid-template-columns: [ctrl] minmax(0, 1fr) [uitleg] minmax(0, 1.3fr) [knop] auto [eind]; }
+  #oefen:where([data-layout='gestapeld'])::before { content: ''; grid-row: vraag / onder; grid-column: ctrl / eind; pointer-events: none; }
+  #oefen:where([data-layout='gestapeld']) .paneel { display: contents; overflow: visible; }
+  #oefen:where([data-layout='gestapeld']) .stage { grid-row: beeld; grid-column: ctrl / eind; margin-top: .55rem; }
+  #oefen:where([data-layout='gestapeld']) .paneel > * { grid-column: ctrl; margin: .55rem 0 0; }
+  #oefen:where([data-layout='gestapeld']) .paneel > .vraag { grid-row: vraag; grid-column: ctrl / eind; margin: 0; }
+  #oefen:where([data-layout='gestapeld']) .paneel > .vraag-sub { grid-row: sub; grid-column: ctrl / eind; margin-top: .15rem; }
+  #oefen:where([data-layout='gestapeld']) .paneel > .tip-kader { grid-row: tip; grid-column: ctrl / eind; margin-top: .4rem; }
+  #oefen:where([data-layout='gestapeld']) .paneel > .feedback { grid-column: uitleg; grid-row-end: span 4; align-self: start; }
+  #oefen:where([data-layout='gestapeld']) .paneel > .voorbeeld { grid-column: ctrl / knop; }
+  #oefen:where([data-layout='gestapeld']) .paneel > :is(.volgende, .controleer-rij) { grid-column: knop; grid-row-end: span 4; align-self: end; justify-self: end; }
+}
+@media (max-width: 799px) {
+  #oefen:where([data-layout='gestapeld'], [data-layout='naast'][data-vraag-boven]) {
+    grid-template-columns: [ctrl uitleg knop] minmax(0, 1fr) [eind];
+    grid-template-rows: [vraag] auto [sub] auto [tip] auto [beeld] minmax(0, 1fr) [onder] auto;
+    grid-auto-flow: row; gap: 0;
+  }
+  #oefen:where([data-layout='gestapeld'], [data-layout='naast'][data-vraag-boven])::before { content: ''; grid-row: vraag / onder; grid-column: ctrl / eind; pointer-events: none; }
+  #oefen:where([data-layout='gestapeld'], [data-layout='naast'][data-vraag-boven]) .paneel { display: contents; overflow: visible; }
+  #oefen:where([data-layout='gestapeld'], [data-layout='naast'][data-vraag-boven]) .stage { grid-row: beeld; grid-column: ctrl / eind; margin-top: .45rem; }
+  #oefen:where([data-layout='gestapeld'], [data-layout='naast'][data-vraag-boven]) .paneel > * { grid-column: ctrl / eind; margin: .45rem 0 0; }
+  #oefen:where([data-layout='gestapeld'], [data-layout='naast'][data-vraag-boven]) .paneel > .vraag { grid-row: vraag; margin: 0; }
+  #oefen:where([data-layout='gestapeld'], [data-layout='naast'][data-vraag-boven]) .paneel > .vraag-sub { grid-row: sub; margin-top: .1rem; }
+  #oefen:where([data-layout='gestapeld'], [data-layout='naast'][data-vraag-boven]) .paneel > .tip-kader { grid-row: tip; margin-top: .35rem; }
+  #oefen:where([data-layout='gestapeld'], [data-layout='naast'][data-vraag-boven]) .paneel > .volgende { justify-self: end; }
+}
+
+/* podium: het beeld is een scène over het hele vlak (--app-scene), zonder kaartrand. Het paneel is een zwevende kaart:
+   breed rechtsonder, smal onderaan. De inhoud van het beeld blijft naast of boven de kaart, zodat ze niets bedekt. */
+#oefen:where([data-layout='podium']) { gap: .75rem; padding: .75rem; border-radius: var(--app-hoek); background: var(--app-scene); box-shadow: var(--app-schaduw); }
+#oefen:where([data-layout='podium']) .stage { background: none; border: 0; border-radius: 0; box-shadow: none; padding: .25rem; }
+#oefen:where([data-layout='podium']) .paneel { align-self: end; max-height: 100%; box-shadow: 0 .7rem 2rem #0000002b, 0 .1rem .35rem #0000001a; }
+#oefen:where([data-layout='podium']) .stage > .opdracht { background: var(--app-kaart); border-radius: min(.7rem, var(--app-hoek)); padding: .3rem .75rem; box-shadow: 0 .1rem .4rem #00000017; }
+main.app:where([data-layout='podium']) #start .beeld { background: var(--app-scene); border-color: transparent; }
+@media (min-width: 800px) {
+  #oefen:where([data-layout='podium']) { grid-template-columns: minmax(0, 1fr) minmax(16rem, 32%); }
+  #oefen:where([data-layout='podium']):has(.paneel :is(.keuzes-grid, .sw-tile, .antwoord, .aantik, .verbind, .sorteer, .schuif, .stapper, .invullen, input, textarea, select, .voorbeeld, .feedback, .paneel-breed)) { grid-template-columns: minmax(0, 1fr) minmax(18rem, 44%); }
+}
+@media (max-width: 799px) {
+  #oefen:where([data-layout='podium']) { grid-template-rows: minmax(0, 1fr) minmax(0, auto); gap: .5rem; padding: .5rem; }
+  #oefen:where([data-layout='podium']) .paneel { align-self: stretch; }
+}
+/* eigen: de app legt alles zelf neer in blok 2b. De motor heeft enkel #stage en #paneel nodig. */
+
+/* ---------- Componenten ---------- */
+/* opdracht op het beeld: zegt hoe de leerling antwoordt (bv. "Verbind elk getal met zijn woord"). Geen pil: die leek een knop. */
 #oefen .stage:has(> .opdracht) { flex-direction: column; justify-content: flex-start; gap: .6rem; }
-.opdracht { margin: 0; display: flex; align-items: center; gap: .45rem; align-self: center; text-align: center; padding: .35rem .9rem; border-radius: 999px; background: var(--sw-sage); color: var(--sw-deep); font: 800 1rem/1.25 var(--sw-font-display); }
-.opdracht svg { flex: none; width: 1.1em; height: 1.1em; }
+.opdracht { margin: 0; display: flex; align-items: center; gap: .4rem; align-self: center; text-align: center; padding: .1rem .2rem; color: var(--app-inkt); font: 700 1rem/1.25 var(--app-font-kop); }
+.opdracht svg { flex: none; width: 1.2em; height: 1.2em; color: var(--app-accent); }
 .stage .opdracht + * { flex: 1 1 auto; min-height: 0; }
 
-/* Controleer-knop met status ("Nog 2 te verbinden") */
-.controleer-rij { display: flex; align-items: center; gap: .7rem; flex-wrap: wrap; }
-.controleer-rij .status { margin: 0; color: var(--sw-muted); font-size: .92rem; }
+/* Controleer met een status ernaast ("Nog 2 te verbinden"). Nog niet klaar: aria-disabled, omlijnd (vaal leek "kapot");
+   een klik laat de status oplichten. De knop staat rechts, de status er vlak voor, ook op een gsm. */
+.controleer-rij { display: flex; flex-direction: row-reverse; justify-content: flex-start; align-items: center; gap: .6rem; }
+.controleer-rij .sw-button { flex: none; }
+.controleer-rij .status { flex: 0 1 auto; min-width: 0; margin: 0; padding: .15rem .4rem; border-radius: .5rem; text-align: right; color: var(--app-inkt); font: 700 .92rem/1.25 var(--app-font); }
+.controleer-rij .status.is-flits { background: var(--sw-gold-soft); color: var(--sw-gold-ink); box-shadow: 0 0 0 2px var(--sw-gold); }
+.controleer-rij .sw-button:is(:disabled, [aria-disabled='true']) { opacity: 1; background: var(--app-kaart); color: var(--app-gedempt); box-shadow: inset 0 0 0 2px var(--app-rand); cursor: not-allowed; }
 
 /* verbinden: tik links en dan rechts, of sleep een lijn */
 .verbind { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(2.5rem, .5fr) minmax(0, 1fr); width: 100%; align-content: center; }
 .verbind .kolom { display: flex; flex-direction: column; justify-content: center; gap: .55rem; }
-.verbind .knoop { position: relative; display: flex; align-items: center; justify-content: center; text-align: center; min-height: 2.9rem; padding: .4rem .8rem; border: 2px solid var(--sw-line); border-radius: 14px; background: var(--sw-surface); font: 700 1.1rem/1.2 var(--sw-font-body); color: var(--sw-ink); cursor: pointer; touch-action: none; user-select: none; }
-.verbind .knoop::after { content: ''; position: absolute; top: 50%; width: .9rem; height: .9rem; margin-top: -.45rem; border-radius: 50%; background: var(--sw-surface); border: 3px solid var(--sw-green); }
-.verbind .links .knoop::after { right: -.6rem; }
-.verbind .rechts .knoop::after { left: -.6rem; }
+.verbind .knoop { position: relative; display: flex; align-items: center; justify-content: center; text-align: center; min-height: 2.9rem; padding: .4rem .8rem; border: 2px solid var(--app-rand); border-radius: min(14px, var(--app-hoek)); background: var(--app-kaart); font: 700 1.1rem/1.2 var(--app-font); color: var(--app-inkt); cursor: pointer; touch-action: none; user-select: none; }
+/* het bolletje enkel in een kolom van ui.verbind, niet bij een losse .knoop (bv. in een voorbeeld) */
+.verbind .kolom > .knoop::after { content: ''; position: absolute; top: 50%; width: .9rem; height: .9rem; margin-top: -.45rem; border-radius: 50%; background: var(--app-kaart); border: 3px solid var(--app-accent); }
+.verbind .links > .knoop::after { right: -.6rem; }
+.verbind .rechts > .knoop::after { left: -.6rem; }
 .verbind .knoop.is-gekozen { outline: 3px solid var(--sw-gold); outline-offset: 2px; }
 .verbind .knoop.is-verbonden { border-color: #5b6f86; background: #eef2f7; }
-.verbind .knoop.is-verbonden::after { background: #5b6f86; border-color: #5b6f86; }
+.verbind .kolom > .knoop.is-verbonden::after { background: #5b6f86; border-color: #5b6f86; }
 .verbind svg.lijnen { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 .verbind svg.lijnen line { stroke: #5b6f86; stroke-width: 4; stroke-linecap: round; } /* neutraal: groen en rood pas na Controleer */
 .verbind svg.lijnen line.tijdelijk { stroke: var(--sw-gold); stroke-dasharray: 7 7; }
@@ -180,37 +302,83 @@ html[data-sw-reduced-motion='true'] *, html[data-sw-reduced-motion='true'] *::be
 
 /* sorteren in bakken */
 .sorteer { display: flex; flex-direction: column; gap: .7rem; width: 100%; }
-.sorteer .bron-bak { justify-content: center; padding: .3rem; border-radius: 14px; }
+.sorteer .bron-bak { flex: none; justify-content: center; padding: .3rem; border-radius: 14px; }
 .sorteer .bakken { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: .6rem; flex: 1 1 auto; min-height: 0; }
-.sorteer .bak { border: 2px dashed var(--sw-line); border-radius: 16px; padding: .45rem; display: flex; flex-direction: column; gap: .4rem; background: #fbfcfb; cursor: pointer; }
-.sorteer .bak-titel { margin: 0; text-align: center; font: 800 1.2rem/1.2 var(--sw-font-display); color: var(--sw-deep); }
+.sorteer .bak { border: 2px dashed var(--app-rand); border-radius: min(16px, var(--app-hoek)); padding: .45rem; display: flex; flex-direction: column; gap: .4rem; background: var(--app-kaart); cursor: pointer; }
+.sorteer .bak-titel { margin: 0; text-align: center; font: 800 1.2rem/1.2 var(--app-font-kop); color: var(--app-accent); }
 .sorteer .bak-inhoud { display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-start; gap: .35rem; min-height: 3rem; flex: 1 1 auto; }
+.sorteer .bak.is-boven { background: var(--app-zacht); border-color: var(--app-accent); }
 
 /* aantikken: woorden, getallen of stukken selecteren */
 .aantik { display: flex; flex-wrap: wrap; gap: .45rem; align-items: center; justify-content: center; }
-.aantik .stuk { min-height: 2.8rem; padding: .35rem .75rem; border: 2px solid var(--sw-line); border-radius: 12px; background: var(--sw-surface); font: 700 1.15rem/1.2 var(--sw-font-body); color: var(--sw-ink); cursor: pointer; }
+.aantik .stuk { min-height: 2.8rem; padding: .35rem .75rem; border: 2px solid var(--app-rand); border-radius: min(12px, var(--app-hoek)); background: var(--app-kaart); font: 700 1.15rem/1.2 var(--app-font); color: var(--app-inkt); cursor: pointer; }
 .aantik .stuk[aria-pressed='true'] { background: var(--sw-gold-soft); border-color: var(--sw-gold); }
 .markeer-gemist { border-color: var(--goed) !important; border-style: dashed !important; }
 .stage .aantik { gap: .6rem; }
 .stage .aantik .stuk { min-height: 3.4rem; padding: .45rem 1rem; font-size: 1.55rem; }
 .stage .kaart { font-size: 1.45rem; min-height: 3.2rem; }
 
-/* tip na een eerste fout antwoord */
+/* meerkeuze: de keuze van de eerste poging, bij de tweede kans */
+.keuzes-grid .sw-tile.is-vorige { border-style: dashed; border-color: var(--fout); }
+.keuzes-grid .sw-tile.is-vorige .toets { background: var(--fout-zacht); color: var(--fout); }
+
+/* invullen: kaarten in de open vakken van een formule of zin */
+.invullen { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .8rem; width: 100%; }
+.invul-zin { margin: 0; text-align: center; font: 700 1.35rem/2.4 var(--app-font-kop); color: var(--app-inkt); }
+.invul-vak { display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; min-width: 3.6rem; min-height: 3rem; margin: .1rem .15rem; padding: .15rem; border: 2px dashed var(--app-rand); border-radius: min(12px, var(--app-hoek)); background: var(--app-kaart); line-height: 1.2; cursor: pointer; }
+.invul-vak.is-boven { background: var(--app-zacht); border-color: var(--app-accent); }
+.invul-vak .kaart { border-style: solid; }
+.invul-lade { justify-content: center; padding: .3rem; border-radius: 14px; }
+
+/* schuifregelaar: een grote knop om te slepen, ook met de pijltjestoetsen */
+.schuif { display: flex; flex-direction: column; justify-content: center; gap: .25rem; width: 100%; max-width: 42rem; align-self: center; --van: 0%; --tot: 0%; }
+.schuif-toon { margin: 0; text-align: center; font: 800 1.5rem/1.2 var(--app-font-kop); color: var(--app-inkt); }
+.schuif-baan { position: relative; padding: 0 .2rem; }
+.schuif input[type='range'] { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 3rem; margin: 0; background: none; cursor: pointer; touch-action: none; }
+.schuif input[type='range']::-webkit-slider-runnable-track { height: .8rem; border-radius: 999px; background: linear-gradient(to right, transparent var(--van), var(--app-accent) var(--van) var(--tot), transparent var(--tot)), var(--app-zacht); box-shadow: inset 0 0 0 2px var(--app-rand); }
+.schuif input[type='range']::-moz-range-track { height: .8rem; border-radius: 999px; background: linear-gradient(to right, transparent var(--van), var(--app-accent) var(--van) var(--tot), transparent var(--tot)), var(--app-zacht); box-shadow: inset 0 0 0 2px var(--app-rand); }
+.schuif input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 2.5rem; height: 2.5rem; margin-top: -.85rem; border: .3rem solid var(--app-kaart); border-radius: 50%; background: var(--app-accent); box-shadow: 0 .15rem .5rem #00000045; }
+.schuif input[type='range']::-moz-range-thumb { width: 1.9rem; height: 1.9rem; border: .3rem solid var(--app-kaart); border-radius: 50%; background: var(--app-accent); box-shadow: 0 .15rem .5rem #00000045; }
+.schuif input[type='range']:focus-visible { outline-offset: 0; }
+.schuif-schaal { display: flex; justify-content: space-between; margin: 0; padding: 0 .4rem; font: 700 .9rem/1.2 var(--app-font); color: var(--app-gedempt); }
+.schuif-merk { position: absolute; top: .35rem; bottom: .35rem; width: .3rem; margin-left: -.15rem; border-radius: .15rem; background: var(--app-gedempt); pointer-events: none; }
+.schuif-merk.is-juist { top: -.2rem; bottom: -.2rem; background: var(--goed); }
+.schuif-merk.is-juist span { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); white-space: nowrap; font: 800 .85rem/1.2 var(--app-font); color: #24693f; }
+.schuif.is-goed input::-webkit-slider-thumb { background: var(--goed); }
+.schuif.is-fout input::-webkit-slider-thumb { background: var(--fout); }
+.schuif.is-goed input::-moz-range-thumb { background: var(--goed); }
+.schuif.is-fout input::-moz-range-thumb { background: var(--fout); }
+.schuif input:disabled { cursor: default; }
+
+/* stapper: − en + (en het getal typen) */
+.stapper { display: flex; align-items: center; justify-content: center; gap: .5rem; }
+.stapper .stap-knop { flex: none; width: 3.2rem; height: 3.2rem; padding: 0; border-radius: 50%; font: 900 1.7rem/1 var(--app-font-kop); }
+.stapper .stap-getal { width: 6.5rem; text-align: center; font-size: 1.6rem; }
+.stapper .stap-eenheid { font: 800 1.2rem/1 var(--app-font-kop); color: var(--app-inkt); }
+
+/* na het laatste antwoord reageert het beeld niet meer, tot de volgende vraag (een canvas, bv. 3D, blijft draaibaar) */
+.stage.is-vergrendeld * { pointer-events: none; }
+.stage.is-vergrendeld canvas { pointer-events: auto; }
+/* alleen lezen (een uitgewerkt voorbeeld): je ziet de bediening, maar ze reageert niet */
+.is-alleen-lezen { pointer-events: none; }
+.is-alleen-lezen :is(.knoop, .kaart, .stuk, .vak, .bak, .invul-vak) { cursor: default; }
+
+/* tip na een eerste fout antwoord (.feedback.is-tip); de feedback na het laatste antwoord is .feedback.is-eind */
 .feedback.is-tip { background: var(--sw-lavender); }
-.feedback.is-tip .titel { color: var(--sw-deep); }
-.tip-kader { margin: 0; padding: .5rem .85rem; border-radius: var(--sw-radius-sm); background: var(--sw-lavender); color: var(--sw-deep); }
+.feedback.is-tip .titel { color: var(--app-accent); }
+.tip-kader { margin: 0; padding: .5rem .85rem; border-radius: min(var(--sw-radius-sm), var(--app-hoek)); background: var(--sw-lavender); color: var(--app-accent); }
 
 /* voorlezen en luisteren */
-.voorlees { flex: none; display: inline-grid; place-items: center; width: 2.4rem; height: 2.4rem; margin-right: .4rem; vertical-align: middle; border: 2px solid var(--sw-line); border-radius: 50%; background: var(--sw-surface); color: var(--sw-deep); cursor: pointer; }
+.voorlees { flex: none; display: inline-grid; place-items: center; width: 2.4rem; height: 2.4rem; margin-right: .4rem; vertical-align: middle; border: 2px solid var(--app-rand); border-radius: 50%; background: var(--app-kaart); color: var(--app-accent); cursor: pointer; }
 .voorlees svg { width: 1.2rem; height: 1.2rem; }
 .luister { display: inline-flex; align-items: center; gap: .6rem; }
-.luister .voorlees { width: 3.6rem; height: 3.6rem; margin: 0; border-color: var(--sw-green); }
+.luister .voorlees { width: 3.6rem; height: 3.6rem; margin: 0; border-color: var(--app-accent); }
 .luister .voorlees svg { width: 1.8rem; height: 1.8rem; }
 
 /* leesvoorkeur dyslexie: meer ruimte tussen letters, woorden en regels */
 html[data-sw-reading='dyslexia'] body { letter-spacing: .03em; word-spacing: .14em; }
 /* na het antwoord is de opdracht niet meer nodig: meer plaats voor het resultaat */
-#oefen:has(.feedback) .stage > .opdracht, #oefen:has(.feedback) .controleer-rij, #oefen:has(.feedback) .tip-kader { display: none; }
+#oefen:has(.feedback) .stage > .opdracht, #oefen:has(.feedback) .controleer-rij, #oefen:has(.feedback) .tip-kader, #oefen:has(.feedback) .bron-bak:empty { display: none; }
 /* compacter op kleine schermen */
 @media (max-width: 799px), (max-height: 640px) {
   .verbind .kolom { gap: .35rem; }
@@ -220,36 +388,54 @@ html[data-sw-reading='dyslexia'] body { letter-spacing: .03em; word-spacing: .14
   .aantik .stuk, .stage .aantik .stuk { min-height: 2.5rem; padding: .25rem .6rem; font-size: 1.1rem; }
   .stage .kaart { font-size: 1.2rem; min-height: 2.6rem; }
   .sorteer .bak-titel { font-size: 1rem; }
-  .opdracht { font-size: .92rem; padding: .25rem .75rem; }
+  .opdracht { font-size: .92rem; }
+  .invul-zin { font-size: 1.15rem; line-height: 2.2; }
+  .invul-vak { min-width: 3rem; min-height: 2.6rem; }
+  .schuif-toon { font-size: 1.25rem; }
+  .stapper .stap-knop { width: 2.8rem; height: 2.8rem; }
 }
 html[data-sw-reading='dyslexia'] .vraag, html[data-sw-reading='dyslexia'] .feedback, html[data-sw-reading='dyslexia'] .voorbeeld { line-height: 1.55; }
-/* Gsm: de titel (eyebrow) maakt plaats voor vaardigheid · niveau, die anders afgekapt wordt */
-@media (max-width: 799px) {
-  /* smal: het beeld krijgt alle vrije hoogte, het paneel wat het nodig heeft (.8fr liet lege ruimte in het paneel) */
-  #oefen { grid-template-rows: minmax(0, 1fr) minmax(0, auto); }
-}
+/* Gsm: de titel (eyebrow) maakt plaats voor vaardigheid · niveau, die anders afgekapt wordt. Het startscherm is compacter
+   (twee keuzegroepen en Start passen, ook met grote letters), en na het antwoord maakt de uitleg onder de vraag plaats
+   voor de feedback. Met ui.sorteer({ rijen: true }) staan de bakken onder elkaar: de naam links, de kaarten rechts. */
 @media (max-width: 599px) {
   .kop .sw-eyebrow { display: none; }
   .kop .rechts { flex: 1 1 auto; justify-content: space-between; }
+  #start .sw-tile { min-height: 2.75rem; padding: .3rem .8rem; font-size: 1rem; }
+  #start .beeld { max-height: 22vh; }
+  #oefen:has(.feedback) .paneel .vraag-sub { display: none; }
+  .sorteer.is-rijen .bakken { grid-template-columns: minmax(0, 1fr); gap: .4rem; }
+  .sorteer.is-rijen .bak { flex-direction: row; align-items: center; padding: .3rem .45rem; }
+  .sorteer.is-rijen .bak-titel { flex: 0 0 auto; min-width: 4.5rem; max-width: 40%; text-align: left; }
+  .sorteer.is-rijen .bak-inhoud { justify-content: flex-start; align-content: center; }
 }
-/* Controleer nog niet klaar: omlijnd in plaats van vaal (vaal leek "kapot"); de status zegt wat ontbreekt */
-.controleer-rij .sw-button:disabled { opacity: 1; background: var(--sw-surface); color: var(--sw-muted); box-shadow: inset 0 0 0 2px var(--sw-line); }
-.controleer-rij .status { color: var(--sw-ink); font-weight: 700; }
 /* Versie van de app: klein en grijs in de hoek van het startscherm, zoals het beheer van Schoolwijs ze toont */
-.sw-versie { position: fixed; right: .5rem; bottom: .25rem; margin: 0; font: 600 .7rem/1 var(--sw-font-body); color: var(--sw-muted); pointer-events: none; }
-/* Breed scherm. Antwoordt de leerling op het beeld, dan krijgt het beeld twee derde en het paneel een derde:
-   zo staat het paneel tijdens de vraag niet bijna leeg. Staat de bediening in het paneel, of toont het paneel
-   een voorbeeld of feedback, dan krijgen beeld en paneel elk de helft. De knop Volgende blijft rechtsonder.
-   Een eigen bediening in het paneel krijgt de klasse paneel-breed. */
-@media (min-width: 800px) {
-  #oefen { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
-  #oefen:has(.paneel :is(.keuzes-grid, .sw-tile, .antwoord, .aantik, .verbind, .sorteer, input, textarea, select, .voorbeeld, .feedback, .paneel-breed)) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  /* Controleer staat rechtsonder in het paneel: de plaats waar daarna Probeer opnieuw en Volgende komen. */
-  .paneel > .controleer-rij { margin-top: auto; flex-direction: row-reverse; justify-content: flex-start; }
-}
+.sw-versie { position: fixed; right: .5rem; bottom: .25rem; margin: 0; font: 600 .7rem/1 var(--app-font); pointer-events: none; }
 /* <<< SJABLOON-COMPONENTEN */
 
 /* 2b. APP-SPECIFIEKE CSS: zet je eigen stijlen hieronder, met een app-prefix (bv. .bl-…) */
+/* Het eigen gezicht van de demo. Pas de kleuren aan, of laat dit blok weg voor de stijl van Schoolwijs (README.md). */
+:root {
+  --app-achtergrond: linear-gradient(170deg, #f1efff, #fbf6ee);
+  --app-scene: radial-gradient(circle at 96% 4%, #fff3c4 0 2.4rem, #fff3c400 2.5rem), linear-gradient(170deg, #dcefff, #e8e3ff 55%, #fde8d8);
+  --app-kaart: #ffffff;
+  --app-rand: #dcd6f3;
+  --app-hoek: 1.25rem;
+  --app-schaduw: 0 .4rem 1.4rem #3b2f8f1c;
+  --app-accent: #4836b0;
+  --app-accent-inkt: #ffffff;
+  --app-inkt: #221d44;
+  --app-gedempt: #57527c;
+  --app-zacht: #ebe8ff;
+  --app-font-kop: ui-rounded, 'Nunito', 'Trebuchet MS', system-ui, sans-serif;
+}
+/* de tekeningen in de kleuren van het gezicht */
+.dm-vlak { fill: var(--app-kaart); stroke: var(--app-rand); stroke-width: 2; }
+.dm-vlak.is-juist { fill: var(--goed-zacht); }
+.dm-tekst { fill: var(--app-accent); font-weight: 800; }
+.dm-zacht { fill: var(--app-gedempt); font-weight: 800; }
+.dm-lijn { stroke: var(--app-rand); fill: none; }
+.dm-pijl { stroke: var(--app-accent); fill: none; }
 </style>
 </head>
 <body>
@@ -306,7 +492,8 @@ html[data-sw-reading='dyslexia'] .vraag, html[data-sw-reading='dyslexia'] .feedb
    juistAntwoord, foutAntwoord. Optioneel: eyebrow, keuzes (+label per groep),
    standaard, skillLabel, startBeeld, voorbeeld (→ {stage, html, na?(ctx)}),
    naAntwoord(item, respons, oordeel, {stage, paneel, juist, el, klas}) voor app-eigen
-   reacties na het antwoord (oplossing tonen, knoppen verbergen), mijlpalen,
+   reacties na het antwoord (oplossing tonen, knoppen verbergen), naTip (idem bij de tip),
+   layout ('naast', 'gestapeld', 'podium', 'eigen'), vraagBoven, kop, mijlpalen,
    eindeTekst, kiesSkill. Zie README.md.
    Gebruik voor eigen CSS-klassen een app-prefix (bv. .bl-…) tegen botsingen.
    ============================================================================ */
@@ -317,7 +504,7 @@ const WOORD = ['nul', 'een', 'twee', 'drie', 'vier', 'vijf', 'zes', 'zeven', 'ac
 const uniek = (rnd, n, maak) => { const s = new Set(); let i = 0; while (s.size < n && i++ < 500) s.add(maak()); return [...s]; };
 const paren = (tekst) => Object.fromEntries(tekst.split(' ').filter(Boolean).map((x) => x.split('=')));
 const alsTekst = (obj) => Object.entries(obj).map(([k, v]) => `${k}=${v}`).sort().join(' ');
-const kaartSvg = (a, b, markeer) => `<svg viewBox="0 0 200 120" role="img" aria-label="${a} en ${b}"><rect x="10" y="20" width="80" height="80" rx="16" fill="${markeer === a ? '#e3f1e6' : '#eaf0df'}"/><text x="50" y="70" font-size="${a > 99 ? 28 : 36}" text-anchor="middle" font-weight="800" fill="#28543e">${a}</text><rect x="110" y="20" width="80" height="80" rx="16" fill="${markeer === b ? '#e3f1e6' : '#eaf0df'}"/><text x="150" y="70" font-size="${b > 99 ? 28 : 36}" text-anchor="middle" font-weight="800" fill="#28543e">${b}</text></svg>`;
+const kaartSvg = (a, b, markeer) => `<svg viewBox="0 0 200 120" role="img" aria-label="${a} en ${b}"><rect class="dm-vlak${markeer === a ? ' is-juist' : ''}" x="10" y="20" width="80" height="80" rx="16"/><text class="dm-tekst" x="50" y="70" font-size="${a > 99 ? 28 : 36}" text-anchor="middle">${a}</text><rect class="dm-vlak${markeer === b ? ' is-juist' : ''}" x="110" y="20" width="80" height="80" rx="16"/><text class="dm-tekst" x="150" y="70" font-size="${b > 99 ? 28 : 36}" text-anchor="middle">${b}</text></svg>`;
 
 const OEFENING = {
   titel: 'Sjabloon: getallen',
@@ -332,15 +519,20 @@ const OEFENING = {
   skills: Object.keys(VAARDIGHEID),
   niveaus: 3,
   skillLabel: (s) => VAARDIGHEID[s],
+  // Lay-out (README.md): 'naast' (standaard), 'gestapeld', 'podium' of 'eigen'. Hier per vaardigheid: ordenen gestapeld
+  // (het beeld breed, de kaarten eronder), de rest podium (het beeld als scène met een zwevende kaart).
+  layout: (skill) => (skill === 'ordenen' ? 'gestapeld' : 'podium'),
+  // De kop: het niveau als sterren (een schermlezer hoort "niveau 2 van 3").
+  kop: { niveau: (n, max) => '★'.repeat(n) + '☆'.repeat(max - n) },
   startBeeld: () => kaartSvg(7, 12),
   // Uitgewerkt voorbeeld bij nieuw materiaal. Toon ook HOE de bediening werkt.
   voorbeeld(skill, niveau) {
     const ex = {
       vergelijken: { stage: kaartSvg(48, 84, 84), html: `<div class="voorbeeld"><strong>Zo vergelijk je: 48 of 84?</strong><ol><li>Kijk eerst naar het hoogste rangcijfer: 4 T en 8 T.</li><li>8 T is meer dan 4 T, dus <strong>84 is groter</strong>. Tik dan op 84.</li></ol></div>` },
-      ordenen: { stage: '<svg viewBox="0 0 240 80"><g font-weight="800" font-size="28" fill="#28543e" text-anchor="middle"><text x="40" y="50">12</text><text x="120" y="50">35</text><text x="200" y="50">71</text></g><path d="M60 62 h40 M140 62 h40" stroke="#2f7d4f" stroke-width="4"/></svg>', html: '<div class="voorbeeld"><strong>Zo orden je: van klein naar groot</strong><ol><li>Zoek het kleinste getal en sleep het naar het eerste vak.</li><li>Zoek dan het kleinste van wat overblijft, enzovoort.</li></ol></div>' },
-      koppelen: { stage: '<svg viewBox="0 0 240 90"><g font-weight="800" font-size="22" fill="#28543e"><text x="20" y="35">7</text><text x="20" y="75">3</text><text x="150" y="35">drie</text><text x="150" y="75">zeven</text></g><path d="M45 28 L140 70 M45 68 L140 30" stroke="#2f7d4f" stroke-width="4"/></svg>', html: '<div class="voorbeeld"><strong>Zo verbind je</strong><ol><li>Tik op een getal links, dan op het woord rechts. Er komt een lijn.</li><li>Fout verbonden? Tik er nog eens op en kies opnieuw.</li></ol></div>' },
-      sorteren: { stage: '<svg viewBox="0 0 240 90"><g font-weight="800" font-size="22" fill="#28543e" text-anchor="middle"><text x="60" y="30">even</text><text x="180" y="30">oneven</text><text x="60" y="70">14</text><text x="180" y="70">7</text></g></svg>', html: '<div class="voorbeeld"><strong>Zo sorteer je: even of oneven?</strong><ol><li>Kijk alleen naar het <strong>laatste cijfer</strong>: 14 eindigt op 4, dat is even.</li><li>Sleep de kaart naar de bak (of tik de kaart en dan de bak).</li></ol></div>' },
-      aantikken: { stage: '<svg viewBox="0 0 240 70"><g font-weight="800" font-size="24" text-anchor="middle"><text x="40" y="45" fill="#6e7d76">8</text><text x="120" y="45" fill="#28543e">15</text><text x="200" y="45" fill="#6e7d76">10</text></g><rect x="96" y="15" width="48" height="42" rx="10" fill="none" stroke="#df9e31" stroke-width="4"/></svg>', html: '<div class="voorbeeld"><strong>Zo tik je aan: groter dan 10</strong><ol><li>Vergelijk elk getal met 10. 15 is groter: tik het aan.</li><li>10 zelf is <em>niet</em> groter dan 10.</li></ol></div>' },
+      ordenen: { stage: '<svg viewBox="0 0 240 80"><g class="dm-tekst" font-size="28" text-anchor="middle"><text x="40" y="50">12</text><text x="120" y="50">35</text><text x="200" y="50">71</text></g><path class="dm-pijl" d="M60 62 h40 M140 62 h40" stroke-width="4"/></svg>', html: '<div class="voorbeeld"><strong>Zo orden je: van klein naar groot</strong><ol><li>Zoek het kleinste getal en sleep het naar het eerste vak.</li><li>Zoek dan het kleinste van wat overblijft, enzovoort.</li></ol></div>' },
+      koppelen: { stage: '<svg viewBox="0 0 240 90"><g class="dm-tekst" font-size="22"><text x="20" y="35">7</text><text x="20" y="75">3</text><text x="150" y="35">drie</text><text x="150" y="75">zeven</text></g><path class="dm-pijl" d="M45 28 L140 70 M45 68 L140 30" stroke-width="4"/></svg>', html: '<div class="voorbeeld"><strong>Zo verbind je</strong><ol><li>Tik op een getal links, dan op het woord rechts. Er komt een lijn.</li><li>Fout verbonden? Tik er nog eens op en kies opnieuw.</li></ol></div>' },
+      sorteren: { stage: '<svg viewBox="0 0 240 90"><g class="dm-tekst" font-size="22" text-anchor="middle"><text x="60" y="30">even</text><text x="180" y="30">oneven</text><text x="60" y="70">14</text><text x="180" y="70">7</text></g></svg>', html: '<div class="voorbeeld"><strong>Zo sorteer je: even of oneven?</strong><ol><li>Kijk alleen naar het <strong>laatste cijfer</strong>: 14 eindigt op 4, dat is even.</li><li>Sleep de kaart naar de bak (of tik de kaart en dan de bak).</li></ol></div>' },
+      aantikken: { stage: '<svg viewBox="0 0 240 70"><g font-size="24" text-anchor="middle"><text class="dm-zacht" x="40" y="45">8</text><text class="dm-tekst" x="120" y="45">15</text><text class="dm-zacht" x="200" y="45">10</text></g><rect x="96" y="15" width="48" height="42" rx="10" fill="none" stroke="#df9e31" stroke-width="4"/></svg>', html: '<div class="voorbeeld"><strong>Zo tik je aan: groter dan 10</strong><ol><li>Vergelijk elk getal met 10. 15 is groter: tik het aan.</li><li>10 zelf is <em>niet</em> groter dan 10.</li></ol></div>' },
     };
     return ex[skill] ?? null;
   },
@@ -371,11 +563,11 @@ const OEFENING = {
     if (item.skill === 'vergelijken') {
       stage.innerHTML = kaartSvg(item.a, item.b);
       ui.vraag(paneel, 'Welk getal is het grootst?');
-      ui.keuzes(paneel, [String(item.a), String(item.b)], antwoord);
+      ui.keuzes(paneel, [String(item.a), String(item.b)], antwoord, { start: vorige }); // tweede kans: de vorige keuze is aangeduid
     } else if (item.skill === 'ordenen') {
-      stage.innerHTML = '<svg viewBox="0 0 240 120" aria-hidden="true"><path d="M20 90 L220 90" stroke="#e3e9e3" stroke-width="10" stroke-linecap="round"/><path d="M200 70 l20 20 l-20 20" fill="none" stroke="#9fb9a9" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><text x="20" y="60" font-size="22" font-weight="800" fill="#6e7d76">klein</text><text x="220" y="60" font-size="22" font-weight="800" fill="#6e7d76" text-anchor="end">groot</text></svg>';
+      stage.innerHTML = '<svg viewBox="0 0 240 120" aria-hidden="true"><path class="dm-lijn" d="M20 90 L220 90" stroke-width="10" stroke-linecap="round"/><path class="dm-pijl" d="M200 70 l20 20 l-20 20" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><text class="dm-zacht" x="20" y="60" font-size="22">klein</text><text class="dm-zacht" x="220" y="60" font-size="22" text-anchor="end">groot</text></svg>';
       ui.vraag(paneel, 'Sleep de getallen van klein naar groot.', 'Of tik een getal en dan een vak.');
-      ui.ordenen(paneel, item.getallen.map(String), (volgorde) => antwoord(volgorde.join(' ')), { start: vorige?.split(' ') });
+      ui.ordenen(paneel, item.getallen.map(String), (volgorde) => antwoord(volgorde.join(' ')), { start: vorige?.split(' '), knopIn: paneel });
     } else if (item.skill === 'koppelen') {
       ui.vraag(paneel, 'Welk woord hoort bij welk getal?');
       ui.opdracht(stage, 'Verbind elk getal met zijn woord');
@@ -384,7 +576,7 @@ const OEFENING = {
     } else if (item.skill === 'sorteren') {
       ui.vraag(paneel, 'Is het getal even of oneven?');
       ui.opdracht(stage, 'Sleep elke kaart in de juiste bak');
-      this._s = ui.sorteer(stage, { kaarten: item.getallen.map((x) => ({ id: String(x), html: String(x) })), bakken: [{ id: 'even', html: 'even' }, { id: 'oneven', html: 'oneven' }], knopIn: paneel, start: vorige && paren(vorige), klaar: (p) => antwoord(alsTekst(p)) });
+      this._s = ui.sorteer(stage, { kaarten: item.getallen.map((x) => ({ id: String(x), html: String(x) })), bakken: [{ id: 'even', html: 'even' }, { id: 'oneven', html: 'oneven' }], rijen: true, knopIn: paneel, start: vorige && paren(vorige), klaar: (p) => antwoord(alsTekst(p)) });
     } else {
       ui.vraag(paneel, `Welke getallen zijn groter dan ${item.grens}?`);
       ui.opdracht(stage, `Tik alle getallen groter dan ${item.grens} aan`);
@@ -452,8 +644,11 @@ const OEFENING = {
    - fout item komt terug na 3 andere vragen (max 2×) en vooraan in de volgende sessie
    - eerst apart, dan gemengd: een nieuwe vaardigheid krijgt een blok tot de leerling ze apart kan
      (niveau 2); daarna mengen de vaardigheden, zwakste eerst, nooit 3× na elkaar dezelfde
+   - dekking: volstaan de resterende vragen net om elke gekozen vaardigheid ±2 vragen te geven, dan komen
+     de vaardigheden die er nog te weinig hadden aan de beurt, in de volgorde van de leerlijn
    ============================================================================ */
 const OMHOOG = 2, OMLAAG = 2, BEHEERST = 3, TERUG_NA = 3, MAX_TERUG = 2;
+const SW_DEKKING = 2; // elke gekozen vaardigheid krijgt ±2 vragen per reeks (zie kiesSkill)
 const $ = (id) => document.getElementById(id);
 const html = document.documentElement;
 const PARAMS = new URLSearchParams(location.search);
@@ -480,6 +675,25 @@ window.addEventListener('error', (e) => registreerFout(e.message));
 window.addEventListener('unhandledrejection', (e) => registreerFout(e.reason?.message ?? e.reason));
 html.dataset.swErrors = '0';
 
+// Lay-out: OEFENING.layout is 'naast' (standaard), 'gestapeld', 'podium' of 'eigen', of een functie (skill, item) die er
+// een kiest. ?layout=… overschrijft ze, om te testen. De motor zet data-layout op main.app en #oefen.
+const SW_LAYOUTS = ['naast', 'gestapeld', 'podium', 'eigen'];
+function swLayout(skill = null, item = null) {
+  let l = PARAMS.get('layout');
+  if (!l) { try { l = typeof OEFENING.layout === 'function' ? OEFENING.layout(skill, item) : OEFENING.layout; } catch (e) { registreerFout(e.message); } }
+  if (l && !SW_LAYOUTS.includes(l)) registreerFout(`Onbekende layout: ${l}`);
+  return SW_LAYOUTS.includes(l) ? l : 'naast';
+}
+function swZetLayout(skill = null, item = null) {
+  const l = swLayout(skill, item), oefen = $('oefen');
+  oefen.dataset.layout = l;
+  (oefen.closest('main') ?? document.querySelector('main'))?.setAttribute('data-layout', l);
+  if (OEFENING.vraagBoven) oefen.dataset.vraagBoven = ''; else delete oefen.dataset.vraagBoven;
+}
+// De focusring enkel bij het toetsenbord: een toets zet data-sw-toets op <html>, een klik of tik haalt het weg.
+addEventListener('keydown', (e) => { if (!['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) html.dataset.swToets = ''; }, true);
+addEventListener('pointerdown', () => { delete html.dataset.swToets; }, true);
+
 // Leesvoorkeur groot (1,25×): past een scherm niet, dan worden de letters stap voor stap kleiner, tot de gewone grootte.
 // Zo zijn de letters groter waar het kan, en past alles toch zonder scrollen. Op het digibord blijft het 1,5×.
 function swTeGroot() {
@@ -487,16 +701,16 @@ function swTeGroot() {
   if (html.scrollHeight > H + T || html.scrollWidth > W + T) return true;
   const scherm = document.querySelector('.scherm:not([hidden])');
   if (!scherm) return false;
-  // Op een smal scherm staan beeld en paneel onder elkaar. Grote letters mogen het beeld niet zo klein maken
-  // dat een grafiek of rooster onbruikbaar wordt: minder dan 28 % van de hoogte telt als "past niet".
+  // Op een smal scherm (en in de lay-out gestapeld) staan beeld en paneel onder elkaar. Grote letters mogen het beeld
+  // niet zo klein maken dat een grafiek of rooster onbruikbaar wordt: minder dan 28 % van de hoogte telt als "past niet".
   const stage = scherm.querySelector('.stage');
-  if (stage && W < 800 && stage.getBoundingClientRect().height < 0.28 * H) return true;
+  if (stage && (W < 800 || $('oefen').dataset.layout === 'gestapeld') && stage.getBoundingClientRect().height < 0.28 * H) return true;
   // Zoals de checker: valt een knop of tekst buiten het scherm, of buiten een deel dat afknipt?
   const knipt = new Map();
   const knipper = (a) => { if (!knipt.has(a)) { const st = getComputedStyle(a); knipt.set(a, /hidden|clip|auto|scroll/.test(st.overflow + st.overflowX + st.overflowY)); } return knipt.get(a); };
   const buiten = (r, q) => r.bottom > q.bottom + T || r.right > q.right + T || r.top < q.top - T || r.left < q.left - T;
   const zichtbaar = (el) => { const st = getComputedStyle(el); return st.visibility !== 'hidden' && st.display !== 'none' && Number(st.opacity) !== 0; };
-  for (const el of scherm.querySelectorAll('button, input, select, textarea, h1, h2, h3, p, li, label, .feedback, [role=button]')) {
+  for (const el of scherm.querySelectorAll('button, input, select, textarea, h1, h2, h3, p, li, label, .feedback, [role=button], .kaart, .bak, .vak')) {
     const r = el.getBoundingClientRect();
     if (!r.width || !r.height) continue;
     let fout = buiten(r, { top: 0, left: 0, bottom: H, right: W });
@@ -629,6 +843,13 @@ function kiesSkill() {
   // vrijgegeven: de eerste, of de vorige in de leerlijn staat op niveau ≥ 2 (of de leerkracht koos ze expliciet)
   const expliciet = Array.isArray(instellingen().skills) && opdracht;
   const vrij = lijst.filter((s, i) => expliciet || i === 0 || swKanApart(lijst[i - 1]));
+  // dekking: volstaan de vragen die nog komen net om elke gekozen vaardigheid ±2 vragen te geven (1 als er te weinig
+  // vragen zijn)? Dan krijgt de eerste vaardigheid in de leerlijn die er nog te weinig had, deze vraag, ook als ze nog
+  // niet vrij was. Zo komen latere vaardigheden aan bod, in de volgorde van de leerlijn.
+  const per = Math.max(1, Math.min(SW_DEKKING, Math.floor(aantal() / lijst.length)));
+  const gehad = (s) => state.geschiedenis.filter((x) => x === s).length;
+  const tekort = lijst.filter((s) => gehad(s) < per);
+  if (lijst.length > 1 && tekort.length && aantal() - state.nieuw <= tekort.reduce((t, s) => t + per - gehad(s), 0)) return tekort[0];
   // eerst apart: een vrijgegeven vaardigheid die de leerling nog niet apart kan, krijgt een blok (max. 6 na elkaar)
   const blok = vrij.find((s) => !swKanApart(s) && !(state.geschiedenis.length >= 6 && state.geschiedenis.slice(-6).every((x) => x === s)));
   if (blok) return blok;
@@ -671,13 +892,31 @@ function swSpreek(tekst, taal = OEFENING.taal ?? 'nl-BE') {
 let toetsKeuze = null;
 const opruimers = [];
 const swStrip = (h) => swPlat(String(h)).replace(/"/g, '&quot;');
-// Controleer-knop met een status die zegt wat er nog ontbreekt ("Nog 2 te verbinden").
+// Een getal met een decimale komma (nl-BE), zonder punt voor de duizendtallen. teken: +3 en −3.
+const swGetal = (x, dec = 2, teken = false) => new Intl.NumberFormat('nl-BE', { maximumFractionDigits: dec, useGrouping: false, signDisplay: teken ? 'exceptZero' : 'auto' }).format(x);
+const swDecimalen = (x) => (String(x).split('.')[1] ?? '').length;
+// Alleen lezen (een uitgewerkt voorbeeld): de bediening is te zien, maar reageert niet en staat niet in de tabvolgorde.
+function swAlleenLezen(w) { w.classList.add('is-alleen-lezen'); w.querySelectorAll('button, input, [tabindex]').forEach((x) => { x.tabIndex = -1; }); }
+// Controleer-knop met een status die zegt wat er nog ontbreekt ("Nog 2 te verbinden"). Is het nog niet klaar, dan is de
+// knop aria-disabled: hij blijft aanklikbaar, en een klik laat de status oplichten (een vale knop leek "kapot").
+// knop.disabled = true/false werkt zoals bij een gewone knop.
 function swControleerKnop(waar, tekst = 'Controleer') {
   const rij = document.createElement('div'); rij.className = 'controleer-rij';
-  rij.innerHTML = `<button class="sw-button" type="button" disabled>${tekst}</button><p class="status" aria-live="polite"></p>`;
+  rij.innerHTML = `<button class="sw-button" type="button" aria-disabled="true">${tekst}</button><p class="status" aria-live="polite"></p>`;
   waar.append(rij);
-  return { knop: rij.querySelector('button'), status: (t) => { rij.querySelector('.status').textContent = t ?? ''; } };
+  const knop = rij.querySelector('button'), st = rij.querySelector('.status');
+  Object.defineProperty(knop, 'disabled', { configurable: true, get: () => knop.getAttribute('aria-disabled') === 'true', set: (v) => knop.setAttribute('aria-disabled', String(Boolean(v))) });
+  let flits = 0;
+  knop.addEventListener('click', (e) => {
+    if (!knop.disabled) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (!st.textContent) return;
+    st.classList.add('is-flits'); clearTimeout(flits); flits = setTimeout(() => st.classList.remove('is-flits'), 1200);
+    st.textContent = st.textContent.endsWith('​') ? st.textContent.slice(0, -1) : `${st.textContent}​`; // een schermlezer leest ze opnieuw
+  }, true);
+  return { knop, status: (t) => { st.textContent = t ?? ''; } };
 }
+const swGeenKnop = { knop: null, status: () => {} };
 const ui = {
   // Controleer-knop met status, voor eigen interacties: const { knop, status } = ui.controleerKnop(paneel)
   controleerKnop: swControleerKnop,
@@ -712,13 +951,15 @@ const ui = {
   },
   spreek: swSpreek,
   // Meerkeuze: tegels, kiesbaar met klik of toets 1–9. Een optie is tekst of {value, label} (label mag HTML zijn).
-  keuzes(el, opties, kies) {
+  // start: de keuze van de eerste poging (geef vorige mee bij de tweede kans). Die tegel krijgt een stippellijn.
+  keuzes(el, opties, kies, { start } = {}) {
     const g = document.createElement('div'); g.className = 'keuzes-grid'; g.setAttribute('role', 'group');
     opties.forEach((o, i) => {
       const waarde = typeof o === 'object' ? o.value : o, label = typeof o === 'object' ? (o.label ?? o.value) : o;
       const b = document.createElement('button'); b.type = 'button'; b.className = 'sw-tile'; b.dataset.waarde = String(waarde);
       b.innerHTML = `<span class="toets" aria-hidden="true">${i + 1}</span><span></span>`;
       if (typeof o === 'object') b.lastChild.innerHTML = label; else b.lastChild.textContent = label;
+      if (start != null && String(start) === String(waarde)) { b.classList.add('is-vorige'); b.title = 'Je vorige keuze'; b.insertAdjacentHTML('beforeend', '<span class="sr-only"> (je vorige keuze)</span>'); }
       b.addEventListener('click', () => kies(waarde, b));
       g.append(b);
     });
@@ -770,37 +1011,48 @@ const ui = {
       opruimers.push(() => { i1.unset(); i2.unset(); });
     }
   },
-  // Kant-en-klaar: getallen/woorden in de juiste volgorde zetten. start = eerdere volgorde (tweede kans).
-  ordenen(el, kaarten, klaar, { start = [] } = {}) {
+  // Een volgorde leggen: sleep de kaarten in de vakken (of tik een kaart en dan een vak). klaar(volgorde) krijgt de teksten.
+  // start = een eerdere volgorde (tweede kans, voorbeeld). knopIn: waar Controleer komt (standaard onder de kaarten).
+  ordenen(el, kaarten, klaar, { start = [], knopIn, knopTekst = 'Controleer', alleenLezen = false } = {}) {
     const w = document.createElement('div'); w.className = 'antwoord';
-    w.innerHTML = `<div class="vakken">${kaarten.map((_, i) => `<div class="vak doel" tabindex="0" aria-label="Plaats ${i + 1}"></div>`).join('')}</div><div class="kaarten doel bron-bak" tabindex="0" aria-label="Kaarten">${kaarten.map((k) => `<div class="kaart sleepbaar" tabindex="0" role="button">${k}</div>`).join('')}</div><button class="sw-button" type="button" disabled>Controleer</button>`;
+    w.innerHTML = `<div class="vakken">${kaarten.map((_, i) => `<div class="vak doel" tabindex="0" aria-label="Plaats ${i + 1}"></div>`).join('')}</div><div class="kaarten doel bron-bak" tabindex="0" aria-label="Kaarten">${kaarten.map((k) => `<div class="kaart sleepbaar" tabindex="0" role="button">${k}</div>`).join('')}</div>`;
     el.append(w);
-    const knop = w.querySelector('button');
     const vakken = [...w.querySelectorAll('.vak')];
+    const { knop, status } = alleenLezen ? swGeenKnop : swControleerKnop(knopIn ?? w, knopTekst);
+    let vast = alleenLezen;
+    const tel = () => {
+      if (!knop) return;
+      const open = vakken.filter((v) => !v.querySelector('.kaart')).length;
+      knop.disabled = vast || open > 0;
+      status(vast ? '' : open ? `Nog ${open} ${open === 1 ? 'kaart' : 'kaarten'} te leggen` : 'Klaar? Controleer.');
+    };
     ui.sleep(w, {
       plaats(b, d) {
+        if (vast) return;
         if (d.classList.contains('vak')) { const oud = d.querySelector('.kaart'); if (oud && oud !== b) b.parentElement.append(oud); d.append(b); }
         else w.querySelector('.bron-bak').append(b);
-        knop.disabled = vakken.some((v) => !v.querySelector('.kaart'));
+        tel();
       },
     });
-    start.forEach((waarde, i) => { const k = [...w.querySelectorAll('.bron-bak .kaart')].find((x) => x.textContent.trim() === String(waarde)); if (k && vakken[i]) vakken[i].append(k); });
-    knop.disabled = vakken.some((v) => !v.querySelector('.kaart'));
-    knop.addEventListener('click', () => klaar(vakken.map((v) => v.textContent.trim())));
+    (start ?? []).forEach((waarde, i) => { const k = [...w.querySelectorAll('.bron-bak .kaart')].find((x) => x.textContent.trim() === String(waarde)); if (k && vakken[i]) vakken[i].append(k); });
+    tel();
+    knop?.addEventListener('click', () => { vast = true; tel(); klaar(vakken.map((v) => v.textContent.trim())); });
+    if (alleenLezen) swAlleenLezen(w);
     return w;
   },
   // Verbinden: koppel elk element links aan één element rechts. Tik links en dan rechts (of omgekeerd),
   // of sleep een lijn. Nog eens tikken op een verbonden element maakt het los. Toetsenbord: Tab + Enter.
+  // Een element is { id, html, label? }: label is wat een schermlezer zegt (standaard de tekst van html).
   // klaar(paren) krijgt { linksId: rechtsId }. Geeft { markeer(isJuist(l, r)) } om lijnen te kleuren.
-  verbind(el, { links, rechts, klaar, knopIn = el, knopTekst = 'Controleer', start = {} }) {
+  verbind(el, { links, rechts, klaar, knopIn = el, knopTekst = 'Controleer', start = {}, alleenLezen = false }) {
     const w = document.createElement('div'); w.className = 'verbind';
-    const kol = (lijst, kant) => `<div class="kolom ${kant}">${lijst.map((x) => `<button type="button" class="knoop" data-kant="${kant}" data-id="${x.id}" aria-label="${swStrip(x.html)}"><span>${x.html}</span></button>`).join('')}</div>`;
+    const kol = (lijst, kant) => `<div class="kolom ${kant}">${lijst.map((x) => `<button type="button" class="knoop" data-kant="${kant}" data-id="${x.id}" aria-label="${swStrip(x.label ?? x.html)}"><span>${x.html}</span></button>`).join('')}</div>`;
     w.innerHTML = `${kol(links, 'links')}<div aria-hidden="true"></div>${kol(rechts, 'rechts')}<svg class="lijnen" aria-hidden="true"></svg>`;
     el.append(w);
     const svg = w.querySelector('svg.lijnen');
     const paren = new Map();
-    let gekozen = null, vast = false, sleep = null, gesleept = false, markering = null;
-    const { knop, status } = swControleerKnop(knopIn, knopTekst);
+    let gekozen = null, vast = alleenLezen, sleep = null, gesleept = false, markering = null;
+    const { knop, status } = alleenLezen ? swGeenKnop : swControleerKnop(knopIn, knopTekst);
     const knoop = (kant, id) => w.querySelector(`.knoop[data-kant="${kant}"][data-id="${CSS.escape(id)}"]`);
     const punt = (k) => { const r = k.getBoundingClientRect(), o = w.getBoundingClientRect(); return [(k.dataset.kant === 'links' ? r.right : r.left) - o.left, r.top + r.height / 2 - o.top]; };
     const lijn = (a, b, cls = '') => `<line class="${cls}" x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}"/>`;
@@ -811,8 +1063,7 @@ const ui = {
       const rechtsBezet = new Set(paren.values());
       w.querySelectorAll('.knoop').forEach((k) => k.classList.toggle('is-verbonden', k.dataset.kant === 'links' ? paren.has(k.dataset.id) : rechtsBezet.has(k.dataset.id)));
       const open = links.length - paren.size;
-      knop.disabled = vast || open > 0;
-      status(vast ? '' : open > 0 ? `Nog ${open} te verbinden` : 'Klaar? Controleer.');
+      if (knop) { knop.disabled = vast || open > 0; status(vast ? '' : open > 0 ? `Nog ${open} te verbinden` : 'Klaar? Controleer.'); }
     };
     const maakLos = (k) => { if (k.dataset.kant === 'links') paren.delete(k.dataset.id); else for (const [a, b] of paren) if (b === k.dataset.id) paren.delete(a); };
     const koppel = (a, b) => { const [l, r] = a.dataset.kant === 'links' ? [a, b] : [b, a]; maakLos(l); maakLos(r); paren.set(l.dataset.id, r.dataset.id); };
@@ -846,33 +1097,36 @@ const ui = {
     const ro = new ResizeObserver(() => teken()); ro.observe(w);
     opruimers.push(() => { removeEventListener('pointermove', beweeg); removeEventListener('pointerup', los); ro.disconnect(); });
     teken();
-    knop.addEventListener('click', () => { vast = true; kies(null); teken(); klaar(Object.fromEntries(paren)); });
+    knop?.addEventListener('click', () => { vast = true; kies(null); teken(); klaar(Object.fromEntries(paren)); });
+    if (alleenLezen) swAlleenLezen(w);
     return { paren, markeer(isJuist) { markering = isJuist; teken(); } };
   },
   // Sorteren: sleep elke kaart in de juiste bak (of tik een kaart en dan een bak). klaar(indeling) krijgt { kaartId: bakId }.
-  sorteer(el, { kaarten, bakken, klaar, knopIn = el, knopTekst = 'Controleer', start = {} }) {
-    const w = document.createElement('div'); w.className = 'sorteer';
+  // rijen: op een gsm staan de bakken onder elkaar (de naam links, de kaarten rechts) in plaats van in smalle kolommen.
+  sorteer(el, { kaarten, bakken, klaar, knopIn = el, knopTekst = 'Controleer', start = {}, alleenLezen = false, rijen = false }) {
+    const w = document.createElement('div'); w.className = `sorteer${rijen ? ' is-rijen' : ''}`;
     w.innerHTML = `<div class="kaarten doel bron-bak" tabindex="0" aria-label="Nog te sorteren">${kaarten.map((k) => `<div class="kaart sleepbaar" tabindex="0" role="button" data-id="${k.id}">${k.html}</div>`).join('')}</div>`
       + `<div class="bakken">${bakken.map((b) => `<div class="bak doel" tabindex="0" data-id="${b.id}" aria-label="${swStrip(b.html)}"><p class="bak-titel">${b.html}</p><div class="bak-inhoud"></div></div>`).join('')}</div>`;
     el.append(w);
-    const { knop, status } = swControleerKnop(knopIn, knopTekst);
-    let vast = false;
-    const tel = () => { const open = w.querySelectorAll('.bron-bak .kaart').length; knop.disabled = vast || open > 0; status(vast ? '' : open ? `Nog ${open} te sorteren` : 'Klaar? Controleer.'); };
+    const { knop, status } = alleenLezen ? swGeenKnop : swControleerKnop(knopIn, knopTekst);
+    let vast = alleenLezen;
+    const tel = () => { if (!knop) return; const open = w.querySelectorAll('.bron-bak .kaart').length; knop.disabled = vast || open > 0; status(vast ? '' : open ? `Nog ${open} te sorteren` : 'Klaar? Controleer.'); };
     ui.sleep(w, { plaats(b, d) { if (vast) return; const bak = d.closest('.bak'); (bak ? bak.querySelector('.bak-inhoud') : w.querySelector('.bron-bak')).append(b); tel(); } });
     for (const [k, b] of Object.entries(start ?? {})) { const kaart = w.querySelector(`.kaart[data-id="${CSS.escape(k)}"]`), bak = w.querySelector(`.bak[data-id="${CSS.escape(b)}"] .bak-inhoud`); if (kaart && bak) bak.append(kaart); }
     tel();
-    knop.addEventListener('click', () => { vast = true; tel(); klaar(Object.fromEntries([...w.querySelectorAll('.bak .kaart')].map((k) => [k.dataset.id, k.closest('.bak').dataset.id]))); });
+    knop?.addEventListener('click', () => { vast = true; tel(); klaar(Object.fromEntries([...w.querySelectorAll('.bak .kaart')].map((k) => [k.dataset.id, k.closest('.bak').dataset.id]))); });
+    if (alleenLezen) swAlleenLezen(w);
     return { markeer(isJuist) { w.querySelectorAll('.bak .kaart').forEach((k) => k.classList.add(isJuist(k.dataset.id, k.closest('.bak').dataset.id) ? 'markeer-goed' : 'markeer-fout')); } };
   },
   // Aantikken: tik woorden, getallen of stukken aan (nog eens tikken = weg). klaar(ids) krijgt de gekozen id's.
-  aantik(el, { stukken, klaar, min = 1, meervoud = true, knopIn = el, knopTekst = 'Controleer', start = [] }) {
+  aantik(el, { stukken, klaar, min = 1, meervoud = true, knopIn = el, knopTekst = 'Controleer', start = [], alleenLezen = false }) {
     const w = document.createElement('div'); w.className = 'aantik'; w.setAttribute('role', 'group');
     w.innerHTML = stukken.map((x) => `<button type="button" class="stuk" aria-pressed="${(start ?? []).includes(x.id)}" data-id="${x.id}">${x.html}</button>`).join('');
     el.append(w);
-    const { knop, status } = swControleerKnop(knopIn, knopTekst);
-    let vast = false;
+    const { knop, status } = alleenLezen ? swGeenKnop : swControleerKnop(knopIn, knopTekst);
+    let vast = alleenLezen;
     const gekozen = () => [...w.querySelectorAll('.stuk[aria-pressed="true"]')].map((b) => b.dataset.id);
-    const tel = () => { const n = gekozen().length; knop.disabled = vast || n < min; status(vast ? '' : n < min ? (min === 1 ? 'Tik eerst iets aan.' : `Tik er minstens ${min} aan.`) : 'Klaar? Controleer.'); };
+    const tel = () => { if (!knop) return; const n = gekozen().length; knop.disabled = vast || n < min; status(vast ? '' : n < min ? (min === 1 ? 'Tik eerst iets aan.' : `Tik er minstens ${min} aan.`) : 'Klaar? Controleer.'); };
     w.addEventListener('click', (e) => {
       const b = e.target.closest('.stuk'); if (!b || vast) return;
       const aan = b.getAttribute('aria-pressed') !== 'true';
@@ -880,8 +1134,151 @@ const ui = {
       b.setAttribute('aria-pressed', String(aan)); tel();
     });
     tel();
-    knop.addEventListener('click', () => { vast = true; tel(); klaar(gekozen()); });
+    knop?.addEventListener('click', () => { vast = true; tel(); klaar(gekozen()); });
+    if (alleenLezen) swAlleenLezen(w);
     return { markeer(isJuist) { w.querySelectorAll('.stuk').forEach((b) => { const aan = b.getAttribute('aria-pressed') === 'true', moet = isJuist(b.dataset.id); if (aan) b.classList.add(moet ? 'markeer-goed' : 'markeer-fout'); else if (moet) b.classList.add('markeer-gemist'); }); } };
+  },
+  // Invullen: sleep kaarten in de open vakken van een formule of zin (of tik een kaart en dan een vak; Tab + Enter).
+  // sjabloon is HTML met {naam} voor elk vak, bv. 'y = {a} · x + {b}'; vakLabels geeft elk vak een naam voor een
+  // schermlezer. Een kaart in een vol vak wisselt van plaats, en terug naar de kaarten kan ook.
+  // kaarten: [{ id, html, label?, meermaals? }] (meermaals: de kaart blijft liggen, je sleept een kopie, bv. een + of −).
+  // klaar(invulling) krijgt { vak: kaartId }. Geeft { invulling(), markeer(isJuist(vak, kaartId)) }.
+  invullen(el, { sjabloon, kaarten, vakLabels = {}, klaar, knopIn = el, knopTekst = 'Controleer', start = {}, alleenLezen = false }) {
+    const w = document.createElement('div'); w.className = 'invullen';
+    let nr = 0;
+    const naam = (v, i) => vakLabels[v] ?? `Vak ${i}`;
+    const zin = String(sjabloon).replace(/\{([\w-]+)\}/g, (_, v) => `<span class="vak invul-vak doel" data-vak="${v}" data-nr="${++nr}" tabindex="0" role="button"></span>`);
+    w.innerHTML = `<div class="invul-zin">${zin}</div><div class="kaarten doel invul-lade" tabindex="0" aria-label="Kaarten">${kaarten.map((k, i) => `<span class="kaart sleepbaar invul-kaart" tabindex="0" role="button" data-id="${k.id}" data-i="${i}"${k.meermaals ? ' data-meermaals=""' : ''} aria-label="${swStrip(k.label ?? k.html)}">${k.html}</span>`).join('')}</div>`;
+    el.append(w);
+    const lade = w.querySelector('.invul-lade'), vakken = [...w.querySelectorAll('.invul-vak')];
+    const { knop, status } = alleenLezen ? swGeenKnop : swControleerKnop(knopIn, knopTekst);
+    let vast = alleenLezen;
+    const kaartIn = (v) => v.querySelector('.invul-kaart');
+    const invulling = () => Object.fromEntries(vakken.map((v) => [v.dataset.vak, kaartIn(v)?.dataset.id ?? '']));
+    const terug = (k) => { if (k.dataset.kopie != null) { k.remove(); return; } lade.insertBefore(k, [...lade.children].find((x) => Number(x.dataset.i) > Number(k.dataset.i)) ?? null); };
+    const tel = () => {
+      vakken.forEach((v) => { const k = kaartIn(v); v.setAttribute('aria-label', `${naam(v.dataset.vak, v.dataset.nr)}: ${k ? k.getAttribute('aria-label') : 'leeg'}`); });
+      if (!knop) return;
+      const leeg = vakken.filter((v) => !kaartIn(v)).length;
+      knop.disabled = vast || leeg > 0;
+      status(vast ? '' : leeg ? `Nog ${leeg} ${leeg === 1 ? 'vak' : 'vakken'} leeg` : 'Klaar? Controleer.');
+    };
+    const zetIn = (k, vak) => {
+      if (k.dataset.meermaals != null && k.dataset.kopie == null) { k = k.cloneNode(true); k.dataset.kopie = ''; k.classList.remove('is-gekozen', 'sleept'); k.style.transform = ''; k.dataset.x = k.dataset.y = 0; }
+      const van = k.parentElement?.closest('.invul-vak'), oud = kaartIn(vak);
+      if (oud && oud !== k) { if (van) van.append(oud); else terug(oud); }
+      vak.append(k);
+    };
+    ui.sleep(w, { bron: '.invul-kaart', doel: '.invul-vak, .invul-lade', plaats(b, d) { if (vast) return; if (d.classList.contains('invul-vak')) zetIn(b, d); else terug(b); tel(); } });
+    for (const [vak, id] of Object.entries(start ?? {})) { const v = vakken.find((x) => x.dataset.vak === vak), k = lade.querySelector(`.invul-kaart[data-id="${CSS.escape(String(id))}"]`); if (v && k) zetIn(k, v); }
+    tel();
+    knop?.addEventListener('click', () => { vast = true; tel(); klaar(invulling()); });
+    if (alleenLezen) swAlleenLezen(w);
+    return { invulling, markeer(isJuist) { vakken.forEach((v) => { const k = kaartIn(v); v.classList.add(k && isJuist(v.dataset.vak, k.dataset.id) ? 'markeer-goed' : 'markeer-fout'); }); } };
+  },
+  // Schuifregelaar met een grote knop: slepen, tikken of de pijltjestoetsen (Home/End: begin/einde). klaar(waarde) krijgt
+  // een getal. nulInMidden: de balk kleurt vanaf 0 (voor waarden onder en boven nul). Controleer kan zodra de leerling
+  // de knop verschoof (met start meteen). Geeft { input, waarde(), markeer(isJuist(waarde), juist?) }.
+  schuif(el, { min = 0, max = 10, stap = 1, waarde, nulInMidden = false, label = 'Kies een waarde', eenheid = '', klaar, knopIn = el, knopTekst = 'Controleer', start, alleenLezen = false } = {}) {
+    const dec = swDecimalen(stap), tekst = (x) => `${swGetal(x, dec, nulInMidden)}${eenheid ? ` ${eenheid}` : ''}`;
+    const nul = nulInMidden && min < 0 && max > 0;
+    const w = document.createElement('div'); w.className = 'schuif';
+    w.innerHTML = `<p class="schuif-toon" aria-hidden="true"></p><div class="schuif-baan"><input type="range" min="${min}" max="${max}" step="${stap}" aria-label="${swStrip(label)}"></div><p class="schuif-schaal" aria-hidden="true"><span>${tekst(min)}</span>${nul && min === -max ? `<span>${tekst(0)}</span>` : ''}<span>${tekst(max)}</span></p>`;
+    el.append(w);
+    const inp = w.querySelector('input'), toon = w.querySelector('.schuif-toon'), baan = w.querySelector('.schuif-baan');
+    inp.value = String(start ?? waarde ?? (nul ? 0 : min));
+    const f = (x) => (Math.min(max, Math.max(min, x)) - min) / ((max - min) || 1);
+    const merk = (x, cls = '') => { const m = document.createElement('span'); m.className = `schuif-merk ${cls}`; m.style.left = `calc(1.25rem + (100% - 2.5rem) * ${f(x)})`; baan.append(m); return m; };
+    if (nul) merk(0);
+    const { knop, status } = alleenLezen ? swGeenKnop : swControleerKnop(knopIn, knopTekst);
+    let vast = alleenLezen, aangeraakt = start != null;
+    const lees = () => Number(inp.value);
+    const zet = () => {
+      const p = f(lees()) * 100, z = nul ? f(0) * 100 : 0;
+      w.style.setProperty('--van', `${Math.min(p, z)}%`); w.style.setProperty('--tot', `${Math.max(p, z)}%`);
+      toon.textContent = tekst(lees()); inp.setAttribute('aria-valuetext', tekst(lees()));
+      if (knop) { knop.disabled = vast || !aangeraakt; status(vast ? '' : aangeraakt ? 'Klaar? Controleer.' : 'Schuif de knop naar je antwoord.'); }
+    };
+    inp.addEventListener('input', () => { if (vast) return; aangeraakt = true; zet(); });
+    zet();
+    knop?.addEventListener('click', () => { vast = true; inp.disabled = true; zet(); klaar(lees()); });
+    if (alleenLezen) { inp.disabled = true; w.classList.add('is-alleen-lezen'); }
+    return {
+      input: inp, waarde: lees,
+      markeer(isJuist, juist) {
+        const goed = isJuist(lees()); w.classList.add(goed ? 'is-goed' : 'is-fout');
+        if (!goed && juist != null) merk(Number(juist), 'is-juist').innerHTML = `<span>${tekst(Number(juist))}</span>`;
+      },
+    };
+  },
+  // Stapper: − en + om een getal te kiezen; met typen: true kan de leerling het getal ook typen (met een komma).
+  // Pijltjestoetsen op het getal: één stap (Page Up/Down: tien). klaar(waarde) krijgt een getal. Controleer kan zodra
+  // het getal veranderde (met start meteen). Geeft { input, waarde(), markeer(isJuist(waarde)) }.
+  stapper(el, { waarde = 0, min = -Infinity, max = Infinity, stap = 1, label = 'Getal', eenheid = '', typen = false, klaar, knopIn = el, knopTekst = 'Controleer', start, alleenLezen = false } = {}) {
+    const dec = swDecimalen(stap), rond = (x) => Number(x.toFixed(Math.max(dec, 6)));
+    let v = Number(start ?? waarde);
+    const w = document.createElement('div'); w.className = 'stapper'; w.setAttribute('role', 'group'); w.setAttribute('aria-label', swPlat(label));
+    w.innerHTML = `<button type="button" class="sw-button sw-button--secondary stap-knop" data-d="-1" aria-label="min ${swGetal(stap, dec)}">−</button>`
+      + `<input class="sw-input stap-getal" role="spinbutton" inputmode="decimal" autocomplete="off" spellcheck="false" aria-label="${swStrip(label)}"${Number.isFinite(min) ? ` aria-valuemin="${min}"` : ''}${Number.isFinite(max) ? ` aria-valuemax="${max}"` : ''}${typen ? '' : ' readonly'}>`
+      + `${eenheid ? `<span class="stap-eenheid" aria-hidden="true">${eenheid}</span>` : ''}<button type="button" class="sw-button sw-button--secondary stap-knop" data-d="1" aria-label="plus ${swGetal(stap, dec)}">+</button>`;
+    el.append(w);
+    const inp = w.querySelector('input'), [minK, plusK] = w.querySelectorAll('.stap-knop');
+    const { knop, status } = alleenLezen ? swGeenKnop : swControleerKnop(knopIn, knopTekst);
+    let vast = alleenLezen, aangeraakt = start != null;
+    const toon = () => {
+      inp.value = swGetal(v, 6); inp.setAttribute('aria-valuenow', String(v)); inp.setAttribute('aria-valuetext', `${swGetal(v, 6)}${eenheid ? ` ${eenheid}` : ''}`);
+      minK.disabled = vast || v - stap < min - 1e-9; plusK.disabled = vast || v + stap > max + 1e-9;
+      if (knop) { knop.disabled = vast || !aangeraakt; status(vast ? '' : aangeraakt ? 'Klaar? Controleer.' : `Tik op − of +${typen ? ', of typ het getal' : ''}.`); }
+    };
+    const stapNaar = (d) => { if (vast) return; v = Math.min(max, Math.max(min, rond(v + d * stap))); aangeraakt = true; toon(); };
+    const lees = () => { const x = Number(inp.value.replace(/\s/g, '').replace(/[−–]/g, '-').replace(',', '.')); if (inp.value.trim() && Number.isFinite(x)) { v = Math.min(max, Math.max(min, x)); aangeraakt = true; } toon(); };
+    w.addEventListener('click', (e) => { const b = e.target.closest('.stap-knop'); if (b) stapNaar(Number(b.dataset.d)); });
+    inp.addEventListener('keydown', (e) => {
+      const d = { ArrowUp: 1, ArrowDown: -1, PageUp: 10, PageDown: -10 }[e.key];
+      if (d) { e.preventDefault(); if (typen) lees(); stapNaar(d); } else if (e.key === 'Enter' && typen) { e.preventDefault(); lees(); }
+    });
+    if (typen) {
+      inp.addEventListener('change', lees);
+      inp.addEventListener('input', () => { if (vast || !knop || !inp.value.trim()) return; aangeraakt = true; knop.disabled = false; status('Klaar? Controleer.'); });
+    }
+    toon();
+    knop?.addEventListener('click', () => { if (typen) lees(); vast = true; inp.readOnly = true; toon(); klaar(v); });
+    if (alleenLezen) swAlleenLezen(w);
+    return { input: inp, waarde: () => v, markeer(isJuist) { inp.classList.add(isJuist(v) ? 'markeer-goed' : 'markeer-fout'); } };
+  },
+  // Laat inhoud in het beeld passen: past el niet in zijn ouder (een gsm, grote letters, de feedback eronder), dan wordt
+  // el kleiner (CSS zoom), opnieuw bij elke maatwijziging. Tekst wordt nooit kleiner dan minLetter rem; past het dan nog
+  // niet, dan maakt de motor bij grote letters alles samen kleiner. Geeft { pas() } om opnieuw te passen na een wijziging.
+  pasIn(el, { minLetter = 0.85 } = {}) {
+    const ouder = el.parentElement;
+    const pas = () => {
+      if (!el.isConnected || !ouder) return;
+      el.style.zoom = '';
+      const oud = el.getAttribute('style') ?? '';
+      el.style.flex = 'none'; el.style.height = 'auto'; el.style.minHeight = '0'; el.style.maxHeight = 'none';
+      const r = el.getBoundingClientRect(), nodigH = Math.max(r.height, el.scrollHeight), nodigB = Math.max(r.width, el.scrollWidth);
+      el.setAttribute('style', oud);
+      const st = getComputedStyle(ouder), rij = /flex/.test(st.display) && st.flexDirection.startsWith('row');
+      const gap = parseFloat(rij ? st.columnGap : st.rowGap) || 0;
+      const bezet = [...ouder.children].filter((c) => c !== el && !/none|contents/.test(getComputedStyle(c).display) && !/absolute|fixed/.test(getComputedStyle(c).position))
+        .reduce((t, c) => { const q = c.getBoundingClientRect(); return t + (rij ? q.width : q.height) + gap; }, 0);
+      const vrijH = ouder.clientHeight - parseFloat(st.paddingTop) - parseFloat(st.paddingBottom) - (rij ? 0 : bezet);
+      const vrijB = ouder.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight) - (rij ? bezet : 0);
+      let k = Math.min(1, vrijH / Math.max(1, nodigH), vrijB / Math.max(1, nodigB));
+      if (k >= 0.995) return;
+      let kleinste = Infinity;
+      const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let n = tw.nextNode(), i = 0; n && i < 400; n = tw.nextNode(), i++) if (n.data.trim() && !n.parentElement.closest('svg')) kleinste = Math.min(kleinste, parseFloat(getComputedStyle(n.parentElement).fontSize) || Infinity);
+      const rem = parseFloat(getComputedStyle(html).fontSize) || 16;
+      if (Number.isFinite(kleinste)) k = Math.max(k, Math.min(1, (minLetter * rem) / kleinste));
+      if (k < 0.995) el.style.zoom = String(Math.floor(k * 100) / 100);
+    };
+    let maat = '';
+    const ro = new ResizeObserver(() => { const m = `${ouder?.clientWidth}x${ouder?.clientHeight}`; if (m !== maat) { maat = m; pas(); } });
+    if (ouder) ro.observe(ouder);
+    opruimers.push(() => ro.disconnect());
+    pas();
+    return { pas };
   },
   // 3D met three.js (laad ./vendor/three.iife.min.js). Geeft null zonder WebGL: toon dan een 2D-terugval.
   scene3d(el, { achtergrond = 0xffffff, draaien = true } = {}) {
@@ -989,7 +1386,9 @@ function volgendeStap() {
 
 function toonVoorbeeld(skill, niveau) {
   const v = OEFENING.voorbeeld(skill, niveau, instellingen());
+  swZetLayout(skill);
   zetPillen(skill, niveau);
+  $('stage').classList.remove('is-vergrendeld');
   $('stage').innerHTML = v.stage ?? '';
   const p = $('paneel'); p.innerHTML = v.html;
   const b = document.createElement('button'); b.className = 'sw-button volgende'; b.type = 'button'; b.textContent = 'Ik snap het';
@@ -998,17 +1397,32 @@ function toonVoorbeeld(skill, niveau) {
   meetOverloop();
 }
 
+// De kop: vaardigheid · niveau en de voortgang ("3 / 10"). Een schermlezer hoort "Vraag 3 van 10" en "niveau 2 van 3".
+// OEFENING.kop = { titel, vaardigheid, niveau, voortgang } verbergt een deel (false) of toont het anders (een functie
+// die tekst geeft: niveau(niveau, niveaus, skill), voortgang(nr, aantal)).
+const SW_KOP = { titel: true, vaardigheid: true, niveau: true, voortgang: true, ...(OEFENING.kop ?? {}) };
+function swZetPil(el, zicht, voluit) {
+  const a = document.createElement('span'); a.setAttribute('aria-hidden', 'true'); a.textContent = zicht;
+  const b = document.createElement('span'); b.className = 'sr-only'; b.textContent = voluit;
+  el.replaceChildren(a, b); el.title = voluit;
+}
 function zetPillen(skill, niveau) {
-  $('niveauPil').hidden = N <= 1;
-  $('niveauPil').textContent = `${OEFENING.skillLabel?.(skill) ?? ''} · niveau ${niveau}`.replace(/^ · /, '');
-  $('voortgang').hidden = false;
-  $('voortgang').textContent = `${Math.min(state.nieuw, aantal())} / ${aantal()}`;
+  const label = SW_KOP.vaardigheid === false ? '' : (OEFENING.skillLabel?.(skill) ?? '');
+  const metNiveau = N > 1 && SW_KOP.niveau !== false;
+  const zicht = [label, metNiveau ? (typeof SW_KOP.niveau === 'function' ? SW_KOP.niveau(niveau, N, skill) : `niveau ${niveau}`) : ''].filter(Boolean).join(' · ');
+  $('niveauPil').hidden = N <= 1 || !zicht;
+  swZetPil($('niveauPil'), zicht, [label, metNiveau ? `niveau ${niveau} van ${N}` : ''].filter(Boolean).join(', '));
+  const nr = Math.min(state.nieuw, aantal());
+  $('voortgang').hidden = SW_KOP.voortgang === false;
+  swZetPil($('voortgang'), typeof SW_KOP.voortgang === 'function' ? SW_KOP.voortgang(nr, aantal()) : `${nr} / ${aantal()}`, `Vraag ${nr} van ${aantal()}`);
 }
 
 function toonVraag(item, tip = null, vorige = tip ? state.vorigeRespons : null) {
   ruimOp();
   state.huidig = item; state.bezig = true;
   const stage = $('stage'), paneel = $('paneel');
+  swZetLayout(item.skill, item);
+  stage.classList.remove('is-vergrendeld');
   stage.replaceChildren(); paneel.replaceChildren();
   zetPillen(item.skill, item.niveau ?? ms(item.skill).niveau);
   OEFENING.toon(item, { stage, paneel, ui, antwoord: (r, el) => verwerk(item, r, el), instellingen: instellingen(), klas, opruimen: (f) => opruimers.push(f), tip, vorige, shot: SHOT, rustig: swRustig() });
@@ -1045,8 +1459,9 @@ async function verwerk(item, respons, el) {
   if (!juist && !metTip && poging === 1) { try { tip = oordeel.tip ?? OEFENING.tip?.(item, respons, oordeel) ?? null; } catch (e) { registreerFout(e.message); } }
   if (el?.classList) el.classList.add(juist ? 'markeer-goed' : 'markeer-fout');
   $('paneel').querySelectorAll('button, input').forEach((x) => { x.disabled = true; });
-  if (tip) swToonTip(item, respons, tip);
+  if (tip) swToonTip(item, respons, tip, oordeel);
   else {
+    swVergrendel($('stage'));
     toonFeedback(oordeel, juist, meldingen);
     try { OEFENING.naAntwoord?.(item, respons, oordeel, { stage: $('stage'), paneel: $('paneel'), juist, el, klas, metTip }); } catch (e) { registreerFout(e.message); }
     meetOverloop();
@@ -1061,7 +1476,15 @@ function stats() {
   return { klaar: state.nieuw >= aantal() && !state.terug.length, model, reeksJuist: state.reeksJuist, eersteKeerJuist: state.eersteKeerJuist, aantal: aantal(), foutIds: state.foutIds, instellingen: instellingen() };
 }
 
-function swToonTip(item, respons, tip) {
+// Na het laatste antwoord reageert het beeld niet meer, tot de volgende vraag (niet bij de tip: de tweede kans komt nog).
+// Een <canvas> (3D, een grafiek) blijft wel draaibaar. Moet iets op het beeld bruikbaar blijven, haal dan in naAntwoord
+// de klasse weg: stage.classList.remove('is-vergrendeld').
+function swVergrendel(stage) {
+  stage.classList.add('is-vergrendeld');
+  stage.querySelectorAll('button, input, select, textarea').forEach((x) => { x.disabled = true; });
+  stage.querySelectorAll('[tabindex]').forEach((x) => { x.tabIndex = -1; });
+}
+function swToonTip(item, respons, tip, oordeel) {
   const p = $('paneel');
   state.wachtTip = true; state.tip = tip; state.vorigeRespons = respons;
   const f = document.createElement('div');
@@ -1071,6 +1494,8 @@ function swToonTip(item, respons, tip) {
   const b = document.createElement('button'); b.className = 'sw-button volgende'; b.type = 'button'; b.textContent = 'Probeer opnieuw';
   b.addEventListener('click', () => swHerprobeer(item)); p.append(b);
   b.focus({ preventScroll: true });
+  // haak voor de app: bv. het foute stuk op het beeld aanduiden
+  try { OEFENING.naTip?.(item, respons, oordeel, { stage: $('stage'), paneel: p, ui, klas }); } catch (e) { registreerFout(e.message); }
   meetOverloop();
 }
 function swHerprobeer(item) {
@@ -1082,7 +1507,7 @@ function swHerprobeer(item) {
 function toonFeedback(oordeel, juist, meldingen) {
   const p = $('paneel');
   const f = document.createElement('div');
-  f.className = `feedback ${juist ? 'is-goed' : 'is-fout'}`;
+  f.className = `feedback is-eind ${juist ? 'is-goed' : 'is-fout'}`;
   f.innerHTML = `<p class="titel">${oordeel.titel ?? (juist ? 'Juist!' : 'Nog niet')}</p><div class="tekst">${oordeel.uitleg ?? ''}</div>${meldingen.map((m) => `<p class="niveau">${m}</p>`).join('')}`;
   p.append(f);
   const b = document.createElement('button'); b.className = 'sw-button volgende'; b.type = 'button';
@@ -1129,6 +1554,8 @@ async function speelAutomatisch() {
 }
 
 $('eyebrow').textContent = OEFENING.eyebrow ?? OEFENING.titel;
+if (SW_KOP.titel === false) $('eyebrow').hidden = true;
+swZetLayout();
 $('startKnop').addEventListener('click', startReeks);
 document.title = OEFENING.titel;
 await swWachtOpStemmen();
@@ -1138,8 +1565,8 @@ else if (SHOT === 'voorbeeld' || SHOT === 'vraag') await startReeks();
 else if (SHOT === 'feedback') {
   await startReeks();
   const fout = OEFENING.foutAntwoord(state.huidig);
-  if (typeof fout === 'string' && !$('paneel').querySelector('[data-waarde]')) toonVraag(state.huidig, null, fout); // bediening toont het antwoord
-  const tegel = [...$('paneel').querySelectorAll('[data-waarde]')].find((b) => b.dataset.waarde === String(fout));
+  if (typeof fout === 'string' && !$('oefen').querySelector('[data-waarde]')) toonVraag(state.huidig, null, fout); // bediening toont het antwoord
+  const tegel = [...$('oefen').querySelectorAll('[data-waarde]')].find((b) => b.dataset.waarde === String(fout));
   await verwerk(state.huidig, fout, tegel);
 } else if (SHOT === 'uitleg') {
   // volledige uitleg: fout, (tip,) opnieuw fout
@@ -1152,7 +1579,7 @@ else if (SHOT === 'feedback') {
 else if (SHOT === 'einde' || SHOT === 'autoplay') { await startReeks(); await speelAutomatisch(); }
 else if (opdracht || klas) await startReeks();
 else toonStart();
-html.dataset.swMatrix = JSON.stringify({ skills: OEFENING.skills, niveaus: N, voorbeeld: Boolean(OEFENING.voorbeeld) });
+html.dataset.swMatrix = JSON.stringify({ skills: OEFENING.skills, niveaus: N, voorbeeld: Boolean(OEFENING.voorbeeld), layouts: Object.fromEntries(OEFENING.skills.map((s) => [s, swLayout(s)])) });
 html.dataset.swShotReady = '1';
 sw.ready();
 </script>

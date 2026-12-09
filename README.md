@@ -34,7 +34,7 @@ Open daarna `app/index.html` in de browser. De demo werkt ook zonder Schoolwijs.
 `app/index.html` heeft vier delen:
 
 1. De terugval voor de stijl van Schoolwijs. Niet aanpassen.
-2. De lay-out, met het blok `SJABLOON-COMPONENTEN`. Zet je eigen CSS in blok 2b, met een eigen prefix voor je klassen, zoals `.bl-strook`.
+2. De lay-out, met het blok `SJABLOON-COMPONENTEN`. Zet je eigen CSS in blok 2b, met een eigen prefix voor je klassen, zoals `.bl-strook`. Daar geef je de app ook een eigen gezicht (zie [Lay-out en eigen gezicht](#lay-out-en-eigen-gezicht)). De demo heeft er een: laat het weg voor de stijl van Schoolwijs.
 3. `OEFENING`: de leerstof en de vragen. Dit blok vervang je.
 4. De motor. Niet aanpassen. Is iets een verbetering voor elke app, stel het dan voor in deze repository.
 
@@ -53,6 +53,8 @@ Begin een eigen naam in deel 3 niet met `sw`. Gebruik ook geen `$`, `html`, `ui`
 | `titel`, `eyebrow`, `intro`, `startBeeld()` | Het startscherm bij vrij oefenen. Houd `intro` kort: op een gsm moet de knop Start zichtbaar blijven. |
 | `keuzes`, `standaard` | De keuzes op het startscherm: `[{ setting, label, meervoud?, opties: [{ value, label }] }]`. `setting` is een sleutel uit `settings`. |
 | `skills`, `niveaus`, `skillLabel(s)` | De vaardigheden in de volgorde van de leerlijn, het aantal niveaus en de labels |
+| `layout`, `vraagBoven` | Niet verplicht: de lay-out (zie [Lay-out en eigen gezicht](#lay-out-en-eigen-gezicht)), en de vraag boven het beeld op een smal scherm |
+| `kop` | Niet verplicht: `{ titel, vaardigheid, niveau, voortgang }`. Met `false` verdwijnt een deel uit de kop; een functie toont het anders, bv. `niveau: (n, max) => '★'.repeat(n)` of `voortgang: (nr, aantal) => …`. Een schermlezer hoort altijd "Vraag 3 van 10" en "niveau 2 van 3". |
 | `taal`, `snelleInstap` | Niet verplicht: de taal om voor te lezen (standaard `'nl-BE'`), en de snelle instap aan of uit (standaard aan) |
 | `voorbeeld(skill, niveau, inst)` | `{ stage, html, na? }` met een uitgewerkt voorbeeld, of `null`. Toon ook hoe de bediening werkt. |
 | `maakItem(skill, niveau, rnd, inst)` | Een nieuwe vraag `{ id, skill, niveau, … }`. Gebruik `rnd()`, nooit `Math.random()`: zo geven de testmodi telkens dezelfde vragen. |
@@ -60,30 +62,99 @@ Begin een eigen naam in deel 3 niet met `sw`. Gebruik ook geen `$`, `html`, `ui`
 | `toon(item, { stage, paneel, ui, antwoord, tip, vorige, … })` | Toont de vraag. Roep `antwoord(respons)` op met tekst. Bij de tweede kans geef je `vorige` mee als `start` aan de component. |
 | `beoordeel(item, respons)` | Zonder DOM: `{ correct \| score, errorType?, uitleg, titel?, tip? }`. Geef bij een fout altijd uitleg, en liefst een tip die het antwoord niet verklapt. |
 | `naAntwoord(item, respons, oordeel, { stage, paneel, juist, el, klas })` | Niet verplicht: toon de oplossing in het beeld na het laatste antwoord |
+| `naTip(item, respons, oordeel, { stage, paneel, ui, klas })` | Niet verplicht: na de eerste fout, bij de tip. Duid bv. het foute stuk aan in het beeld. |
 | `juistAntwoord(item)`, `foutAntwoord(item)` | Voor de automatische test. Het foute antwoord is de fout die leerlingen het vaakst maken. |
 | `mijlpalen` | `[{ id, check(stats) }]`, 2 tot 5. Elke leerling kan de eerste halen. |
 | `eindeTekst(stats)`, `kiesSkill(…)` | Niet verplicht: tekst op het eindscherm, en een eigen keuze van de volgende vaardigheid |
 
 ### Componenten (`ui.`)
 
-Elke component werkt met de muis, met een vinger en met het toetsenbord. Een component met een knop Controleren zegt in een status wat nog ontbreekt.
+Elke component werkt met de muis, met een vinger en met het toetsenbord. Een component met een knop Controleren zegt in een status naast de knop wat nog ontbreekt. Tikt de leerling te vroeg op Controleren, dan licht die status op. `knopIn` is de plaats van Controleren, meestal `paneel`. `start` toont een eerder antwoord: geef bij de tweede kans `vorige` mee.
 
 | Component | Gebruik |
 | - | - |
 | `vraag(el, tekst, sub?, { taal }?)` | De vraag. Met voorlezen aan staat er een luidspreker voor. |
 | `opdracht(stage, tekst)` | Een korte opdracht op het beeld: wat de leerling doet |
-| `keuzes(el, opties, kies)` | Meerkeuze, ook met de toetsen 1 tot 9 |
+| `keuzes(el, opties, kies, { start }?)` | Meerkeuze, ook met de toetsen 1 tot 9. Met `start` krijgt de vorige keuze een stippellijn. |
 | `invoer(el, { label, inputmode, placeholder }, kies)` | Een open antwoord |
 | `aantik(el, { stukken, klaar, min, meervoud, knopIn, start })` | Stukken aantikken |
-| `verbind(el, { links, rechts, klaar, knopIn, start })` | Verbinden met een lijn, of eerst links en dan rechts tikken |
-| `sorteer(el, { kaarten, bakken, klaar, knopIn, start })` | Kaarten in bakken sorteren |
-| `ordenen(el, kaarten, klaar, { start })` | Een volgorde leggen |
+| `verbind(el, { links, rechts, klaar, knopIn, start })` | Verbinden met een lijn, of eerst links en dan rechts tikken. Een element is `{ id, html, label? }`: `label` is wat een schermlezer zegt, bv. bij een tekening. |
+| `sorteer(el, { kaarten, bakken, klaar, knopIn, start, rijen })` | Kaarten in bakken sorteren. Met `rijen: true` staan de bakken op een gsm onder elkaar, de naam links en de kaarten rechts: dat werkt beter dan drie smalle kolommen. |
+| `ordenen(el, kaarten, klaar, { start, knopIn })` | Een volgorde leggen |
+| `invullen(el, { sjabloon, kaarten, vakLabels, klaar, knopIn, start })` | Kaarten in de open vakken van een formule of zin slepen of tikken. `sjabloon` is HTML met `{naam}` voor elk vak, bv. `'y = {a} · x + {b}'`. Een kaart is `{ id, html, label?, meermaals? }`; met `meermaals` blijft ze liggen en sleept de leerling een kopie (bv. een + of −). `klaar` krijgt `{ vak: kaartId }`. |
+| `schuif(el, { min, max, stap, waarde, nulInMidden, label, eenheid, klaar, knopIn, start })` | Een schuifregelaar met een grote knop en de pijltjestoetsen. `klaar` krijgt een getal; `markeer(isJuist, juist)` toont daarna ook de juiste plaats. |
+| `stapper(el, { waarde, min, max, stap, label, eenheid, typen, klaar, knopIn, start })` | Een getal kiezen met − en +, of typen (met `typen: true`, ook met een komma) |
+| `pasIn(el, { minLetter })` | Laat `el` passen in het beeld: past het niet, dan wordt het kleiner, ook als het scherm draait of de feedback eronder komt. Tekst wordt nooit kleiner dan `minLetter` rem (standaard 0,85). |
 | `sleep(container, { bron, doel, plaats })` | Een eigen sleepoefening, met interact.js |
-| `controleerKnop(el, tekst?)` | Een knop Controleren voor een eigen interactie |
+| `controleerKnop(el, tekst?)` | Een knop Controleren met status voor een eigen interactie: `const { knop, status } = ui.controleerKnop(paneel)` |
 | `scene3d(el, { achtergrond, draaien })` | Een 3D-scène met three.js. Zonder WebGL geeft ze `null`: toon dan een tekening in SVG. |
 | `luister(el, tekst, { taal, label })`, `spreek(tekst, taal)` | Een luisteroefening met de stem van de browser |
 
-De demo in `app/` gebruikt elke component in een eigen vaardigheid. Kijk daar eerst.
+`verbind`, `sorteer`, `aantik`, `ordenen`, `invullen`, `schuif` en `stapper` hebben ook `alleenLezen: true`: dan tonen ze `start`, zonder Controleren, en reageren ze niet. Gebruik dat in een uitgewerkt voorbeeld, in `voorbeeld(…).na`.
+
+De demo in `app/` gebruikt de meeste componenten, elk in een eigen vaardigheid. Kijk daar eerst.
+
+## Lay-out en eigen gezicht
+
+Elke app kiest een eigen vorm en een eigen stijl. Dit blijft voor elke app hetzelfde, want het zijn regels van Schoolwijs:
+
+- alles past zonder scrollen op 1920 × 870, 1366 × 550, 1024 × 610, 768 × 870 en 390 × 670, ook met de leesvoorkeur groot;
+- de vraag, het antwoord, de feedback en de knop Volgende zijn samen zichtbaar;
+- maten staan in `rem`, en op het digibord is alles 1,5× groter;
+- Controleren, Probeer opnieuw en Volgende staan rechtsonder.
+
+### De lay-out
+
+Kies met `OEFENING.layout`. Een functie `(skill, item) => …` kiest per vaardigheid, zoals in de demo, maar wissel enkel als een vaardigheid echt een andere vorm vraagt.
+
+```text
+naast (standaard)        gestapeld                 podium                    eigen
+┌──────────┬───────┐     ┌──────────────────┐      ┌──────────────────┐      wat je wil,
+│          │ vraag │     │ vraag            │      │ scène            │      in blok 2b
+│  beeld   │       │     ├──────────────────┤      │        ┌───────┐ │
+│          │ knop  │     │ beeld            │      │        │ vraag │ │
+└──────────┴───────┘     ├──────┬──────┬────┤      │        │ knop  │ │
+                         │antw. │feedb.│knop│      │        └───────┘ │
+                         └──────┴──────┴────┘      └──────────────────┘
+```
+
+| `layout` | Wat | Goed voor |
+| - | - | - |
+| `'naast'` | Beeld links, paneel rechts. Smal: het beeld boven, het paneel eronder. Met `vraagBoven: true` staat de vraag op een smal scherm boven het beeld. | Een tekening met een vraag |
+| `'gestapeld'` | De vraag over de hele breedte bovenaan, het beeld breed in het midden, en het antwoord, de feedback en de knop onderaan naast elkaar. Smal: alles onder elkaar, de vraag boven het beeld. | Een tijdlijn, een getallenas, een kaart, een brede tabel |
+| `'podium'` | Het beeld is een scène over het hele vlak, zonder kaartrand. Het paneel is een zwevende kaart rechtsonder (smal: onderaan). De inhoud van het beeld blijft naast of boven de kaart. | Een lab, een spel, een proef |
+| `'eigen'` | Enkel de basis van deel 2 (twee kolommen): de rest zet je zelf in blok 2b. De motor heeft enkel `#stage` en `#paneel` nodig. | Een spelbord met meer panelen |
+
+De motor zet `data-layout` op `main.app` en `#oefen`. Zo kan je CSS in blok 2b per lay-out iets anders doen, bv. `#oefen[data-layout='podium'] .bl-boot { … }`. In `gestapeld` krijgt het paneel `display: contents`: zijn kinderen komen in het rooster van `#oefen`. `.vraag`, `.vraag-sub` en `.tip-kader` komen boven, `.feedback` en `.voorbeeld` in het midden onderaan, `.volgende` en `.controleer-rij` rechtsonder, en al de rest links onderaan, onder elkaar.
+
+Test een andere lay-out zonder de code aan te passen met `layout=` in de adresbalk, bv. `index.html?layout=gestapeld`.
+
+### Het eigen gezicht
+
+Zet deze variabelen op `:root` in blok 2b. Wat je weglaat, blijft de stijl van Schoolwijs. Ze winnen ook van `theme.css` in Schoolwijs.
+
+| Variabele | Waarvoor |
+| - | - |
+| `--app-achtergrond` | De pagina. Mag een verloop zijn. |
+| `--app-scene` | Het beeld in de lay-out `podium`. Mag een verloop of een afbeelding zijn. |
+| `--app-kaart`, `--app-rand`, `--app-hoek`, `--app-schaduw` | Kaarten, tegels, vakken en bakken |
+| `--app-accent`, `--app-accent-inkt` | Knoppen, wat gekozen is, de focusring; en de tekst op het accent |
+| `--app-inkt`, `--app-gedempt` | De tekst, en de uitleg onder de vraag |
+| `--app-zacht` | Een zachte achtergrond: pillen, een gekozen tegel |
+| `--app-font-kop`, `--app-font` | De letters van titels, knoppen en tegels, en van de tekst. Met de leesvoorkeur dyslexie wint Verdana. |
+
+```css
+:root {
+  --app-achtergrond: linear-gradient(170deg, #f1efff, #fbf6ee);
+  --app-accent: #4836b0;
+  --app-inkt: #221d44;
+  --app-hoek: 1.25rem;
+}
+```
+
+- Tekst staat op kaarten en tegels: houd `--app-kaart` licht en `--app-inkt` donker. Een donkere `--app-scene` kan wel. Houd `--app-achtergrond` licht: de kop staat erop, en in `gestapeld` ook de vraag.
+- Controleer het contrast: minstens 4,5 : 1 voor tekst, ook wit op `--app-accent`.
+- Juist blijft groen en fout rood-oranje. Die kleuren pas je niet aan.
 
 ## Wat de motor doet
 
@@ -93,12 +164,17 @@ De demo in `app/` gebruikt elke component in een eigen vaardigheid. Kijk daar ee
 - Bij een eerste fout toont de motor de tip en geeft hij een tweede kans. Pas daarna toont hij de uitleg. Het tweede antwoord gaat naar Schoolwijs met `hints: 1`.
 - Een foute vraag komt terug na 3 andere vragen, hoogstens 2 keer. In de volgende sessie komt ze vooraan.
 - Een nieuwe vaardigheid krijgt eerst een eigen blok. Kan de leerling ze apart, dan mengt de motor de vaardigheden, de zwakste eerst.
+- Elke gekozen vaardigheid komt in een reeks ongeveer 2 keer aan bod (1 keer als er minder dan 2 vragen per vaardigheid zijn). Zijn er nog net genoeg vragen om dat te halen, dan krijgt de eerste vaardigheid in de leerlijn die er nog te weinig had de volgende vraag, ook als ze nog niet vrij was. Zo blijft de volgorde van de leerlijn, en komt ook een latere vaardigheid aan bod. Met 10 vragen en 5 vaardigheden krijgt elke vaardigheid zo 2 vragen.
 - De motor bewaart per leerling het niveau van elke vaardigheid, met `sw.storage`.
 - Op het startscherm staat de versie van de app klein in de hoek. Ze komt uit `sw.context.app.version`.
-- Op een breed scherm krijgt het beeld twee derde en het paneel een derde als de leerling op het beeld antwoordt. Zo staat het paneel tijdens de vraag niet bijna leeg. Toont het paneel een bediening (`ui.keuzes`, `ui.ordenen`, een invoerveld …), een voorbeeld of feedback, dan krijgen ze elk de helft. Geef een eigen bediening in het paneel de klasse `paneel-breed`.
+- In de lay-out `naast` krijgt het beeld op een breed scherm twee derde en het paneel een derde als de leerling op het beeld antwoordt. Zo staat het paneel tijdens de vraag niet bijna leeg. Toont het paneel een bediening (`ui.keuzes`, `ui.ordenen`, een invoerveld …), een voorbeeld of feedback, dan krijgen ze elk de helft. Geef een eigen bediening in het paneel de klasse `paneel-breed`. In `podium` wordt de zwevende kaart dan breder.
+- Na het laatste antwoord reageert het beeld niet meer, tot de volgende vraag (bij de tip wel, voor de tweede kans). Een `<canvas>`, bv. 3D, blijft draaibaar. Moet iets anders op het beeld bruikbaar blijven, haal dan in `naAntwoord` de klasse weg: `stage.classList.remove('is-vergrendeld')`.
+- De tip na een eerste fout is `.feedback.is-tip`, de feedback na het laatste antwoord `.feedback.is-eind`.
 - Voorlezen en `ui.luister` gebruiken een stem voor de taal (`nl-BE`, anders een andere `nl`-stem). Is er geen stem, of staat het geluid uit, dan toont de motor geen luidspreker en toont `ui.luister` de tekst.
-- Controleer staat op een breed scherm rechtsonder in het paneel, waar daarna ook Probeer opnieuw en Volgende komen.
-- De leesvoorkeur groot maakt alles 1,25× groter, zoals `theme.css`; op het digibord 1,5×. Past een scherm dan niet, of wordt het beeld op een smal scherm kleiner dan 28 % van de hoogte, dan maakt de motor de letters stap voor stap kleiner, tot de gewone grootte.
+- Controleer staat rechtsonder, waar daarna ook Probeer opnieuw en Volgende komen. Kan het nog niet, dan is de knop omlijnd en zegt de status ernaast wat ontbreekt.
+- De focusring is dun en in de accentkleur, en verschijnt enkel als de leerling het toetsenbord gebruikt.
+- Op een gsm verdwijnt na het antwoord de uitleg onder de vraag (`.vraag-sub`), zodat de feedback past. Het startscherm is er compacter, zodat twee groepen keuzes en Start passen.
+- De leesvoorkeur groot maakt alles 1,25× groter, zoals `theme.css`; op het digibord 1,5×. Past een scherm dan niet, of wordt het beeld op een smal scherm (of in `gestapeld`) kleiner dan 28 % van de hoogte, dan maakt de motor de letters stap voor stap kleiner, tot de gewone grootte.
 
 ## Controleren
 
@@ -118,13 +194,28 @@ python3 -I tools/check_app.py app
 `check_app.py` doet het volgende:
 
 - het controleert het manifest, de sleutels, de functies die niet werken in Schoolwijs en de cover;
-- het opent de app op 1920 × 870, 1366 × 550, 1024 × 610, 768 × 870 en 390 × 670 pixels. Het meldt alles wat niet past, wat afgeknipt is en elke fout in de console;
+- het meldt elke URL die de app laadt of opent: in `src=`, `href=`, `url(…)`, `fetch(`, `import`, `new URL(`, `XMLHttpRequest`, `location`, `<link>` of `<script>`. Een URL die de app enkel als tekst toont, meldt het niet. Meldt het toch zo'n URL, zet dan `sw-tekst-url` in commentaar op die regel;
+- het opent de app op 1920 × 870, 1366 × 550, 1024 × 610, 768 × 870 en 390 × 670 pixels. Het meldt alles wat niet past, wat afgeknipt is en elke fout in de console. Het meldt ook een kaart, bak, vak of knop die buiten haar container valt of een andere bedekt, zoals kaarten die over de bakken schuiven;
+- het volgt de lay-out van elke vaardigheid. Bij `gestapeld` is het beeld minstens 28 % van de hoogte. Bij `podium` overlappen beeld en paneel niet;
 - het doet dat voor elke vaardigheid, elk niveau, het voorbeeld, de vraag, de feedback en de uitleg;
 - het speelt een hele reeks en controleert dat de app `evidence.complete` één keer oproept;
-- met `--lees large` (of `dyslexia`) doet het dat met die leesvoorkeur, en met `--geluid-uit` zonder geluid. De schermafdrukken komen dan in `.check-large/` of `.check-geluid-uit/`;
 - het zet schermafdrukken in `.check/` en een nieuwe `schermafdruk.png` in de hoofdmap.
 
-Gebruik `--statisch` om Chrome over te slaan.
+Achter elk probleem staat de query om het na te spelen, zoals `[shot=feedback&skill=ordenen&niveau=3&item=o3-21-17-543-635-910]`. Maak er een schermafdruk mee (zie verder).
+
+| Optie | Wat het doet |
+| - | - |
+| `--lees large` of `--lees dyslexia` | test met die leesvoorkeur |
+| `--geluid-uit` | test zonder geluid |
+| `--set <instelling>=<waarde>` | test met die instelling, bv. `--set stroom=b`. Herhaal de optie voor meer instellingen |
+| `--layout <naam>` | test met die lay-out: `naast`, `gestapeld`, `podium` of `eigen` |
+| `--items <bestand>` | test ook de items in het bestand, één `id` per regel, als vraag, feedback en uitleg op de 5 formaten. Neem bv. de zwaarste items van elk niveau |
+| `--alle` | toont alle problemen, niet enkel de eerste 12 |
+| `--statisch` | slaat Chrome over |
+
+Met `--lees`, `--geluid-uit`, `--set` of `--layout` komen de schermafdrukken in een eigen map, zoals `.check-large/`, en blijft `schermafdruk.png` zoals hij was.
+
+De test gebruikt één Chrome en meet 4 schermen tegelijk. Kies een ander aantal met `SW_PARALLEL`, bv. `SW_PARALLEL=2`. Elk scherm wordt opnieuw geladen, met lege storage.
 
 Een eigen schermafdruk maak je zo:
 
@@ -139,7 +230,23 @@ node tools/browser_check.mjs --foto app/index.html "shot=vraag&skill=ordenen&niv
 | `item` | Het `id` van één vraag |
 | `set.<setting>` | Een instelling, zoals `set.voorlezen=true` |
 | `lees`, `geluid` | Een voorkeur van de leerling: `lees=large` of `lees=dyslexia`, en `geluid=uit` |
+| `layout` | `naast`, `gestapeld`, `podium` of `eigen` |
+| `klik` | Een CSS-selector. Het script klikt erop met de muis nadat het scherm klaar is, en wacht kort. Herhaal `klik` voor meer klikken, in volgorde. Schrijf `&` als `%26` |
 | formaat | `digibord`, `chromebook`, `ipad-liggend`, `ipad-staand`, `gsm` of `BxH` |
+
+Met `klik` maak je een schermafdruk na de eerste stap van een vraag:
+
+```sh
+node tools/browser_check.mjs --foto app/index.html "shot=vraag&skill=sorteren&niveau=2&klik=.kaart&klik=.bak" gsm stap.png
+```
+
+Veel schermafdrukken maak je in één keer met `--fotos`. Zet in een bestand per regel de query, het formaat en het bestand, gescheiden door een tab:
+
+```sh
+node tools/browser_check.mjs --fotos app/index.html fotos.txt
+```
+
+Het script schrijft het resultaat als JSON, met per schermafdruk de meting: `geknipt` (buiten het scherm of afgeknipt), `bedekt` (buiten de container of over een ander element) en `layoutFouten` (de regels van de lay-out).
 
 Test ook zelf: slepen, tikken en het toetsenbord. De automatische test antwoordt zonder de bediening.
 
@@ -161,7 +268,7 @@ git clone https://github.com/schoolwijs/template-app ../template-app
 python3 -I tools/upgrade_motor.py ../template-app/app app
 ```
 
-Het script vervangt deel 4 en het blok `SJABLOON-COMPONENTEN`. De rest van je app blijft zoals ze was. Een kopie van het origineel staat in `.check/index.voor-upgrade.html`. Controleer de app daarna opnieuw.
+Het script vervangt deel 4 en het blok `SJABLOON-COMPONENTEN`. De rest van je app blijft zoals ze was, ook de lay-out: zonder `OEFENING.layout` is dat `naast`. Een kopie van het origineel staat in `.check/index.voor-upgrade.html`. Controleer de app daarna opnieuw.
 
 ## Licentie
 
