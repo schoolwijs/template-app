@@ -487,6 +487,10 @@ function swTeGroot() {
   if (html.scrollHeight > H + T || html.scrollWidth > W + T) return true;
   const scherm = document.querySelector('.scherm:not([hidden])');
   if (!scherm) return false;
+  // Op een smal scherm staan beeld en paneel onder elkaar. Grote letters mogen het beeld niet zo klein maken
+  // dat een grafiek of rooster onbruikbaar wordt: minder dan 28 % van de hoogte telt als "past niet".
+  const stage = scherm.querySelector('.stage');
+  if (stage && W < 800 && stage.getBoundingClientRect().height < 0.28 * H) return true;
   // Zoals de checker: valt een knop of tekst buiten het scherm, of buiten een deel dat afknipt?
   const knipt = new Map();
   const knipper = (a) => { if (!knipt.has(a)) { const st = getComputedStyle(a); knipt.set(a, /hidden|clip|auto|scroll/.test(st.overflow + st.overflowX + st.overflowY)); } return knipt.get(a); };
