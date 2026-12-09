@@ -95,8 +95,12 @@ const METING = `(() => {
   const meld = new Map();
   const voeg = (i, tekst, ernstig) => { const m = meld.get(i) || { delen: [], ernstig: false, ook: 0 }; m.delen.push(tekst); m.ernstig ||= ernstig; meld.set(i, m); return m; };
   // buiten de container: de dichtste ouder die een blok is (afknippen meet de lus hierboven al); per container één melding
+  // Een deel van een <svg> (gemeente op een kaart, klem, breukdeel …) volgt de viewBox: geen container-regel, en
+  // twee svg-delen mogen tegen of over elkaar liggen (hun rechthoeken overlappen vanzelf).
+  const inSvg = (el) => Boolean(el.ownerSVGElement);
   const perContainer = new Map();
   for (let i = 0; i < tik.length; i++) {
+    if (inSvg(tik[i])) continue;
     const s = getComputedStyle(tik[i]);
     if (s.position === 'absolute' || s.position === 'fixed' || s.transform !== 'none') continue;
     let c = tik[i].parentElement;
@@ -105,18 +109,28 @@ const METING = `(() => {
     if (buiten(vak[i], c.getBoundingClientRect())) perContainer.set(c, [...(perContainer.get(c) || []), i]);
   }
   for (const [c, lijst] of perContainer) voeg(lijst[0], (lijst.length > 1 ? 'vallen' : 'valt') + ' buiten ' + naam(c).split(' ')[0], false).ook = lijst.length - 1;
-  let punten = 0;
-  for (let i = 0; i < tik.length && punten < 60; i++) {
-    for (let j = i + 1; j < tik.length && punten < 60; j++) {
-      if (tik[i].contains(tik[j]) || tik[j].contains(tik[i])) continue;
+  // Overlap: de rechthoeken snijden. Wie bovenop ligt, zegt een hit-test op 5×5 punten van de doorsnede (de echte vorm,
+  // ook van svg-delen). Is één van beide een svg-deel, dan telt het enkel als ze op een punt allebei geraakt worden.
+  const RASTER = [0.1, 0.3, 0.5, 0.7, 0.9];
+  let paren = 0;
+  for (let i = 0; i < tik.length && paren < 60; i++) {
+    for (let j = i + 1; j < tik.length && paren < 60; j++) {
+      const a = tik[i], b = tik[j], svg = inSvg(a) || inSvg(b);
+      if ((inSvg(a) && inSvg(b)) || a.contains(b) || b.contains(a)) continue;
       const x1 = Math.max(vak[i].left, vak[j].left), x2 = Math.min(vak[i].right, vak[j].right);
       const y1 = Math.max(vak[i].top, vak[j].top), y2 = Math.min(vak[i].bottom, vak[j].bottom);
       if (x2 - x1 <= T || y2 - y1 <= T) continue;
-      punten++;
-      const boven = document.elementFromPoint((x1 + x2) / 2, (y1 + y2) / 2);
-      if (boven && tik[j].contains(boven)) voeg(j, 'bedekt ' + naam(tik[i]), true);
-      else if (boven && tik[i].contains(boven)) voeg(i, 'bedekt ' + naam(tik[j]), true);
-      else voeg(i, 'overlapt ' + naam(tik[j]), true);
+      paren++;
+      let aBoven = 0, bBoven = 0;
+      for (const fx of RASTER) for (const fy of RASTER) {
+        const stapel = document.elementsFromPoint(x1 + fx * (x2 - x1), y1 + fy * (y2 - y1));
+        const ia = stapel.findIndex((e) => a.contains(e)), ib = stapel.findIndex((e) => b.contains(e));
+        if (ia < 0 || ib < 0) continue;
+        if (ia < ib) aBoven++; else bBoven++;
+      }
+      if (bBoven > aBoven) voeg(j, 'bedekt ' + naam(a), true);
+      else if (aBoven) voeg(i, 'bedekt ' + naam(b), true);
+      else if (!svg) voeg(i, 'overlapt ' + naam(b), true); // bv. een vergrendeld beeld (pointer-events: none)
     }
   }
   // eerst wat iets bedekt, dan wat enkel uit zijn container steekt; per element één regel
