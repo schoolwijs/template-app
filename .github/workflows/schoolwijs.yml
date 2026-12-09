@@ -1,36 +1,9 @@
-# Bij elke push: de map app/ als artifact, klaar om op te laden in Schoolwijs.
-# Bij een tag zoals v1: een release met <id>.zip, die je zonder aanmelden downloadt.
+# Schoolwijs: controleert de app bij elke push, en maakt een release bij elke push naar main.
+# De workflow zelf staat in schoolwijs/.github. Zie "De app staat op GitHub" in https://www.schoolwijs.be/llms.txt.
 name: Schoolwijs
 on: push
-permissions:
-  contents: read
 jobs:
-  zip:
-    runs-on: ubuntu-latest
-    outputs:
-      id: ${{ steps.app.outputs.id }}
-    steps:
-      - uses: actions/checkout@v7
-      - id: app
-        run: echo "id=$(jq -r .id app/schoolwijs.json)" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v7
-        with:
-          name: ${{ steps.app.outputs.id }}
-          path: app/
-  release:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: zip
-    runs-on: ubuntu-latest
+  app:
+    uses: schoolwijs/.github/.github/workflows/app-release.yml@main
     permissions:
       contents: write
-    env:
-      ID: ${{ needs.zip.outputs.id }}
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          name: ${{ needs.zip.outputs.id }}
-          path: app
-      - run: cd app && zip -r "../$ID.zip" .
-      - run: gh release create "$GITHUB_REF_NAME" "$ID.zip" --repo "$GITHUB_REPOSITORY" --generate-notes
-        env:
-          GH_TOKEN: ${{ github.token }}
