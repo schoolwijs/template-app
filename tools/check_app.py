@@ -13,7 +13,8 @@ URL's die geladen of geopend worden (een regel met sw-tekst-url slaat die over),
 bestandstypes en -groottes. Of een doelcode in de doelencatalogus staat, controleert check.mjs
 van Schoolwijs (zie README.md).
 Dynamisch (headless Chrome, uit te schakelen met --statisch):
-  - ?shot=start|voorbeeld|vraag|feedback op 1920×870, 1366×550, 1024×610, 768×870 en 390×670
+  - ?shot=start|voorbeeld|vraag|feedback|uitleg op 1920×870, 1366×550, 1024×610, 768×870 en 390×670 (feedback: na een
+    eerste fout; met een tip is dat de tweede kans, de vraag opnieuw met de tip en het vorige antwoord)
     (exacte viewport via het DevTools-protocol, zie browser_check.mjs; vereist node ≥ 22):
     geen overloop, geen afgeknipte tekst/knoppen, geen kaart of knop die buiten haar container valt of een
     andere bedekt, geen JS- of consolefouten; per lay-out (data-layout): gestapeld = beeld ≥ 28 % van de
@@ -429,7 +430,8 @@ def controleer_dynamisch(app: pathlib.Path, m: dict | None, r: Rapport, schermaf
         r.fout(f"browsertest mislukt: {data['fout']}")
         return
     for t in data.get("resultaten", []):
-        waar = f"{t['shot']} @ {t.get('formaat')} {t['w']}×{t['h']}"
+        shot = "tweede kans" if t["shot"] == "feedback" and t.get("tip") else t["shot"]
+        waar = f"{shot} @ {t.get('formaat')} {t['w']}×{t['h']}"
         q = f" [{_naspelen(t)}]"
         if not t.get("klaar"):
             r.fout(f"{waar}: de app kwam niet klaar (data-sw-shot-ready ontbreekt){q}")
@@ -471,7 +473,7 @@ def controleer_dynamisch(app: pathlib.Path, m: dict | None, r: Rapport, schermaf
             r.fout(f"matrix: … en nog {len(probs) - toon} probleem/problemen (alle: --alle)")
         if mx.get("afgebroken"):
             r.let_op("matrix: afgebroken na 520 s (niet alle combinaties gemeten)")
-        r.info.append(f"matrix: {mx.get('combinaties')} schermen (vaardigheid × niveau × voorbeeld/vraag/feedback/uitleg), "
+        r.info.append(f"matrix: {mx.get('combinaties')} schermen (vaardigheid × niveau × voorbeeld/vraag/tweede kans of feedback/uitleg), "
                       f"{mx.get('metingen')} metingen op 5 formaten, {len(probs)} probleem/problemen")
     it = data.get("items")
     if it is not None:

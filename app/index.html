@@ -653,7 +653,7 @@ const SW_DEKKING = 2; // elke gekozen vaardigheid krijgt ±2 vragen per reeks (z
 const $ = (id) => document.getElementById(id);
 const html = document.documentElement;
 const PARAMS = new URLSearchParams(location.search);
-const SHOT = PARAMS.get('shot'); // start|voorbeeld|vraag|feedback (tip of uitleg)|uitleg|einde|autoplay
+const SHOT = PARAMS.get('shot'); // start|voorbeeld|vraag|feedback (= tweede: de tweede kans, of de feedback zonder tip)|uitleg|einde|autoplay
 const SHOT_SKILL = PARAMS.get('skill'); // testmodi: forceer een vaardigheid, bv. ?shot=vraag&skill=ordenen
 const SHOT_NIVEAU = Number(PARAMS.get('niveau')) || 0; // testmodi: forceer een niveau
 const SW_SNELLE_INSTAP = (OEFENING.snelleInstap ?? true) && SHOT !== 'voorbeeld'; // shot=voorbeeld toont elk niveau
@@ -1681,8 +1681,8 @@ await Promise.all([swWachtOpStemmen(), swWachtOpLetters()]);
 
 if (SHOT === 'start') toonStart();
 else if (SHOT === 'voorbeeld' || SHOT === 'vraag') await startReeks();
-else if (SHOT === 'feedback') {
-  // na een eerste fout antwoord: met een tip de tweede kans, anders de feedback
+else if (SHOT === 'feedback' || SHOT === 'tweede') {
+  // na een eerste fout antwoord: met een tip de tweede kans (de vraag opnieuw, met de tip en het vorige antwoord), anders de feedback
   await startReeks();
   await swBeantwoord(state.huidig, OEFENING.foutAntwoord(state.huidig));
 } else if (SHOT === 'uitleg') {

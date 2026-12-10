@@ -212,7 +212,7 @@ python3 -I tools/check_app.py app
 - het meldt elke URL die de app laadt of opent: in `src=`, `href=`, `url(…)`, `fetch(`, `import`, `new URL(`, `XMLHttpRequest`, `location`, `<link>` of `<script>`. Een URL die de app enkel als tekst toont, meldt het niet. Meldt het toch zo'n URL, zet dan `sw-tekst-url` in commentaar op die regel;
 - het opent de app op 1920 × 870, 1366 × 550, 1024 × 610, 768 × 870 en 390 × 670 pixels. Het meldt alles wat niet past, wat afgeknipt is en elke fout in de console. Het meldt ook een kaart, bak, vak of knop die buiten haar container valt of een andere bedekt, zoals kaarten die over de bakken schuiven. Delen van een svg-tekening mogen tegen of over elkaar liggen;
 - het volgt de lay-out van elke vaardigheid. Bij `gestapeld` is het beeld minstens 28 % van de hoogte. Bij `podium` overlappen beeld en paneel niet;
-- het doet dat voor elke vaardigheid, elk niveau, het voorbeeld, de vraag, de feedback en de uitleg;
+- het doet dat voor elke vaardigheid, elk niveau, het voorbeeld, de vraag, de feedback en de uitleg. Heeft de vraag een tip, dan is de feedback na een eerste fout de tweede kans: de vraag opnieuw, met de tip en het vorige antwoord. De meldingen noemen dat scherm "tweede kans";
 - het beantwoordt de vraag bij feedback en uitleg zoals een leerling: de component toont het antwoord als `start`, en de test tikt op Controleer, of op de tegel. Zo test ook de omzetting naar tekst mee. Zonder `start` of Controleer gaat het antwoord rechtstreeks naar de motor;
 - het speelt een hele reeks en controleert dat de app `evidence.complete` één keer oproept. Die reeks antwoordt rechtstreeks, zonder de bediening;
 - het zet schermafdrukken in `.check/` en een nieuwe `schermafdruk.png` in de hoofdmap.
@@ -243,7 +243,7 @@ node tools/browser_check.mjs --foto app/index.html "shot=vraag&skill=ordenen&niv
 
 | Parameter | Waarden |
 | - | - |
-| `shot` | `start`, `voorbeeld`, `vraag`, `feedback`, `uitleg`, `einde`, `autoplay` |
+| `shot` | `start`, `voorbeeld`, `vraag`, `feedback` (na een eerste fout: de tweede kans, of zonder tip de feedback; `tweede` is hetzelfde), `uitleg` (de feedback na de tweede kans), `einde`, `autoplay` |
 | `skill`, `niveau` | Een vaardigheid en een niveau |
 | `item` | Het `id` van één vraag |
 | `set.<setting>` | Een instelling, zoals `set.voorlezen=true` |

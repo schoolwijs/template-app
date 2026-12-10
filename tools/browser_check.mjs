@@ -15,7 +15,8 @@
 // browsercontext; voor elke meting laadt hij de pagina opnieuw, na about:blank en met lege storage.
 // SW_QUERY komt bij elke pagina, bv. 'lees=large&set.stroom=b'.
 //
-// Per formaat en per ?shot=start|voorbeeld|vraag|feedback|uitleg:
+// Per formaat en per ?shot=start|voorbeeld|vraag|feedback|uitleg (feedback: na een eerste fout; met een tip is dat de
+// tweede kans, de vraag opnieuw met de tip en het vorige antwoord, en dan heet het in de meldingen "tweede kans"):
 //   - klaar (data-sw-shot-ready), JS-fouten (exceptions + console.error), overloop van de pagina
 //   - geknipt: zichtbare tekst, knoppen, kaarten en bakken die buiten het scherm of buiten een
 //     ouder met overflow:hidden vallen (dat geeft geen scrollbalk, maar je ziet het niet)
@@ -23,7 +24,7 @@
 //   - layoutFouten: regels van de lay-out (data-layout): gestapeld = beeld ≥ 28 % van de hoogte, podium = beeld en paneel
 //     overlappen niet; naast en andere lay-outs: geen extra regels
 // Daarna ?shot=autoplay (hele reeks) en schermafdrukken.
-// Matrix: elke vaardigheid × niveau × voorbeeld|vraag|feedback|uitleg (uit data-sw-matrix van de motor),
+// Matrix: elke vaardigheid × niveau × voorbeeld|vraag|feedback (tweede kans)|uitleg (uit data-sw-matrix van de motor),
 // één keer geladen en gemeten op de 5 formaten door de viewport te wijzigen (zoals een iPad draaien).
 // Items (--items): elk item als vraag, feedback en uitleg, op dezelfde manier.
 import { spawn } from 'node:child_process';
@@ -417,13 +418,13 @@ async function meetGroep(nieuw, basis, { label, params, shots }) {
     if (Date.now() - START > BUDGET) { uit.afgebroken = true; break; }
     if (shot === 'uitleg' && !tip) continue; // enkel als er een tip was: dan is de uitleg een apart scherm
     const q = metExtra(`shot=${shot}&${params}`);
-    const waar = `${shot} ${label}`;
+    let waar = `${shot} ${label}`;
     const problemen = [];
     let item = null;
     try {
       const p = await nieuw();
       const eerste = await bezoek(p, basis, q, w0, h0, { rust: 60 });
-      if (shot === 'feedback') tip = eerste.tip;
+      if (shot === 'feedback') { tip = eerste.tip; if (tip) waar = `tweede kans ${label}`; } // na een fout met tip: de vraag opnieuw, met de tip
       item = eerste.item;
       uit.combinaties++;
       if (!eerste.klaar) { problemen.push(`${waar}: niet klaar`); continue; }
