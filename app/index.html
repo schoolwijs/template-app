@@ -258,7 +258,8 @@ html:not([data-sw-toets]) :focus-visible:not(.is-gekozen) { outline: none; }
 #oefen:where([data-layout='gestapeld']) { background: var(--app-venster); padding: var(--app-venster-ruimte); border-radius: var(--app-hoek); }
 
 /* podium: het beeld is een scène over het hele vlak (--app-scene), zonder kaartrand. Het paneel is een zwevende kaart:
-   breed rechtsonder, smal onderaan. De inhoud van het beeld blijft naast of boven de kaart, zodat ze niets bedekt. */
+   breed rechts, in het midden van de hoogte, naast de inhoud van het beeld (bovenaan of onderaan liet ze een lege wand);
+   smal onderaan, onder het werk. De inhoud van het beeld blijft naast of boven de kaart, zodat ze niets bedekt. */
 #oefen:where([data-layout='podium']) { gap: .75rem; padding: .75rem; border-radius: var(--app-hoek); background: var(--app-scene); box-shadow: var(--app-schaduw); }
 #oefen:where([data-layout='podium']) .stage { background: none; border: 0; border-radius: 0; box-shadow: none; padding: .25rem; }
 #oefen:where([data-layout='podium']) .paneel { align-self: center; max-height: 100%; box-shadow: 0 .7rem 2rem #0000002b, 0 .1rem .35rem #0000001a; }
