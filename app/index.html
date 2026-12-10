@@ -514,7 +514,7 @@ html[data-sw-reading='dyslexia'] .vraag, html[data-sw-reading='dyslexia'] .feedb
    Verplicht: titel, intro, skills, niveaus, maakItem, itemVanId, toon, beoordeel,
    juistAntwoord, foutAntwoord. Optioneel: eyebrow, keuzes (+label per groep),
    standaard, skillLabel, startBeeld, voorbeeld (→ {stage, html, na?(ctx)}),
-   naAntwoord(item, respons, oordeel, {stage, paneel, juist, el, klas}) voor app-eigen
+   naAntwoord(item, respons, oordeel, {stage, paneel, ui, juist, el, klas}) voor app-eigen
    reacties na het antwoord (oplossing tonen, knoppen verbergen), naTip (idem bij de tip),
    layout ('naast', 'gestapeld', 'podium', 'eigen'), vraagBoven, kop, mijlpalen,
    eindeTekst, kiesSkill. Zie README.md.
@@ -1595,7 +1595,7 @@ async function verwerk(item, respons, el) {
     const door = juist && !metTip && !klas && !(oordeel.lezen ?? OEFENING.naJuist === 'lezen');
     swVergrendel($('stage'));
     toonFeedback(oordeel, juist, meldingen, door);
-    try { OEFENING.naAntwoord?.(item, respons, oordeel, { stage: $('stage'), paneel: $('paneel'), juist, el, klas, metTip }); } catch (e) { registreerFout(e.message); }
+    try { OEFENING.naAntwoord?.(item, respons, oordeel, { stage: $('stage'), paneel: $('paneel'), ui, juist, el, klas, metTip }); } catch (e) { registreerFout(e.message); }
     meetOverloop();
     if (door) swGaVerder(meldingen.length ? SW_WACHT_MELDING : SW_WACHT_JUIST);
   }
