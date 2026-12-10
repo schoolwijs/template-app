@@ -236,6 +236,9 @@ html:not([data-sw-toets]) :focus-visible:not(.is-gekozen) { outline: none; }
   #oefen:where([data-layout='gestapeld']) .paneel > .vraag-sub { grid-row: sub; grid-column: ctrl / eind; margin-top: .15rem; }
   #oefen:where([data-layout='gestapeld']) .paneel > .tip-kader { grid-row: tip; grid-column: ctrl / eind; margin-top: .4rem; }
   #oefen:where([data-layout='gestapeld']) .paneel > .feedback { grid-column: uitleg; grid-row-end: span 4; align-self: start; }
+  /* staat er in het paneel geen bediening (ze staat op het beeld), dan is de linkerkolom na het antwoord leeg: dan krijgt
+     de feedback de hele breedte, zodat ze laag blijft en het beeld zijn hoogte houdt */
+  #oefen:where([data-layout='gestapeld']):not(:has(.paneel > :not(.vraag, .vraag-sub, .tip-kader, .feedback, .voorbeeld, .volgende, .controleer-rij))) .paneel > .feedback { grid-column: ctrl / eind; }
   #oefen:where([data-layout='gestapeld']) .paneel > .voorbeeld { grid-column: ctrl / knop; }
   #oefen:where([data-layout='gestapeld']) .paneel > .volgende { grid-column: ctrl / knop; justify-self: start; }
 }
