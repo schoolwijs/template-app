@@ -239,6 +239,8 @@ Een onbekende optie, een map die niet bestaat of een map zonder `schoolwijs.json
 
 Met `--lees`, `--geluid-uit`, `--set` of `--layout` komen de schermafdrukken in een eigen map, zoals `.check-large/`, en blijft `schermafdruk.png` zoals hij was.
 
+Met de omgevingsvariabele `SW_QUERY` komt een parameter bij elke meting, bv. `SW_QUERY=seed=7` voor andere vragen.
+
 De test gebruikt één Chrome en meet 4 schermen tegelijk. Kies een ander aantal met `SW_PARALLEL`, bv. `SW_PARALLEL=2`. Elk scherm wordt opnieuw geladen, met lege storage.
 
 Een eigen schermafdruk maak je zo:
@@ -252,6 +254,7 @@ node tools/browser_check.mjs --foto app/index.html "shot=vraag&skill=ordenen&niv
 | `shot` | `start`, `voorbeeld`, `vraag`, `juist` (na een juist antwoord: de korte bevestiging, of met `lezen` de feedback; in de testmodi gaat de motor niet zelf verder), `feedback` (na een eerste fout: de tweede kans, of zonder tip de feedback; `tweede` is hetzelfde), `uitleg` (de feedback na de tweede kans), `einde`, `autoplay` |
 | `skill`, `niveau` | Een vaardigheid en een niveau |
 | `item` | Het `id` van één vraag |
+| `seed` | Een getal voor de toevalsgenerator. Zonder `seed` tonen de testmodi altijd dezelfde vragen (12345); met een ander getal andere, bv. `seed=7` |
 | `set.<setting>` | Een instelling, zoals `set.voorlezen=true` |
 | `lees`, `geluid` | Een voorkeur van de leerling: `lees=large` of `lees=dyslexia`, en `geluid=uit` |
 | `layout` | `naast`, `gestapeld`, `podium` of `eigen` |

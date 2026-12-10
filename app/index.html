@@ -801,7 +801,9 @@ function meetOverloop() {
 addEventListener('resize', meetOverloop);
 
 function maakRnd(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
-const rnd = maakRnd(SHOT ? 12345 : Date.now());
+// testmodi: altijd dezelfde vragen (12345), of andere met &seed=<getal> (gemengd, zodat seed 7 en 8 echt verschillen)
+const SW_SEED = Number(PARAMS.get('seed'));
+const rnd = maakRnd(SHOT ? (SW_SEED ? Math.imul(SW_SEED, 2654435761) : 12345) : Date.now());
 
 // Standalone-stub met dezelfde vorm als de SDK (als /_sdk/v1.js niet laadt, bv. vanaf file://).
 function stub() {
