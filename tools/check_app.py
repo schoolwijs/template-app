@@ -18,7 +18,8 @@ Dynamisch (headless Chrome, uit te schakelen met --statisch):
     (exacte viewport via het DevTools-protocol, zie browser_check.mjs; vereist node ≥ 22):
     geen overloop, geen afgeknipte tekst/knoppen, geen kaart of knop die buiten haar container valt of een
     andere bedekt, geen JS- of consolefouten; per lay-out (data-layout): gestapeld = beeld ≥ 28 % van de
-    hoogte, podium = beeld en paneel overlappen niet
+    hoogte, podium = beeld en paneel overlappen niet; geen groot leeg vlak in #oefen (een lege wand van ≥ 25 %
+    van de breedte en ≥ 50 % van de hoogte, of ≥ 40 % van het vlak)
   - ?shot=autoplay: de hele reeks automatisch spelen; complete precies één keer
   - schermafdrukken van ?shot=feedback op alle formaten in <vakmap>/.check/
   - <vakmap>/schermafdruk.png = feedback op 1366×550 (voor de notitie; --geen-schermafdruk om over te slaan)

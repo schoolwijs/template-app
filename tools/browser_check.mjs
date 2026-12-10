@@ -155,8 +155,86 @@ const METING = `(() => {
       if (x > T && y > T) layoutFouten.push('het paneel overlapt het beeld (' + Math.round(x) + '×' + Math.round(y) + ' px): bij podium mag dat niet');
     }
   }
+  // Een groot leeg vlak in #oefen: de grootste rechthoek waar niets te zien is, zoals een lege wand boven de zwevende kaart
+  // in podium. Te zien is: tekst, een bediening, een afbeelding of canvas, de delen van een svg-tekening, en elk vlak met
+  // een achtergrond, rand of schaduw (een kaart, een bak). Een lege witte kaart telt dus niet als leeg. De achtergrond van
+  // #oefen zelf is in podium de scène, en telt niet; in een andere lay-out is het een venster (--app-venster, of een eigen
+  // kaart rond #oefen), en dan is alles erin bedekt. Gemeten op een rooster van ongeveer 90 cellen op de korte zijde.
+  const leegVlak = (() => {
+    const o = document.getElementById('oefen');
+    if (!o || o.hidden || !zichtbaar(o)) return null;
+    const R = o.getBoundingClientRect();
+    const c = Math.max(4, Math.min(R.width, R.height) / 90), nx = Math.ceil(R.width / c), ny = Math.ceil(R.height / c);
+    if (nx < 4 || ny < 4) return null;
+    const vol = new Uint8Array(nx * ny);
+    const dek = (r) => {
+      if (r.width < 1 || r.height < 1) return;
+      const x0 = Math.max(0, Math.floor((r.left - R.left) / c)), x1 = Math.min(nx, Math.ceil((r.right - R.left) / c));
+      const y0 = Math.max(0, Math.floor((r.top - R.top) / c)), y1 = Math.min(ny, Math.ceil((r.bottom - R.top) / c));
+      for (let y = y0; y < y1; y++) vol.fill(1, y * nx + x0, y * nx + Math.max(x0, x1));
+    };
+    const kleur = (v) => Boolean(v) && v !== 'transparent' && !v.split(' ').join('').endsWith(',0)');
+    const rand = (s) => ['Top', 'Right', 'Bottom', 'Left'].some((k) => parseFloat(s['border' + k + 'Width']) > 0 && kleur(s['border' + k + 'Color']) && s['border' + k + 'Style'] !== 'none');
+    const MEDIA = new Set(['IMG', 'CANVAS', 'VIDEO', 'INPUT', 'BUTTON', 'SELECT', 'TEXTAREA', 'PICTURE', 'OBJECT', 'EMBED']);
+    const so = getComputedStyle(o);
+    if (o.dataset.layout !== 'podium' && (kleur(so.backgroundColor) || so.backgroundImage !== 'none')) return null;
+    let n = 0;
+    for (const el of o.querySelectorAll('*')) {
+      if (++n > 5000) break;
+      if (el.ownerSVGElement) { if (el.parentElement === el.ownerSVGElement && !el.ownerSVGElement.ownerSVGElement && !['defs', 'style', 'title', 'desc', 'metadata', 'clipPath', 'mask', 'linearGradient', 'radialGradient', 'pattern', 'filter', 'marker', 'symbol'].includes(el.tagName)) dek(el.getBoundingClientRect()); continue; }
+      if (el.closest('.sr-only')) continue;
+      const s = getComputedStyle(el);
+      if (s.display === 'none' || s.visibility === 'hidden' || Number(s.opacity) === 0) continue;
+      if (el.tagName === 'svg') continue; // de svg zelf is een doek: enkel wat erop getekend is, telt
+      if (MEDIA.has(el.tagName) || kleur(s.backgroundColor) || s.backgroundImage !== 'none' || s.boxShadow !== 'none' || rand(s)) dek(el.getBoundingClientRect());
+    }
+    const tw = document.createTreeWalker(o, NodeFilter.SHOW_TEXT);
+    const rg = document.createRange();
+    for (let x = tw.nextNode(), i = 0; x && i < 3000; x = tw.nextNode(), i++) {
+      const p = x.parentElement;
+      if (!x.data.trim() || !p || p.ownerSVGElement || p.tagName === 'svg' || p.closest('.sr-only')) continue;
+      const s = getComputedStyle(p);
+      if (s.visibility === 'hidden' || !p.getClientRects().length) continue;
+      rg.selectNodeContents(x);
+      for (const r of rg.getClientRects()) dek(r);
+    }
+    // de grootste lege rechthoek, en de grootste lege wand: minstens een kwart van de breedte en de helft van de hoogte
+    // (histogram per rij: zo komt elke maximale lege rechthoek één keer langs)
+    const h = new Int32Array(nx), WB = 0.25 * nx, WH = 0.5 * ny;
+    let best = { a: 0 }, wand = { a: 0 };
+    for (let y = 0; y < ny; y++) {
+      for (let x = 0; x < nx; x++) h[x] = vol[y * nx + x] ? 0 : h[x] + 1;
+      const st = [];
+      for (let x = 0; x <= nx; x++) {
+        const hx = x < nx ? h[x] : 0;
+        let begin = x;
+        while (st.length && st[st.length - 1][1] >= hx) {
+          const [sx, sh] = st.pop();
+          const r = { a: sh * (x - sx), x: sx, w: x - sx, y: y - sh + 1, h: sh };
+          if (r.a > best.a) best = r;
+          if (r.w >= WB && r.h >= WH && r.a > wand.a) wand = r;
+          begin = sx;
+        }
+        st.push([begin, hx]);
+      }
+    }
+    if (!best.a) return null;
+    const maat = (b) => ({ deel: b.a / (nx * ny), breed: b.w / nx, hoog: b.h / ny, px: [Math.round(b.w * c), Math.round(b.h * c)], midden: [(b.x + b.w / 2) / nx, (b.y + b.h / 2) / ny] });
+    return { ...maat(best), wand: wand.a ? maat(wand) : null };
+  })();
   // de tweede kans (data-fase tip; een oudere motor toonde eerst .feedback.is-tip)
   function oefenFase() { const o = document.getElementById('oefen'); return o && !o.hidden ? o.dataset.fase || null : null; }
+  // Een groot leeg vlak: een lege wand van minstens een kwart van de breedte en de helft van de hoogte, zoals de lege wand
+  // boven de kaart in podium, of een leeg vlak van minstens 40 % van #oefen (en een kwart breed en hoog), zoals kleine
+  // inhoud midden in een grote scène. De ruimte boven en onder een kaart in het midden, of een lage band boven en onder
+  // inhoud in het midden, telt niet. De korte bevestiging na een juist antwoord (data-fase juist) duurt maar even: die ook niet.
+  const groot = leegVlak && leegVlak.deel >= 0.4 && leegVlak.breed >= 0.25 && leegVlak.hoog >= 0.25 ? leegVlak : null;
+  const w = leegVlak?.wand ?? groot;
+  if (w && oefenFase() !== 'juist') {
+    const [mx, my] = w.midden;
+    const waar = (my < 0.34 ? 'boven' : my > 0.66 ? 'onder' : 'midden') + (mx < 0.34 ? ' links' : mx > 0.66 ? ' rechts' : '');
+    layoutFouten.push('groot leeg vlak in #oefen, ' + waar + ': ' + w.px[0] + '×' + w.px[1] + ' px (' + Math.round(100 * w.breed) + ' % van de breedte, ' + Math.round(100 * w.hoog) + ' % van de hoogte). Zet de vraag dichter bij het werk, of laat het beeld die plaats gebruiken');
+  }
   const antwoord = (window.__swLog || []).find((x) => x.m === 'answer');
   return {
     klaar: d.dataset.swShotReady === '1',
@@ -165,7 +243,7 @@ const METING = `(() => {
     overloopY: d.scrollHeight - H, overloopX: d.scrollWidth - W,
     geknipt, bedekt, autoplay: d.dataset.swAutoplay || null, breedte: W, hoogte: H, tip: oefenFase() === 'tip' || Boolean(document.querySelector('.feedback.is-tip')),
     item: antwoord && antwoord.p && antwoord.p.item ? String(antwoord.p.item) : null,
-    layout, layoutFouten,
+    layout, layoutFouten, leegVlak,
   };
 })()`;
 
