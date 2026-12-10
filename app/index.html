@@ -157,6 +157,8 @@ html[data-sw-reduced-motion='true'] *, html[data-sw-reduced-motion='true'] *::be
 :root {
   --app-achtergrond: var(--sw-bg);   /* de pagina; mag een verloop zijn */
   --app-scene: radial-gradient(ellipse at 20% 0%, #ffffffc0, transparent 60%), linear-gradient(165deg, var(--sw-sage), #d6e9dd); /* het beeld in de lay-out podium */
+  --app-venster: none;               /* gestapeld: de achtergrond van het hele oefenvlak (#oefen), ook onder de onderste rij */
+  --app-venster-ruimte: 0;           /* gestapeld: de ruimte binnen dat venster, bv. .6rem .8rem */
   --app-kaart: var(--sw-surface);
   --app-rand: var(--sw-line);
   --app-hoek: var(--sw-radius);
@@ -252,6 +254,8 @@ html:not([data-sw-toets]) :focus-visible:not(.is-gekozen) { outline: none; }
   #oefen:where([data-layout='gestapeld'], [data-layout='naast'][data-vraag-boven]) .paneel > .tip-kader { grid-row: tip; margin-top: .35rem; }
   #oefen:where([data-layout='gestapeld'], [data-layout='naast'][data-vraag-boven]) .paneel > .volgende { justify-self: start; }
 }
+/* gestapeld: een venster rond het hele oefenvlak, met --app-venster (en --app-venster-ruimte) in blok 2b */
+#oefen:where([data-layout='gestapeld']) { background: var(--app-venster); padding: var(--app-venster-ruimte); border-radius: var(--app-hoek); }
 
 /* podium: het beeld is een scène over het hele vlak (--app-scene), zonder kaartrand. Het paneel is een zwevende kaart:
    breed rechtsonder, smal onderaan. De inhoud van het beeld blijft naast of boven de kaart, zodat ze niets bedekt. */

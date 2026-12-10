@@ -155,6 +155,7 @@ Zet deze variabelen op `:root` in blok 2b. Wat je weglaat, blijft de stijl van S
 | - | - |
 | `--app-achtergrond` | De pagina. Mag een verloop zijn. |
 | `--app-scene` | Het beeld in de lay-out `podium`. Mag een verloop of een afbeelding zijn. |
+| `--app-venster`, `--app-venster-ruimte` | De achtergrond van het hele oefenvlak in de lay-out `gestapeld`, ook onder de onderste rij (standaard geen), en de ruimte erbinnen, bv. `.6rem .8rem` |
 | `--app-kaart`, `--app-rand`, `--app-hoek`, `--app-schaduw` | Kaarten, tegels, vakken en bakken |
 | `--app-accent`, `--app-accent-inkt` | Knoppen, wat gekozen is, de focusring; en de tekst op het accent |
 | `--app-inkt`, `--app-gedempt` | De tekst, en de uitleg onder de vraag |
