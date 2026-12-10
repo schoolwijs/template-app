@@ -1529,6 +1529,7 @@ function volgendeStap() {
 
 function toonVoorbeeld(skill, niveau) {
   const v = OEFENING.voorbeeld(skill, niveau, instellingen());
+  if (!state.verken) swBiedVerkennen(skill, niveau, 'voorbeeld');
   swZetLayout(skill);
   swFase('voorbeeld');
   zetPillen(skill, niveau);
@@ -1564,6 +1565,7 @@ function zetPillen(skill, niveau) {
 
 function toonVraag(item, tip = null, vorige = tip ? state.vorigeRespons : null) {
   ruimOp();
+  if (!state.verken && item?.skill) swBiedVerkennen(item.skill, item.niveau ?? ms(item.skill).niveau, 'vraag');
   state.huidig = item; state.bezig = true;
   const stage = $('stage'), paneel = $('paneel');
   swZetLayout(item.skill, item);
@@ -1756,7 +1758,7 @@ async function speelAutomatisch() {
   html.dataset.swAutoplay = JSON.stringify({ stappen, antwoorden: log.filter((x) => x.m === 'answer').length, tips: log.filter((x) => x.m === 'answer' && x.p?.hints).length, complete: log.filter((x) => x.m === 'complete').length, volgorde: log.filter((x) => x.m === 'answer').map((x) => `${x.p.skills[0]}${x.p.correct === false || (x.p.score ?? 1) < 1 ? '✗' : '✓'}${x.p.hints ? '(tip)' : ''}`).join(' '), mijlpalen: log.filter((x) => x.m === 'milestone').map((x) => x.p), model: Object.fromEntries(Object.entries(model).map(([k, v]) => [k, v.niveau])) });
 }
 
-// ---------- Verkennen (voorbereid: later start de speler het, vanuit een balk voor de leerkracht) ----------
+// ---------- Verkennen: de leerkracht kiest in de balk van Schoolwijs een vaardigheid, niveau en scherm ----------
 // swVerken({ skill, niveau, toon, nieuw, item }) springt zonder herladen naar een vaardigheid en een niveau, en toont:
 // vraag, voorbeeld, tip (de tweede kans na een fout antwoord), uitleg (de feedback na twee fouten) of juist (het juiste
 // antwoord, met de feedback en Volgende). nieuw: true (standaard) maakt een nieuwe vraag, false toont dezelfde opnieuw;
@@ -1800,6 +1802,33 @@ async function swVerken(o) {
 }
 if (PARAMS.get('verken') === '1') window.__swVerken = swVerken;
 
+// De knop Verkennen in de balk van Schoolwijs. De motor biedt de vaardigheden, de niveaus en de schermen aan
+// (sw.explore.offer), met in value wat de leerling nu ziet, en springt bij het event explore. Schoolwijs toont de knop
+// enkel aan een leerkracht die de app probeert, toont zelf de keuze-instellingen, en negeert het leerbewijs na de
+// eerste keuze. Tijdens het verkennen biedt de motor niet opnieuw aan: de balk houdt de keuze van de leerkracht.
+const SW_SCHERMEN = [['voorbeeld', 'Voorbeeld'], ['vraag', 'Vraag'], ['tip', 'Tip'], ['uitleg', 'Uitleg'], ['juist', 'Juist']];
+const swKort = (t) => { const x = String(t).replace(/<[^>]*>/g, '').trim(); return x.length > 40 ? `${x.slice(0, 39)}…` : x; };
+let swAangeboden = '';
+function swBiedVerkennen(skill, niveau, toon) {
+  if (!sw.explore?.offer) return;
+  const sleutel = `${skill}|${niveau}|${toon}`;
+  if (sleutel === swAangeboden) return;
+  swAangeboden = sleutel;
+  try {
+    sw.explore.offer({
+      dimensions: [
+        { id: 'skill', label: 'Vaardigheid', options: OEFENING.skills.map((s) => ({ value: s, label: swKort(OEFENING.skillLabel?.(s) ?? s) })), value: skill },
+        ...(N > 1 ? [{ id: 'niveau', label: 'Niveau', options: Array.from({ length: N }, (_, i) => ({ value: i + 1, label: String(i + 1) })), value: Number(niveau) || 1 }] : []),
+        { id: 'toon', label: 'Toon', options: SW_SCHERMEN.filter(([t]) => t !== 'voorbeeld' || OEFENING.voorbeeld).map(([value, label]) => ({ value, label })), value: toon },
+      ],
+      again: 'Andere vraag',
+    });
+  } catch (e) { registreerFout(`Verkennen aanbieden: ${e.message}`); }
+}
+sw.on?.('explore', ({ values = {}, again = false } = {}) => {
+  swVerken({ skill: values.skill, niveau: values.niveau ?? 1, toon: values.toon, nieuw: again === true }).catch((e) => registreerFout(`Verkennen: ${e.message}`));
+});
+
 $('eyebrow').textContent = OEFENING.eyebrow ?? OEFENING.titel;
 if (SW_KOP.titel === false) $('eyebrow').hidden = true;
 swZetLayout();
@@ -1831,6 +1860,7 @@ else toonStart();
 // met een voorbeeld, de lay-outs en de schermen die swVerken kan tonen.
 const swMetVoorbeeld = (s) => { const uit = []; for (let n = 1; n <= N; n++) { try { if (OEFENING.voorbeeld?.(s, n, instellingen())) uit.push(n); } catch {} } return uit; };
 html.dataset.swMatrix = JSON.stringify({ skills: OEFENING.skills, labels: Object.fromEntries(OEFENING.skills.map((s) => [s, OEFENING.skillLabel?.(s) ?? s])), niveaus: N, voorbeeld: Boolean(OEFENING.voorbeeld), voorbeelden: Object.fromEntries(OEFENING.skills.map((s) => [s, swMetVoorbeeld(s)])), layouts: Object.fromEntries(OEFENING.skills.map((s) => [s, swLayout(s)])), verken: SW_VERKEN });
+if (!swAangeboden) swBiedVerkennen(OEFENING.skills[0], 1, 'vraag');
 html.dataset.swShotReady = '1';
 sw.ready();
 </script>
