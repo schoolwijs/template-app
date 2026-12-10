@@ -112,10 +112,10 @@ Kies met `OEFENING.layout`. Een functie `(skill, item) => …` kiest per vaardig
 naast (standaard)        gestapeld                 podium                    eigen
 ┌──────────┬───────┐     ┌──────────────────┐      ┌──────────────────┐      wat je wil,
 │          │ vraag │     │ vraag            │      │ scène            │      in blok 2b
-│  beeld   │ antw. │     ├──────────────────┤      │        ┌───────┐ │
-│          │ knop  │     │ beeld            │      │        │ vraag │ │
-│          │       │     ├─────────┬────────┤      │        │ knop  │ │
-└──────────┴───────┘     │antw.    │feedb.  │      │        └───────┘ │
+│  beeld   │ antw. │     ├──────────────────┤      │         ┌──────┐ │
+│          │ knop  │     │ beeld            │      │ inhoud  │vraag │ │
+│          │       │     ├─────────┬────────┤      │         │knop  │ │
+└──────────┴───────┘     │antw.    │feedb.  │      │         └──────┘ │
                          │knop     │knop    │      └──────────────────┘
                          └─────────┴────────┘
 ```
@@ -124,7 +124,7 @@ naast (standaard)        gestapeld                 podium                    eig
 | - | - | - |
 | `'naast'` | Beeld links, paneel rechts. Smal: het beeld boven, het paneel eronder. Met `vraagBoven: true` staat de vraag op een smal scherm boven het beeld. | Een tekening met een vraag |
 | `'gestapeld'` | De vraag over de hele breedte bovenaan, het beeld breed in het midden, en het antwoord, de feedback en de knop onderaan naast elkaar. Smal: alles onder elkaar, de vraag boven het beeld. | Een tijdlijn, een getallenas, een kaart, een brede tabel |
-| `'podium'` | Het beeld is een scène over het hele vlak, zonder kaartrand. Het paneel is een zwevende kaart rechtsonder (smal: onderaan). De inhoud van het beeld blijft naast of boven de kaart. | Een lab, een spel, een proef |
+| `'podium'` | Het beeld is een scène over het hele vlak, zonder kaartrand. Het paneel is een zwevende kaart rechts, in het midden van de hoogte, naast de inhoud van het beeld (smal: onderaan). De inhoud van het beeld blijft naast of boven de kaart. Laat die inhoud de scène vullen: grote tegels, ruime rijen. Kleine inhoud midden in een grote scène laat lege wanden, en die meldt de checker. | Een lab, een spel, een proef |
 | `'eigen'` | Enkel de basis van deel 2 (twee kolommen): de rest zet je zelf in blok 2b. De motor heeft enkel `#stage` en `#paneel` nodig. | Een spelbord met meer panelen |
 
 De motor zet `data-layout` op `main.app` en `#oefen`. Zo kan je CSS in blok 2b per lay-out iets anders doen, bv. `#oefen[data-layout='podium'] .bl-boot { … }`. In `gestapeld` krijgt het paneel `display: contents`: zijn kinderen komen in het rooster van `#oefen`. `.vraag`, `.vraag-sub` en `.tip-kader` komen boven, `.feedback` (met Volgende) rechts onderaan, `.voorbeeld` onderaan met Ik snap het eronder, en al de rest links onderaan, onder elkaar: de bediening, met Controleer eronder.
