@@ -551,7 +551,8 @@ html[data-sw-reading='dyslexia'] .vraag, html[data-sw-reading='dyslexia'] .feedb
    standaard, skillLabel, startBeeld, voorbeeld (→ {stage, html, na?(ctx)}),
    naAntwoord(item, respons, oordeel, {stage, paneel, ui, juist, el, klas}) voor app-eigen
    reacties na het antwoord (oplossing tonen, knoppen verbergen), naTip (idem op de tweede
-   kans, met de tip), naJuist ('lezen': ook na een juist antwoord de uitleg, met Volgende),
+   kans, met de tip), naJuist ('lezen': ook na een juist antwoord de uitleg, met Volgende;
+   'eerst': enkel de eerste 2 keer per vaardigheid en niveau),
    layout ('naast', 'gestapeld', 'podium', 'eigen'), vraagBoven, kop, mijlpalen,
    eindeTekst, kiesSkill. Geef antwoord() altijd tekst. Zie README.md.
    Gebruik voor eigen CSS-klassen een app-prefix (bv. .bl-…) tegen botsingen.
@@ -645,7 +646,13 @@ const OEFENING = {
   // Beoordeel (zuiver: geen DOM). Bij een fout ALTIJD uitleg; optioneel een tip voor de tweede kans (geen antwoord verklappen!).
   beoordeel(item, respons) {
     if (item.skill === 'vergelijken') {
-      if (respons === item.juist) return { correct: true, uitleg: `${item.juist} is groter.` };
+      // juist: de regel, de eerste 2 keer per niveau (lezen: 'eerst'), want bij twee getallen kan je ook gokken
+      if (respons === item.juist) {
+        const g = String(Math.max(item.a, item.b)), k = String(Math.min(item.a, item.b));
+        const i = [...g].findIndex((c, j) => c !== k[j]), rang = ['E', 'T', 'H'][g.length - 1 - i];
+        const uitleg = g.length > k.length ? `${g} heeft meer cijfers dan ${k}, dus ${g} is groter.` : g.length === 1 ? `${g} komt na ${k} als je telt, dus ${g} is groter.` : `Kijk naar het hoogste rangcijfer dat verschilt: ${g[i]} ${rang} is meer dan ${k[i]} ${rang}, dus ${g} is groter.`;
+        return { correct: true, uitleg, lezen: 'eerst' };
+      }
       return { correct: false, errorType: 'kleinste-gekozen', tip: 'Kijk eerst naar het aantal cijfers, en dan naar het eerste cijfer van elk getal.', uitleg: `<p>Je koos het kleinste getal.</p><p>Vergelijk eerst het hoogste rangcijfer: ${item.juist} is groter dan ${respons}.</p>` };
     }
     if (item.skill === 'ordenen') {
@@ -694,12 +701,13 @@ const OEFENING = {
 /* ============================================================================
    4. MOTOR. Niet aanpassen tenzij nodig (verbeteringen naar schoolwijs/template-app).
    Adaptief leren:
-   - leerlingmodel per vaardigheid {niveau, reeks, foutReeks, juist, fout, beheerst},
+   - leerlingmodel per vaardigheid {niveau, reeks, foutReeks, juist, fout, beheerst, uitlegJuist},
      bewaard via sw.storage ('model') over sessies heen (niet in klasmodus)
    - 2× na elkaar juist (eerste poging) → niveau omhoog; 2× na elkaar fout → niveau omlaag
    - snelle instap: een vaardigheid zonder voorgeschiedenis stijgt na 1× juist, tot de eerste fout
    - nieuw niveau → eerst een uitgewerkt voorbeeld (tijdens de snelle instap enkel op niveau 1)
-   - eerste poging juist → kort ✓ Juist!, en na 1 s zelf verder (niet in de klas; OEFENING.naJuist/oordeel.lezen: de uitleg)
+   - eerste poging juist → kort ✓ Juist!, en na 1 s zelf verder (niet in de klas; OEFENING.naJuist/oordeel.lezen: de uitleg,
+     altijd ('lezen') of de eerste 2 keer per vaardigheid en niveau ('eerst'))
    - eerste poging fout en de app heeft een tip → eerst de tip en een tweede kans, dan pas de uitleg
    - fout item komt terug na 3 andere vragen (max 2×) en vooraan in de volgende sessie
    - eerst apart, dan gemengd: een nieuwe vaardigheid krijgt een blok tot de leerling ze apart kan
@@ -1648,8 +1656,11 @@ async function verwerk(item, respons, el) {
   if (tip) swTweedeKans(item, respons, tip, oordeel);
   else {
     // Juist zonder hulp: een korte bevestiging, en de motor gaat zelf verder (niet in de klas: daar kiest de leerkracht het
-    // tempo). De uitleg toont hij dan niet, tenzij de app dat vraagt (oordeel.lezen, OEFENING.naJuist = 'lezen').
-    const door = juist && !metTip && !klas && !verkennen && !(oordeel.lezen ?? OEFENING.naJuist === 'lezen');
+    // tempo). De uitleg toont hij dan niet, tenzij de app dat vraagt (oordeel.lezen, OEFENING.naJuist): altijd ('lezen'),
+    // of de eerste 2 keer per vaardigheid en niveau ('eerst').
+    const vrij = juist && !metTip && !klas && !verkennen;
+    const lezen = vrij && swLeesUitleg(item, oordeel);
+    const door = vrij && !lezen;
     swVergrendel($('stage'));
     toonFeedback(oordeel, juist, meldingen, door);
     try { OEFENING.naAntwoord?.(item, respons, oordeel, { stage: $('stage'), paneel: $('paneel'), ui, juist, el, klas, metTip }); } catch (e) { registreerFout(e.message); }
@@ -1661,6 +1672,20 @@ async function verwerk(item, respons, el) {
   sw.progress(state.stap, state.stap + Math.max(0, aantal() - state.nieuw) + state.terug.length);
   for (const m of OEFENING.mijlpalen ?? []) if (m.check(stats())) meldMijlpaal(m.id);
   bewaar();
+}
+
+// lezen: 'eerst': na een juist antwoord de uitleg de eerste SW_EERST keer per vaardigheid en niveau, daarna niet meer. De
+// motor telt ze in het leerlingmodel (uitlegJuist: { niveau: aantal }), zodat het ook over sessies heen geldt. In preview
+// telt hij niet (de leerkracht ziet de uitleg telkens); in de klas en bij het verkennen toont hij altijd de uitleg.
+const SW_EERST = 2;
+function swLeesUitleg(item, oordeel) {
+  const l = oordeel.lezen ?? OEFENING.naJuist ?? 'door';
+  if (l === true || l === 'lezen') return true;
+  if (l !== 'eerst') return false;
+  const m = ms(item.skill), n = item.niveau ?? m.niveau;
+  if ((m.uitlegJuist?.[n] ?? 0) >= SW_EERST) return false;
+  if (ctx.mode !== 'preview') (m.uitlegJuist ??= {})[n] = (m.uitlegJuist[n] ?? 0) + 1;
+  return true;
 }
 
 function stats() {
