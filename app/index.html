@@ -305,7 +305,7 @@ main.app:where([data-layout='podium']) #start .beeld { background: var(--app-sce
 /* sorteren in bakken */
 .sorteer { display: flex; flex-direction: column; gap: .7rem; width: 100%; }
 .sorteer .bron-bak { flex: none; justify-content: center; padding: .3rem; border-radius: 14px; }
-.sorteer .bakken { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: .6rem; flex: 1 1 auto; min-height: 0; }
+.sorteer .bakken { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: .6rem; flex: 1 1 auto; min-height: auto; } /* nooit lager dan de bakken: anders vallen ze eruit */
 .sorteer .bak { border: 2px dashed var(--app-rand); border-radius: min(16px, var(--app-hoek)); padding: .45rem; display: flex; flex-direction: column; gap: .4rem; background: var(--app-kaart); cursor: pointer; }
 .sorteer .bak-titel { margin: 0; text-align: center; font: 800 1.2rem/1.2 var(--app-font-kop); color: var(--app-accent); }
 .sorteer .bak-inhoud { display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-start; gap: .35rem; min-height: 3rem; flex: 1 1 auto; }
