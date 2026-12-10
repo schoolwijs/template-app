@@ -197,6 +197,12 @@ Zet deze variabelen op `:root` in blok 2b. Wat je weglaat, blijft de stijl van S
 - Eigen letters, zoals een OFL-font in `vendor/`, laadt de motor bij de start. Hij wacht er hoogstens 1,5 s op voor hij meet of alles past, en meet opnieuw als er later nog letters binnenkomen. Een eigen wachtlus op `document.fonts` in deel 3 is niet nodig.
 - De leesvoorkeur groot maakt alles 1,25× groter, zoals `theme.css`; op het digibord 1,5×. Past een scherm dan niet, of wordt het beeld op een smal scherm (of in `gestapeld`) kleiner dan 28 % van de hoogte, dan maakt de motor de letters stap voor stap kleiner, tot de gewone grootte. Met de leesvoorkeur dyslexie (bredere letters en meer ruimte) doet hij hetzelfde, van de gewone grootte tot 0,9×. "Past niet" is: iets valt buiten het scherm of wordt afgeknipt, of een kaart, bak, vak of knop valt buiten zijn container of ligt over een andere.
 
+### Verkennen (voorbereid)
+
+De speler krijgt later een balk voor de leerkracht, om een vaardigheid, een niveau en een scherm te kiezen. De motor heeft daar al een ingang voor: `swVerken({ skill, niveau, toon, nieuw, item })`. Die springt zonder herladen naar die vaardigheid en dat niveau, en toont `vraag`, `voorbeeld`, `tip` (de tweede kans na een fout antwoord), `uitleg` (de feedback na twee fouten) of `juist` (het juiste antwoord, met de feedback). Met `nieuw: false` komt dezelfde vraag terug, met `item` een bepaalde vraag.
+
+Tijdens het verkennen stuurt de motor niets naar Schoolwijs (geen antwoorden, voortgang, mijlpalen of einde), blijft het leerlingmodel hetzelfde en gaat hij niet zelf verder. Volgende toont een nieuwe vraag van dezelfde vaardigheid. `swVerken(null)` zet de leerling terug waar hij was. De speler roept het nog niet op; test het met `?verken=1`, dat de functie op `window.__swVerken` zet. `data-sw-matrix` op `<html>` zegt wat er te kiezen valt: de vaardigheden met hun naam, het aantal niveaus, de niveaus met een voorbeeld, de lay-outs en de schermen.
+
 ## Controleren
 
 Controleer de app met het script van Schoolwijs. Het voert dezelfde controles uit als de upload, ook die van de doelcodes:
@@ -258,6 +264,7 @@ node tools/browser_check.mjs --foto app/index.html "shot=vraag&skill=ordenen&niv
 | `set.<setting>` | Een instelling, zoals `set.voorlezen=true` |
 | `lees`, `geluid` | Een voorkeur van de leerling: `lees=large` of `lees=dyslexia`, en `geluid=uit` |
 | `layout` | `naast`, `gestapeld`, `podium` of `eigen` |
+| `verken` | `verken=1` zet `swVerken` op `window.__swVerken`, om het verkennen te testen (zie [Verkennen](#verkennen-voorbereid)) |
 | `klik` | Een CSS-selector. Het script klikt erop met de muis nadat het scherm klaar is, en wacht kort. Herhaal `klik` voor meer klikken, in volgorde. Schrijf `&` als `%26` |
 | formaat | `digibord`, `chromebook`, `ipad-liggend`, `ipad-staand`, `gsm` of `BxH` |
 

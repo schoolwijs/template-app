@@ -1496,6 +1496,7 @@ async function startReeks() {
 // Kies wat er nu komt: een herkansing die aan de beurt is, een herhaling uit de vorige sessie, of een nieuw item.
 function volgendeStap() {
   ruimOp();
+  if (state.verken) return swVerken({ ...state.verken, toon: 'vraag', nieuw: true }); // verkennen: een nieuwe vraag
   const klaarVoor = state.terug.findIndex((t) => t.na <= state.stap);
   let item = null;
   if (klaarVoor >= 0) item = state.terug.splice(klaarVoor, 1)[0].item;
@@ -1592,8 +1593,9 @@ async function verwerk(item, respons, el) {
   const juist = oordeel.correct ?? oordeel.score === 1;
   const metTip = state.tipVoor === item.id; // tweede kans, met tip
   state.tipVoor = null;
-  let poging = state.pogingen.get(item.id) ?? 0, meldingen = [];
-  if (!metTip) {
+  const verkennen = Boolean(state.verken); // de leerkracht verkent: niets naar Schoolwijs, het model blijft
+  let poging = verkennen ? 1 : state.pogingen.get(item.id) ?? 0, meldingen = [];
+  if (!metTip && !verkennen) {
     poging++; state.pogingen.set(item.id, poging);
     state.stap++; state.geschiedenis.push(item.skill);
     if (juist) { state.reeksJuist++; if (poging === 1) state.eersteKeerJuist++; }
@@ -1612,13 +1614,14 @@ async function verwerk(item, respons, el) {
   else {
     // Juist zonder hulp: een korte bevestiging, en de motor gaat zelf verder (niet in de klas: daar kiest de leerkracht het
     // tempo). De uitleg toont hij dan niet, tenzij de app dat vraagt (oordeel.lezen, OEFENING.naJuist = 'lezen').
-    const door = juist && !metTip && !klas && !(oordeel.lezen ?? OEFENING.naJuist === 'lezen');
+    const door = juist && !metTip && !klas && !verkennen && !(oordeel.lezen ?? OEFENING.naJuist === 'lezen');
     swVergrendel($('stage'));
     toonFeedback(oordeel, juist, meldingen, door);
     try { OEFENING.naAntwoord?.(item, respons, oordeel, { stage: $('stage'), paneel: $('paneel'), ui, juist, el, klas, metTip }); } catch (e) { registreerFout(e.message); }
     meetOverloop();
     if (door) swGaVerder(meldingen.length ? SW_WACHT_MELDING : SW_WACHT_JUIST);
   }
+  if (verkennen) return;
   meldAntwoord({ item: item.id, skills: [item.skill], correct: juist, score: oordeel.score, response: respons, expected: OEFENING.juistAntwoord(item), errorType: juist ? undefined : (oordeel.errorType ?? 'andere'), hints: metTip ? 1 : undefined, ms: tijd });
   sw.progress(state.stap, state.stap + Math.max(0, aantal() - state.nieuw) + state.terug.length);
   for (const m of OEFENING.mijlpalen ?? []) if (m.check(stats())) meldMijlpaal(m.id);
@@ -1746,6 +1749,50 @@ async function speelAutomatisch() {
   html.dataset.swAutoplay = JSON.stringify({ stappen, antwoorden: log.filter((x) => x.m === 'answer').length, tips: log.filter((x) => x.m === 'answer' && x.p?.hints).length, complete: log.filter((x) => x.m === 'complete').length, volgorde: log.filter((x) => x.m === 'answer').map((x) => `${x.p.skills[0]}${x.p.correct === false || (x.p.score ?? 1) < 1 ? '✗' : '✓'}${x.p.hints ? '(tip)' : ''}`).join(' '), mijlpalen: log.filter((x) => x.m === 'milestone').map((x) => x.p), model: Object.fromEntries(Object.entries(model).map(([k, v]) => [k, v.niveau])) });
 }
 
+// ---------- Verkennen (voorbereid: later start de speler het, vanuit een balk voor de leerkracht) ----------
+// swVerken({ skill, niveau, toon, nieuw, item }) springt zonder herladen naar een vaardigheid en een niveau, en toont:
+// vraag, voorbeeld, tip (de tweede kans na een fout antwoord), uitleg (de feedback na twee fouten) of juist (het juiste
+// antwoord, met de feedback en Volgende). nieuw: true (standaard) maakt een nieuwe vraag, false toont dezelfde opnieuw;
+// item: het id van een bepaalde vraag. Tijdens het verkennen stuurt de motor niets naar Schoolwijs (geen antwoorden,
+// voortgang, mijlpalen of einde), verandert het leerlingmodel niet en gaat hij niet zelf verder; Volgende toont een
+// nieuwe vraag van dezelfde vaardigheid. swVerken(null) stopt en zet de leerling terug waar hij was.
+// Om te testen: ?verken=1 zet de functie op window.__swVerken. data-sw-matrix zegt welke vaardigheden (met hun naam),
+// niveaus, voorbeelden en schermen er zijn.
+const SW_VERKEN = ['vraag', 'voorbeeld', 'tip', 'uitleg', 'juist'];
+async function swVerken(o) {
+  if (!o) {
+    if (!state.verken) return;
+    const t = state.verkenTerug; state.verken = null; state.verkenTerug = null; delete html.dataset.swVerken;
+    ruimOp();
+    Object.assign(state, t.state);
+    if (t.fase === 'start' || !t.state.huidig) return toonStart();
+    if (t.fase === 'einde') { swFase('einde'); return toonScherm('einde'); }
+    if (t.state.bezig) { toonVraag(t.state.huidig, t.fase === 'tip' ? t.state.tip : null, t.fase === 'tip' ? t.state.vorigeRespons : null); if (t.fase === 'tip') state.tipVoor = t.state.huidig.id; return; }
+    return volgendeStap();
+  }
+  const skill = OEFENING.skills.includes(o.skill) ? o.skill : OEFENING.skills[0];
+  const niveau = Math.min(N, Math.max(1, Number(o.niveau) || 1)), toon = SW_VERKEN.includes(o.toon) ? o.toon : 'vraag';
+  if (!state.verken) state.verkenTerug = { fase: state.fase, state: { huidig: state.huidig, bezig: state.bezig, tipVoor: state.tipVoor, tip: state.tip, vorigeRespons: state.vorigeRespons, getoondOp: state.getoondOp } };
+  const vorig = state.verken;
+  state.verken = { skill, niveau };
+  html.dataset.swVerken = JSON.stringify({ skill, niveau, toon });
+  ruimOp();
+  state.tipVoor = null; state.bezig = false;
+  toonScherm('oefen');
+  if (toon === 'voorbeeld' && OEFENING.voorbeeld?.(skill, niveau, instellingen())) return toonVoorbeeld(skill, niveau);
+  let item = o.item ? OEFENING.itemVanId(String(o.item)) : null;
+  if (!item && o.nieuw === false && vorig?.item?.skill === skill && (vorig.item.niveau ?? niveau) === niveau) item = vorig.item;
+  item ??= OEFENING.maakItem(skill, niveau, rnd, instellingen());
+  state.verken.item = item;
+  toonVraag(item);
+  if (toon === 'juist') await swBeantwoord(item, OEFENING.juistAntwoord(item));
+  if (toon === 'tip' || toon === 'uitleg') {
+    await swBeantwoord(item, OEFENING.foutAntwoord(item));
+    if (toon === 'uitleg' && state.fase === 'tip') await swBeantwoord(item, OEFENING.foutAntwoord(item));
+  }
+}
+if (PARAMS.get('verken') === '1') window.__swVerken = swVerken;
+
 $('eyebrow').textContent = OEFENING.eyebrow ?? OEFENING.titel;
 if (SW_KOP.titel === false) $('eyebrow').hidden = true;
 swZetLayout();
@@ -1773,7 +1820,10 @@ else if (SHOT === 'juist') {
 else if (SHOT === 'einde' || SHOT === 'autoplay') { await startReeks(); await speelAutomatisch(); }
 else if (opdracht || klas) await startReeks();
 else toonStart();
-html.dataset.swMatrix = JSON.stringify({ skills: OEFENING.skills, niveaus: N, voorbeeld: Boolean(OEFENING.voorbeeld), layouts: Object.fromEntries(OEFENING.skills.map((s) => [s, swLayout(s)])) });
+// Wat de app heeft, voor de checker en (later) de balk van de leerkracht: vaardigheden met hun naam, niveaus, de niveaus
+// met een voorbeeld, de lay-outs en de schermen die swVerken kan tonen.
+const swMetVoorbeeld = (s) => { const uit = []; for (let n = 1; n <= N; n++) { try { if (OEFENING.voorbeeld?.(s, n, instellingen())) uit.push(n); } catch {} } return uit; };
+html.dataset.swMatrix = JSON.stringify({ skills: OEFENING.skills, labels: Object.fromEntries(OEFENING.skills.map((s) => [s, OEFENING.skillLabel?.(s) ?? s])), niveaus: N, voorbeeld: Boolean(OEFENING.voorbeeld), voorbeelden: Object.fromEntries(OEFENING.skills.map((s) => [s, swMetVoorbeeld(s)])), layouts: Object.fromEntries(OEFENING.skills.map((s) => [s, swLayout(s)])), verken: SW_VERKEN });
 html.dataset.swShotReady = '1';
 sw.ready();
 </script>
