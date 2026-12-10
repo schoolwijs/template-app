@@ -1271,44 +1271,77 @@ const ui = {
     if (alleenLezen) swAlleenLezen(w);
     return { input: inp, waarde: () => v, markeer(isJuist) { inp.classList.add(isJuist(v) ? 'markeer-goed' : 'markeer-fout'); } };
   },
-  // Laat inhoud in het beeld passen: past el niet in zijn ouder (een gsm, grote letters, de feedback eronder), dan wordt
-  // el kleiner (CSS zoom), opnieuw bij elke maatwijziging. Tekst wordt nooit kleiner dan minLetter rem (met letters, bv.
-  // '.kaart', telt enkel de lettergrootte van die elementen); past het dan nog niet, dan maakt de motor bij grote letters
-  // alles samen kleiner. Geeft { pas() } om opnieuw te passen na een wijziging van de inhoud.
+  // Laat inhoud in het beeld passen: past el niet in zijn ouder (een gsm, grote letters, de feedback eronder), dan maakt
+  // de motor eerst de witruimte in el kleiner (gap en padding, tot 30 %), en pas dan el zelf (CSS zoom). Hij past opnieuw
+  // bij elke maatwijziging van de ouder en elke wijziging van de inhoud. Tekst wordt nooit kleiner dan minLetter rem (met
+  // letters, bv. '.kaart', telt enkel de lettergrootte van die elementen); enkel zichtbare tekst telt. Past het dan nog
+  // niet, dan maakt de motor bij grote letters alles samen kleiner. Geeft { pas() } om meteen opnieuw te passen.
   pasIn(el, { minLetter = 0.85, letters = null } = {}) {
     const ouder = el.parentElement;
-    const pas = () => {
-      if (!el.isConnected || !ouder || !ouder.clientHeight || getComputedStyle(ouder).display === 'contents') return;
-      el.style.zoom = '';
-      const z0 = Number(getComputedStyle(el).zoom) || 1; // een zoom uit de CSS van de app blijft de basis
-      const oud = el.getAttribute('style') ?? '';
+    const zichtbaar = (x) => !x.closest('.sr-only') && (x.checkVisibility ? x.checkVisibility({ opacityProperty: true, visibilityProperty: true }) : x.getClientRects().length > 0);
+    // De ruimte die nodig is (el op zijn natuurlijke maat) tegenover de ruimte die de ouder over heeft: de factor k.
+    const factor = () => {
+      const oud = el.getAttribute('style') ?? '', zoom = el.style.zoom;
       el.style.flex = 'none'; el.style.height = 'auto'; el.style.minHeight = '0'; el.style.maxHeight = 'none';
       const r = el.getBoundingClientRect(), nodigH = Math.max(r.height, el.scrollHeight), nodigB = Math.max(r.width, el.scrollWidth);
-      el.setAttribute('style', oud);
+      el.setAttribute('style', oud); el.style.zoom = zoom;
       const st = getComputedStyle(ouder), rij = /flex/.test(st.display) && st.flexDirection.startsWith('row');
       const gap = parseFloat(rij ? st.columnGap : st.rowGap) || 0;
       const bezet = [...ouder.children].filter((c) => c !== el && !/none|contents/.test(getComputedStyle(c).display) && !/absolute|fixed/.test(getComputedStyle(c).position))
         .reduce((t, c) => { const q = c.getBoundingClientRect(); return t + (rij ? q.width : q.height) + gap; }, 0);
       const vrijH = ouder.clientHeight - parseFloat(st.paddingTop) - parseFloat(st.paddingBottom) - (rij ? 0 : bezet);
       const vrijB = ouder.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight) - (rij ? bezet : 0);
-      let k = Math.min(1, vrijH / Math.max(1, nodigH), vrijB / Math.max(1, nodigB));
-      if (k >= 0.995) return;
+      return { k: Math.min(1, vrijH / Math.max(1, nodigH), vrijB / Math.max(1, nodigB)), hoog: nodigH > vrijH + 1, breed: nodigB > vrijB + 1 };
+    };
+    // Witruimte: de oorspronkelijke gap en padding van el en zijn kinderen, om ze kleiner te maken en terug te zetten.
+    let ruimte = [];
+    const herstel = () => { for (const [x, k, , oud, prio] of ruimte) x.style.setProperty(k, oud, prio); ruimte = []; };
+    const krimp = (f, { hoog, breed }) => {
+      if (!ruimte.length) {
+        const props = [...(hoog ? ['row-gap', 'padding-top', 'padding-bottom'] : []), ...(breed ? ['column-gap', 'padding-left', 'padding-right'] : [])];
+        for (const x of [el, ...el.querySelectorAll('*')].slice(0, 600)) {
+          if (x.closest('svg') || !(x instanceof HTMLElement)) continue;
+          const st = getComputedStyle(x);
+          if (st.display === 'none' || st.display === 'contents') continue;
+          for (const k of props) { const v = parseFloat(st.getPropertyValue(k)); if (v > 0.5) ruimte.push([x, k, v, x.style.getPropertyValue(k), x.style.getPropertyPriority(k)]); }
+        }
+      }
+      for (const [x, k, v] of ruimte) x.style.setProperty(k, `${(v * f).toFixed(2)}px`);
+    };
+    const pas = () => {
+      if (!el.isConnected || !ouder || !ouder.clientHeight || getComputedStyle(ouder).display === 'contents') return;
+      herstel(); el.style.zoom = '';
+      const z0 = Number(getComputedStyle(el).zoom) || 1; // een zoom uit de CSS van de app blijft de basis
+      let m = factor();
+      if (m.k >= 0.995) return;
+      // 1. eerst de witruimte
+      for (const f of [0.6, 0.3]) { krimp(f, m); m = { ...factor(), hoog: m.hoog, breed: m.breed }; if (m.k >= 0.995) return; }
+      // 2. dan alles samen (zoom), met de kleinste zichtbare letter niet onder minLetter
       let kleinste = Infinity;
-      if (letters) for (const x of el.querySelectorAll(letters)) kleinste = Math.min(kleinste, parseFloat(getComputedStyle(x).fontSize) || Infinity);
+      if (letters) { for (const x of el.querySelectorAll(letters)) if (zichtbaar(x)) kleinste = Math.min(kleinste, parseFloat(getComputedStyle(x).fontSize) || Infinity); }
       else {
         const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-        for (let n = tw.nextNode(), i = 0; n && i < 400; n = tw.nextNode(), i++) if (n.data.trim() && !n.parentElement.closest('svg')) kleinste = Math.min(kleinste, parseFloat(getComputedStyle(n.parentElement).fontSize) || Infinity);
+        for (let n = tw.nextNode(), i = 0; n && i < 400; n = tw.nextNode(), i++) {
+          const ouderEl = n.parentElement;
+          if (n.data.trim() && !ouderEl.closest('svg') && zichtbaar(ouderEl)) kleinste = Math.min(kleinste, parseFloat(getComputedStyle(ouderEl).fontSize) || Infinity);
+        }
       }
       const rem = parseFloat(getComputedStyle(html).fontSize) || 16;
+      let k = m.k;
       if (Number.isFinite(kleinste)) k = Math.max(k, Math.min(1, (minLetter * rem) / (kleinste * z0)));
       if (k < 0.995) el.style.zoom = String(Math.floor(z0 * k * 100) / 100);
     };
     // na een nieuwe zoom kijkt de motor opnieuw of de grote letters nog passen (enkel kleiner, dus dit stopt)
     const passen = () => { pas(); requestAnimationFrame(() => swPasLettersAan(false)); };
-    let maat = '';
+    let maat = '', gepland = 0;
+    const later = () => { if (!gepland) gepland = requestAnimationFrame(() => { gepland = 0; passen(); }); };
     const ro = new ResizeObserver(() => { const m = `${ouder?.clientWidth}x${ouder?.clientHeight}`; if (m !== maat) { maat = m; passen(); } });
     if (ouder) ro.observe(ouder);
-    opruimers.push(() => ro.disconnect());
+    // een andere inhoud (kaarten verplaatst, tekst gewijzigd, iets getoond of verborgen): opnieuw passen. pasIn zelf
+    // wijzigt enkel style, en dat volgt de observer niet: zo blijft het geen lus.
+    const mo = new MutationObserver(later);
+    mo.observe(el, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'class'] });
+    opruimers.push(() => { ro.disconnect(); mo.disconnect(); cancelAnimationFrame(gepland); });
     pas();
     return { pas: passen };
   },
