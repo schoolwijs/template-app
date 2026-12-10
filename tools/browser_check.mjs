@@ -153,13 +153,15 @@ const METING = `(() => {
       if (x > T && y > T) layoutFouten.push('het paneel overlapt het beeld (' + Math.round(x) + '×' + Math.round(y) + ' px): bij podium mag dat niet');
     }
   }
+  // de tweede kans (data-fase tip; een oudere motor toonde eerst .feedback.is-tip)
+  function oefenFase() { const o = document.getElementById('oefen'); return o && !o.hidden ? o.dataset.fase || null : null; }
   const antwoord = (window.__swLog || []).find((x) => x.m === 'answer');
   return {
     klaar: d.dataset.swShotReady === '1',
     fouten: Number(d.dataset.swErrors || 0),
     foutLijst: d.dataset.swErrorList || '',
     overloopY: d.scrollHeight - H, overloopX: d.scrollWidth - W,
-    geknipt, bedekt, autoplay: d.dataset.swAutoplay || null, breedte: W, hoogte: H, tip: Boolean(document.querySelector('.feedback.is-tip')),
+    geknipt, bedekt, autoplay: d.dataset.swAutoplay || null, breedte: W, hoogte: H, tip: oefenFase() === 'tip' || Boolean(document.querySelector('.feedback.is-tip')),
     item: antwoord && antwoord.p && antwoord.p.item ? String(antwoord.p.item) : null,
     layout, layoutFouten,
   };

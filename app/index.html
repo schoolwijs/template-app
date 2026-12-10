@@ -199,7 +199,7 @@ html:not([data-sw-toets]) :focus-visible:not(.is-gekozen) { outline: none; }
 
 /* ---------- Lay-out. De motor zet data-layout op main.app en #oefen: naast (standaard), gestapeld, podium of eigen.
    Vast voor elke lay-out: alles past zonder scrollen, en de vraag, het antwoord, de feedback en Volgende zijn samen
-   zichtbaar. Controleer, Probeer opnieuw en Volgende staan rechtsonder. ---------- */
+   zichtbaar. Controleer en Volgende staan rechtsonder. ---------- */
 
 /* naast: beeld links, paneel rechts. Smal: beeld boven, paneel onder (met OEFENING.vraagBoven de vraag bovenaan).
    Breed: antwoordt de leerling op het beeld, dan krijgt het beeld twee derde en het paneel een derde. Staat de bediening
@@ -319,8 +319,9 @@ main.app:where([data-layout='podium']) #start .beeld { background: var(--app-sce
 .stage .kaart { font-size: 1.45rem; min-height: 3.2rem; }
 
 /* meerkeuze: de keuze van de eerste poging, bij de tweede kans */
-.keuzes-grid .sw-tile.is-vorige { border-style: dashed; border-color: var(--fout); }
-.keuzes-grid .sw-tile.is-vorige .toets { background: var(--fout-zacht); color: var(--fout); }
+.keuzes-grid .sw-tile.is-vorige, .keuzes-grid .sw-tile.is-vorige:hover { border-style: dashed; border-color: var(--fout); background: var(--fout-zacht); color: var(--app-gedempt); cursor: not-allowed; opacity: 1; }
+.keuzes-grid .sw-tile.is-vorige .toets { background: var(--fout); color: #fff; }
+.keuzes-grid .sw-tile.is-vorige .keuze-tekst { text-decoration: line-through; text-decoration-thickness: 2px; }
 
 /* invullen: kaarten in de open vakken van een formule of zin */
 .invullen { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .8rem; width: 100%; }
@@ -363,9 +364,8 @@ main.app:where([data-layout='podium']) #start .beeld { background: var(--app-sce
 .is-alleen-lezen { pointer-events: none; }
 .is-alleen-lezen :is(.knoop, .kaart, .stuk, .vak, .bak, .invul-vak) { cursor: default; }
 
-/* tip na een eerste fout antwoord (.feedback.is-tip); de feedback na het laatste antwoord is .feedback.is-eind */
-.feedback.is-tip { background: var(--sw-lavender); }
-.feedback.is-tip .titel { color: var(--app-accent); }
+/* de tip na een eerste fout antwoord staat onder de vraag (.tip-kader), bij de tweede kans; de feedback na het laatste
+   antwoord is .feedback.is-eind */
 .tip-kader { margin: 0; padding: .5rem .85rem; border-radius: min(var(--sw-radius-sm), var(--app-hoek)); background: var(--sw-lavender); color: var(--app-accent); }
 
 /* voorlezen en luisteren */
@@ -979,15 +979,19 @@ const ui = {
   },
   spreek: swSpreek,
   // Meerkeuze: tegels, kiesbaar met klik of toets 1–9. Een optie is tekst of {value, label} (label mag HTML zijn).
-  // start: de keuze van de eerste poging (geef vorige mee bij de tweede kans). Die tegel krijgt een stippellijn.
+  // start: de foute keuze van de eerste poging (geef vorige mee bij de tweede kans). Die tegel krijgt een ✗ en is niet
+  // meer te kiezen.
   keuzes(el, opties, kies, { start } = {}) {
     const g = document.createElement('div'); g.className = 'keuzes-grid'; g.setAttribute('role', 'group');
     opties.forEach((o, i) => {
       const waarde = typeof o === 'object' ? o.value : o, label = typeof o === 'object' ? (o.label ?? o.value) : o;
       const b = document.createElement('button'); b.type = 'button'; b.className = 'sw-tile'; b.dataset.waarde = String(waarde);
-      b.innerHTML = `<span class="toets" aria-hidden="true">${i + 1}</span><span></span>`;
+      b.innerHTML = `<span class="toets" aria-hidden="true">${i + 1}</span><span class="keuze-tekst"></span>`;
       if (typeof o === 'object') b.lastChild.innerHTML = label; else b.lastChild.textContent = label;
-      if (start != null && String(start) === String(waarde)) { b.classList.add('is-vorige'); b.title = 'Je vorige keuze'; b.insertAdjacentHTML('beforeend', '<span class="sr-only"> (je vorige keuze)</span>'); }
+      if (start != null && String(start) === String(waarde)) {
+        b.classList.add('is-vorige'); b.disabled = true; b.title = 'Je vorige keuze: niet juist';
+        b.firstChild.textContent = '✗'; b.insertAdjacentHTML('beforeend', '<span class="sr-only"> (je vorige keuze, niet juist)</span>');
+      }
       b.addEventListener('click', () => kies(waarde, b));
       g.append(b);
     });
@@ -1381,7 +1385,7 @@ const ui = {
 };
 
 // ---------- Reeks ----------
-const state = { stap: 0, nieuw: 0, terug: [], pogingen: new Map(), eersteKeerJuist: 0, nieuwJuist: 0, reeksJuist: 0, foutIds: [], geschiedenis: [], huidig: null, getoondOp: 0, bezig: false, keuze: null, herhaal: [], tipVoor: null, tip: null, wachtTip: false };
+const state = { stap: 0, nieuw: 0, terug: [], pogingen: new Map(), eersteKeerJuist: 0, nieuwJuist: 0, reeksJuist: 0, foutIds: [], geschiedenis: [], huidig: null, getoondOp: 0, bezig: false, keuze: null, herhaal: [], tipVoor: null, tip: null, fase: null };
 const instellingen = () => ({ ...OEFENING.standaard, ...(ctx.settings ?? {}), ...(state.keuze ?? {}), ...SHOT_SET });
 const aantal = () => Math.max(1, Number(instellingen().aantal) || 8);
 
@@ -1514,7 +1518,7 @@ function toonVraag(item, tip = null, vorige = tip ? state.vorigeRespons : null) 
   zetPillen(item.skill, item.niveau ?? ms(item.skill).niveau);
   OEFENING.toon(item, { stage, paneel, ui, antwoord: (r, el) => verwerk(item, r, el), instellingen: instellingen(), klas, opruimen: (f) => opruimers.push(f), tip, vorige, shot: SHOT, rustig: swRustig() });
   if (tip) {
-    const t = document.createElement('p'); t.className = 'tip-kader'; t.innerHTML = `<strong>Tip:</strong> ${tip}`;
+    const t = document.createElement('p'); t.className = 'tip-kader'; t.innerHTML = `<strong>Nog niet. Tip:</strong> ${tip}`;
     const na = paneel.querySelector('.vraag-sub') ?? paneel.querySelector('.vraag');
     if (na) na.after(t); else paneel.prepend(t);
   }
@@ -1546,7 +1550,7 @@ async function verwerk(item, respons, el) {
   if (!juist && !metTip && poging === 1) { try { tip = oordeel.tip ?? OEFENING.tip?.(item, respons, oordeel) ?? null; } catch (e) { registreerFout(e.message); } }
   if (el?.classList) el.classList.add(juist ? 'markeer-goed' : 'markeer-fout');
   $('paneel').querySelectorAll('button, input').forEach((x) => { x.disabled = true; });
-  if (tip) swToonTip(item, respons, tip, oordeel);
+  if (tip) swTweedeKans(item, respons, tip, oordeel);
   else {
     swVergrendel($('stage'));
     toonFeedback(oordeel, juist, meldingen);
@@ -1571,25 +1575,26 @@ function swVergrendel(stage) {
   stage.querySelectorAll('button, input, select, textarea').forEach((x) => { x.disabled = true; });
   stage.querySelectorAll('[tabindex]').forEach((x) => { x.tabIndex = -1; });
 }
-function swToonTip(item, respons, tip, oordeel) {
-  const p = $('paneel');
-  state.wachtTip = true; state.tip = tip; state.vorigeRespons = respons;
-  swFase('tip');
-  const f = document.createElement('div');
-  f.className = 'feedback is-tip';
-  f.innerHTML = `<p class="titel">Nog niet. Een tip:</p><div class="tekst">${tip}</div>`;
-  p.append(f);
-  const b = document.createElement('button'); b.className = 'sw-button volgende'; b.type = 'button'; b.textContent = 'Probeer opnieuw';
-  b.addEventListener('click', () => swHerprobeer(item)); p.append(b);
-  b.focus({ preventScroll: true });
-  // haak voor de app: bv. het foute stuk op het beeld aanduiden
-  try { OEFENING.naTip?.(item, respons, oordeel, { stage: $('stage'), paneel: p, ui, klas }); } catch (e) { registreerFout(e.message); }
+// Een eerste fout met een tip: de vraag blijft staan, met de tip eronder en het vorige antwoord als start (de tweede kans).
+// De leerling antwoordt gewoon opnieuw, zonder klik op "Probeer opnieuw". naTip krijgt die nieuwe vraag, bv. om het foute
+// stuk op het beeld aan te duiden; het beeld blijft bruikbaar.
+function swTweedeKans(item, respons, tip, oordeel) {
+  const metToets = 'swToets' in html.dataset;
+  state.tipVoor = item.id; state.tip = tip; state.vorigeRespons = respons;
+  toonVraag(item, tip, respons);
+  const stage = $('stage'), paneel = $('paneel');
+  try { OEFENING.naTip?.(item, respons, oordeel, { stage, paneel, ui, klas, tip, vorige: respons }); } catch (e) { registreerFout(e.message); }
+  stage.classList.remove('is-vergrendeld'); // de tweede kans moet bruikbaar zijn
+  if (metToets) swFocusBediening();
   meetOverloop();
 }
-function swHerprobeer(item) {
-  if (!state.wachtTip) return;
-  state.wachtTip = false; state.tipVoor = item.id;
-  toonVraag(item, state.tip);
+// Met het toetsenbord: de focus naar de eerste bediening van de vraag (staat ze daar nog niet).
+function swFocusBediening() {
+  const oefen = $('oefen');
+  if (oefen.contains(document.activeElement)) return;
+  const el = [...oefen.querySelectorAll('button, input, select, textarea, [tabindex]')]
+    .find((x) => !x.disabled && x.tabIndex >= 0 && !x.classList.contains('voorlees') && !x.closest('[hidden], .is-alleen-lezen') && x.getClientRects().length);
+  el?.focus({ preventScroll: true });
 }
 
 function toonFeedback(oordeel, juist, meldingen) {
@@ -1634,7 +1639,7 @@ async function speelAutomatisch() {
   // Speelt de hele reeks: fout bij de eerste poging van elk derde item, anders juist.
   let stappen = 0;
   while (!$('oefen').hidden && stappen++ < 300) {
-    if (!state.bezig) { if (state.wachtTip) swHerprobeer(state.huidig); else volgendeStap(); await new Promise((r) => setTimeout(r, 0)); continue; }
+    if (!state.bezig) { volgendeStap(); await new Promise((r) => setTimeout(r, 0)); continue; }
     const item = state.huidig;
     const fout = !state.pogingen.has(item.id) && state.stap % 3 === 0;
     await verwerk(item, fout ? OEFENING.foutAntwoord(item) : OEFENING.juistAntwoord(item));
@@ -1664,7 +1669,7 @@ else if (SHOT === 'feedback') {
   const item = state.huidig;
   toonVraag(item, null, OEFENING.foutAntwoord(item));
   await verwerk(item, OEFENING.foutAntwoord(item));
-  if (state.wachtTip) { swHerprobeer(item); await verwerk(item, OEFENING.foutAntwoord(item)); }
+  if (state.fase === 'tip') await verwerk(item, OEFENING.foutAntwoord(item));
 }
 else if (SHOT === 'einde' || SHOT === 'autoplay') { await startReeks(); await speelAutomatisch(); }
 else if (opdracht || klas) await startReeks();

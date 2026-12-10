@@ -62,7 +62,7 @@ Begin een eigen naam in deel 3 niet met `sw`. Gebruik ook geen `$`, `html`, `ui`
 | `toon(item, { stage, paneel, ui, antwoord, tip, vorige, … })` | Toont de vraag. Roep `antwoord(respons)` op met tekst. Bij de tweede kans geef je `vorige` mee als `start` aan de component. |
 | `beoordeel(item, respons)` | Zonder DOM: `{ correct \| score, errorType?, uitleg, titel?, tip? }`. Geef bij een fout altijd uitleg, en liefst een tip die het antwoord niet verklapt. |
 | `naAntwoord(item, respons, oordeel, { stage, paneel, juist, el, klas })` | Niet verplicht: toon de oplossing in het beeld na het laatste antwoord |
-| `naTip(item, respons, oordeel, { stage, paneel, ui, klas })` | Niet verplicht: na de eerste fout, bij de tip. Duid bv. het foute stuk aan in het beeld. |
+| `naTip(item, respons, oordeel, { stage, paneel, ui, klas, tip, vorige })` | Niet verplicht: na de eerste fout, op de tweede kans. De vraag staat er dan opnieuw, met de tip en het vorige antwoord. Duid bv. het foute stuk aan in het beeld. Het beeld blijft bruikbaar: vergrendel het niet. |
 | `juistAntwoord(item)`, `foutAntwoord(item)` | Voor de automatische test. Het foute antwoord is de fout die leerlingen het vaakst maken. |
 | `mijlpalen` | `[{ id, check(stats) }]`, 2 tot 5. Elke leerling kan de eerste halen. |
 | `eindeTekst(stats)`, `kiesSkill(…)` | Niet verplicht: tekst op het eindscherm, en een eigen keuze van de volgende vaardigheid |
@@ -75,7 +75,7 @@ Elke component werkt met de muis, met een vinger en met het toetsenbord. Een com
 | - | - |
 | `vraag(el, tekst, sub?, { taal }?)` | De vraag. Met voorlezen aan staat er een luidspreker voor. |
 | `opdracht(stage, tekst)` | Een korte opdracht op het beeld: wat de leerling doet |
-| `keuzes(el, opties, kies, { start }?)` | Meerkeuze, ook met de toetsen 1 tot 9. Met `start` krijgt de vorige keuze een stippellijn. |
+| `keuzes(el, opties, kies, { start }?)` | Meerkeuze, ook met de toetsen 1 tot 9. Met `start` (geef `vorige` mee bij de tweede kans) krijgt de vorige keuze een ✗ en is ze niet meer te kiezen. |
 | `invoer(el, { label, inputmode, placeholder }, kies)` | Een open antwoord |
 | `aantik(el, { stukken, klaar, min, aantal, meervoud, knopIn, start })` | Stukken aantikken. Controleer verschijnt vanaf `min` stukken (standaard 1). De status telt: "2 aangetikt". Geef je `aantal` (hoeveel er te vinden zijn), dan zegt ze "Nog 1 te vinden". |
 | `verbind(el, { links, rechts, klaar, knopIn, start })` | Verbinden met een lijn, of eerst links en dan rechts tikken. Een element is `{ id, html, label? }`: `label` is wat een schermlezer zegt, bv. bij een tekening. |
@@ -101,7 +101,7 @@ Elke app kiest een eigen vorm en een eigen stijl. Dit blijft voor elke app hetze
 - alles past zonder scrollen op 1920 × 870, 1366 × 550, 1024 × 610, 768 × 870 en 390 × 670, ook met de leesvoorkeur groot;
 - de vraag, het antwoord, de feedback en de knop Volgende zijn samen zichtbaar;
 - maten staan in `rem`, en op het digibord is alles 1,5× groter;
-- Controleren, Probeer opnieuw en Volgende staan rechtsonder.
+- Controleren en Volgende staan rechtsonder.
 
 ### De lay-out
 
@@ -133,7 +133,7 @@ De motor zet ook `data-fase` op `#oefen` en `main.app`. Zo toon je per fase iets
 | - | - |
 | `voorbeeld` | Het uitgewerkte voorbeeld |
 | `vraag` | De vraag |
-| `tip` | Na een eerste fout antwoord: de tip, en de vraag opnieuw (de tweede kans) |
+| `tip` | De tweede kans: de vraag opnieuw, met de tip en het vorige antwoord |
 | `feedback` | De feedback na het laatste antwoord |
 | `start`, `einde` | Het startscherm en het eindscherm (enkel op `main.app`) |
 
@@ -175,7 +175,7 @@ Zet deze variabelen op `:root` in blok 2b. Wat je weglaat, blijft de stijl van S
 - Na 2 juiste antwoorden op rij gaat het niveau van een vaardigheid omhoog, na 2 fouten op rij omlaag. Na 3 juiste antwoorden op het hoogste niveau beheerst de leerling de vaardigheid.
 - Een vaardigheid zonder voorgeschiedenis stijgt na elk juist antwoord, tot de eerste fout.
 - Op een nieuw niveau toont de motor eerst het uitgewerkte voorbeeld. Tijdens de snelle instap doet hij dat enkel op niveau 1.
-- Bij een eerste fout toont de motor de tip en geeft hij een tweede kans. Pas daarna toont hij de uitleg. Het tweede antwoord gaat naar Schoolwijs met `hints: 1`.
+- Bij een eerste fout blijft de vraag staan: de tip komt onder de vraag, en het vorige antwoord blijft liggen (`vorige`, als `start` van de component). De leerling antwoordt meteen opnieuw, zonder klik op Probeer opnieuw: een andere tegel, of de kaarten verleggen en opnieuw Controleer. Een gekozen tegel krijgt een ✗ en is niet meer te kiezen. Pas na de tweede poging toont de motor de uitleg. Het tweede antwoord gaat naar Schoolwijs met `hints: 1`.
 - Een foute vraag komt terug na 3 andere vragen, hoogstens 2 keer. In de volgende sessie komt ze vooraan.
 - Een nieuwe vaardigheid krijgt eerst een eigen blok. Kan de leerling ze apart, dan mengt de motor de vaardigheden, de zwakste eerst.
 - Elke gekozen vaardigheid komt in een reeks ongeveer 2 keer aan bod (1 keer als er minder dan 2 vragen per vaardigheid zijn). Zijn er nog net genoeg vragen om dat te halen, dan krijgt de eerste vaardigheid in de leerlijn die er nog te weinig had de volgende vraag, ook als ze nog niet vrij was. Zo blijft de volgorde van de leerlijn, en komt ook een latere vaardigheid aan bod. Met 10 vragen en 5 vaardigheden krijgt elke vaardigheid zo 2 vragen.
@@ -183,9 +183,9 @@ Zet deze variabelen op `:root` in blok 2b. Wat je weglaat, blijft de stijl van S
 - Op het startscherm staat de versie van de app klein in de hoek. Ze komt uit `sw.context.app.version`.
 - In de lay-out `naast` krijgt het beeld op een breed scherm twee derde en het paneel een derde als de leerling op het beeld antwoordt. Zo staat het paneel tijdens de vraag niet bijna leeg. Toont het paneel een bediening (`ui.keuzes`, `ui.ordenen`, een invoerveld …), een voorbeeld of feedback, dan krijgen ze elk de helft. Geef een eigen bediening in het paneel de klasse `paneel-breed`. In `podium` wordt de zwevende kaart dan breder.
 - Na het laatste antwoord reageert het beeld niet meer, tot de volgende vraag (bij de tip wel, voor de tweede kans). Een `<canvas>`, bv. 3D, blijft draaibaar. Moet iets anders op het beeld bruikbaar blijven, haal dan in `naAntwoord` de klasse weg: `stage.classList.remove('is-vergrendeld')`.
-- De tip na een eerste fout is `.feedback.is-tip`, de feedback na het laatste antwoord `.feedback.is-eind`.
+- De tip na een eerste fout is `.tip-kader`, onder de vraag. De feedback na het laatste antwoord is `.feedback.is-eind`.
 - Voorlezen en `ui.luister` gebruiken een stem voor de taal (`nl-BE`, anders een andere `nl`-stem). Is er geen stem, of staat het geluid uit, dan toont de motor geen luidspreker en toont `ui.luister` de tekst.
-- Controleer staat rechtsonder, waar daarna ook Probeer opnieuw en Volgende komen. Zolang het antwoord niet volledig is, staat er geen knop maar een status die zegt wat ontbreekt.
+- Controleer staat rechtsonder, waar daarna ook Volgende komt. Zolang het antwoord niet volledig is, staat er geen knop maar een status die zegt wat ontbreekt.
 - De focusring is dun en in de accentkleur, en verschijnt enkel als de leerling het toetsenbord gebruikt.
 - Op een gsm verdwijnt na het antwoord de uitleg onder de vraag (`.vraag-sub`), zodat de feedback past. Het startscherm is er compacter, zodat twee groepen keuzes en Start passen.
 - Eigen letters, zoals een OFL-font in `vendor/`, laadt de motor bij de start. Hij wacht er hoogstens 1,5 s op voor hij meet of alles past, en meet opnieuw als er later nog letters binnenkomen. Een eigen wachtlus op `document.fonts` in deel 3 is niet nodig.
