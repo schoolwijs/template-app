@@ -549,10 +549,10 @@ try {
 } catch {}
 BUDGET += extraTijd;
 const chrome = new Chrome();
-const wachter = setTimeout(() => {
-  process.stdout.write(JSON.stringify({ fout: `time-out (${Math.round((580000 + extraTijd) / 1000)} s)` }));
-  chrome.stop(); process.exit(2);
-}, 580000 + extraTijd);
+// Schrijf het resultaat helemaal weg voor het script stopt: op macOS schrijft Node asynchroon naar een pipe, en een
+// process.exit() meteen erna knipt de JSON af na 64 kB.
+const stop = (uit, code) => { chrome.stop(); process.stdout.write(JSON.stringify(uit), () => process.exit(code)); };
+const wachter = setTimeout(() => stop({ fout: `time-out (${Math.round((580000 + extraTijd) / 1000)} s)` }, 2), 580000 + extraTijd);
 main(chrome, args)
-  .then((uit) => { clearTimeout(wachter); process.stdout.write(JSON.stringify(uit)); chrome.stop(); process.exit(uit?.mislukt ? 2 : 0); })
-  .catch((e) => { clearTimeout(wachter); process.stdout.write(JSON.stringify({ fout: String(e?.message || e) })); chrome.stop(); process.exit(2); });
+  .then((uit) => { clearTimeout(wachter); stop(uit, uit?.mislukt ? 2 : 0); })
+  .catch((e) => { clearTimeout(wachter); stop({ fout: String(e?.message || e) }, 2); });
