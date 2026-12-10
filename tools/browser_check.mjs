@@ -15,7 +15,8 @@
 // browsercontext; voor elke meting laadt hij de pagina opnieuw, na about:blank en met lege storage.
 // SW_QUERY komt bij elke pagina, bv. 'lees=large&set.stroom=b'.
 //
-// Per formaat en per ?shot=start|voorbeeld|vraag|feedback|uitleg (feedback: na een eerste fout; met een tip is dat de
+// Per formaat en per ?shot=start|voorbeeld|vraag|juist|feedback|uitleg (juist: na een juist antwoord, de korte bevestiging
+// of met lezen de feedback; feedback: na een eerste fout; met een tip is dat de
 // tweede kans, de vraag opnieuw met de tip en het vorige antwoord, en dan heet het in de meldingen "tweede kans"):
 //   - klaar (data-sw-shot-ready), JS-fouten (exceptions + console.error), overloop van de pagina
 //   - geknipt: zichtbare tekst, knoppen, kaarten en bakken die buiten het scherm of buiten een
@@ -24,9 +25,9 @@
 //   - layoutFouten: regels van de lay-out (data-layout): gestapeld = beeld ≥ 28 % van de hoogte, podium = beeld en paneel
 //     overlappen niet; naast en andere lay-outs: geen extra regels
 // Daarna ?shot=autoplay (hele reeks) en schermafdrukken.
-// Matrix: elke vaardigheid × niveau × voorbeeld|vraag|feedback (tweede kans)|uitleg (uit data-sw-matrix van de motor),
+// Matrix: elke vaardigheid × niveau × voorbeeld|vraag|juist|feedback (tweede kans)|uitleg (uit data-sw-matrix van de motor),
 // één keer geladen en gemeten op de 5 formaten door de viewport te wijzigen (zoals een iPad draaien).
-// Items (--items): elk item als vraag, feedback en uitleg, op dezelfde manier.
+// Items (--items): elk item als vraag, juist, feedback en uitleg, op dezelfde manier.
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -40,7 +41,7 @@ const PARALLEL = Math.max(1, Math.min(16, Number(process.env.SW_PARALLEL) || 4))
 const FORMATEN = [
   [1920, 870, 'digibord'], [1366, 550, 'chromebook'], [1024, 610, 'ipad-liggend'], [768, 870, 'ipad-staand'], [390, 670, 'gsm'],
 ];
-const SHOTS = ['start', 'voorbeeld', 'vraag', 'feedback', 'uitleg'];
+const SHOTS = ['start', 'voorbeeld', 'vraag', 'juist', 'feedback', 'uitleg'];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const START = Date.now();
 let BUDGET = 520000; // de matrix stopt na 520 s (+ 20 s per item)
@@ -480,12 +481,12 @@ async function volledigeTest(chrome, basis, outDir, itemIds) {
   const groepen = [];
   if (!info) matrix.overgeslagen = 'geen data-sw-matrix (motor ouder dan het sjabloon)';
   else {
-    const shots = info.voorbeeld ? ['voorbeeld', 'vraag', 'feedback', 'uitleg'] : ['vraag', 'feedback', 'uitleg'];
+    const shots = info.voorbeeld ? ['voorbeeld', 'vraag', 'juist', 'feedback', 'uitleg'] : ['vraag', 'juist', 'feedback', 'uitleg'];
     for (const skill of info.skills) for (let n = 1; n <= info.niveaus; n++) {
       groepen.push({ doel: matrix, label: `${skill} niveau ${n}`, params: `skill=${encodeURIComponent(skill)}&niveau=${n}`, shots });
     }
   }
-  for (const id of itemIds || []) groepen.push({ doel: items, label: `item ${id}`, params: `item=${encodeURIComponent(id)}`, shots: ['vraag', 'feedback', 'uitleg'] });
+  for (const id of itemIds || []) groepen.push({ doel: items, label: `item ${id}`, params: `item=${encodeURIComponent(id)}`, shots: ['vraag', 'juist', 'feedback', 'uitleg'] });
   const res = await pool(chrome, groepen, (g, nieuw) => meetGroep(nieuw, basis, g));
   res.forEach((r, k) => {
     const doel = groepen[k].doel;

@@ -60,7 +60,8 @@ Begin een eigen naam in deel 3 niet met `sw`. Gebruik ook geen `$`, `html`, `ui`
 | `maakItem(skill, niveau, rnd, inst)` | Een nieuwe vraag `{ id, skill, niveau, … }`. Gebruik `rnd()`, nooit `Math.random()`: zo geven de testmodi telkens dezelfde vragen. |
 | `itemVanId(id)` | Dezelfde vraag uit haar `id`, voor de herhaling in een volgende sessie. Zet alles in het `id`, hoogstens 64 tekens. |
 | `toon(item, { stage, paneel, ui, antwoord, tip, vorige, … })` | Toont de vraag. Roep `antwoord(respons)` op met tekst: het overzicht van de leerkracht toont die. `ui.sorteer`, `ui.verbind` en `ui.invullen` geven een object aan `klaar`: maak er tekst van, bv. `'a=even b=oneven'`. Een object of niets meldt de motor als fout. Bij de tweede kans geef je `vorige` mee als `start` aan de component. |
-| `beoordeel(item, respons)` | Zonder DOM: `{ correct \| score, errorType?, uitleg, titel?, tip? }`. Geef bij een fout altijd uitleg, en liefst een tip die het antwoord niet verklapt. |
+| `beoordeel(item, respons)` | Zonder DOM: `{ correct \| score, errorType?, uitleg, titel?, tip?, lezen? }`. Geef bij een fout altijd uitleg, en liefst een tip die het antwoord niet verklapt. Met `lezen: true` toont de motor de uitleg ook na een juist antwoord, met Volgende; met `lezen: false` nooit (dat wint van `naJuist`). |
+| `naJuist` | Niet verplicht: `'lezen'` toont na elk juist antwoord de uitleg, met Volgende. Standaard toont de motor kort ✓ Juist! en gaat hij zelf verder (zie [Wat de motor doet](#wat-de-motor-doet)). Kies `'lezen'` als de uitleg van een juist antwoord iets nieuws leert. |
 | `naAntwoord(item, respons, oordeel, { stage, paneel, juist, el, klas })` | Niet verplicht: toon de oplossing in het beeld na het laatste antwoord |
 | `naTip(item, respons, oordeel, { stage, paneel, ui, klas, tip, vorige })` | Niet verplicht: na de eerste fout, op de tweede kans. De vraag staat er dan opnieuw, met de tip en het vorige antwoord. Duid bv. het foute stuk aan in het beeld. Het beeld blijft bruikbaar: vergrendel het niet. |
 | `juistAntwoord(item)`, `foutAntwoord(item)` | Voor de automatische test. Het foute antwoord is de fout die leerlingen het vaakst maken. |
@@ -133,6 +134,7 @@ De motor zet ook `data-fase` op `#oefen` en `main.app`. Zo toon je per fase iets
 | - | - |
 | `voorbeeld` | Het uitgewerkte voorbeeld |
 | `vraag` | De vraag |
+| `juist` | Juist bij de eerste poging: de korte bevestiging, voor de motor zelf verdergaat |
 | `tip` | De tweede kans: de vraag opnieuw, met de tip en het vorige antwoord |
 | `feedback` | De feedback na het laatste antwoord |
 | `start`, `einde` | Het startscherm en het eindscherm (enkel op `main.app`) |
@@ -175,6 +177,7 @@ Zet deze variabelen op `:root` in blok 2b. Wat je weglaat, blijft de stijl van S
 - Na 2 juiste antwoorden op rij gaat het niveau van een vaardigheid omhoog, na 2 fouten op rij omlaag. Na 3 juiste antwoorden op het hoogste niveau beheerst de leerling de vaardigheid.
 - Een vaardigheid zonder voorgeschiedenis stijgt na elk juist antwoord, tot de eerste fout.
 - Op een nieuw niveau toont de motor eerst het uitgewerkte voorbeeld. Tijdens de snelle instap doet hij dat enkel op niveau 1.
+- Juist bij de eerste poging: de motor toont kort ✓ Juist! (met een nieuw niveau erbij), en gaat na 1 s zelf naar de volgende vraag (met een nieuw niveau na 2,2 s). Een klik, tik of toets gaat meteen verder, en komt niet bij de volgende vraag terecht. De uitleg van een juist antwoord toont hij dan niet, tenzij de app dat vraagt (`naJuist`, `oordeel.lezen`). In de klas gaat hij nooit zelf verder: de leerkracht kiest het tempo. Juist pas na de tip: de uitleg en Volgende, want de leerling had hulp nodig. Een schermlezer hoort "Juist!".
 - Bij een eerste fout blijft de vraag staan: de tip komt onder de vraag, en het vorige antwoord blijft liggen (`vorige`, als `start` van de component). De leerling antwoordt meteen opnieuw, zonder klik op Probeer opnieuw: een andere tegel, of de kaarten verleggen en opnieuw Controleer. Een gekozen tegel krijgt een ✗ en is niet meer te kiezen. Pas na de tweede poging toont de motor de uitleg. Het tweede antwoord gaat naar Schoolwijs met `hints: 1`.
 - Een foute vraag komt terug na 3 andere vragen, hoogstens 2 keer. In de volgende sessie komt ze vooraan.
 - Een nieuwe vaardigheid krijgt eerst een eigen blok. Kan de leerling ze apart, dan mengt de motor de vaardigheden, de zwakste eerst.
@@ -212,7 +215,7 @@ python3 -I tools/check_app.py app
 - het meldt elke URL die de app laadt of opent: in `src=`, `href=`, `url(…)`, `fetch(`, `import`, `new URL(`, `XMLHttpRequest`, `location`, `<link>` of `<script>`. Een URL die de app enkel als tekst toont, meldt het niet. Meldt het toch zo'n URL, zet dan `sw-tekst-url` in commentaar op die regel;
 - het opent de app op 1920 × 870, 1366 × 550, 1024 × 610, 768 × 870 en 390 × 670 pixels. Het meldt alles wat niet past, wat afgeknipt is en elke fout in de console. Het meldt ook een kaart, bak, vak of knop die buiten haar container valt of een andere bedekt, zoals kaarten die over de bakken schuiven. Delen van een svg-tekening mogen tegen of over elkaar liggen;
 - het volgt de lay-out van elke vaardigheid. Bij `gestapeld` is het beeld minstens 28 % van de hoogte. Bij `podium` overlappen beeld en paneel niet;
-- het doet dat voor elke vaardigheid, elk niveau, het voorbeeld, de vraag, de feedback en de uitleg. Heeft de vraag een tip, dan is de feedback na een eerste fout de tweede kans: de vraag opnieuw, met de tip en het vorige antwoord. De meldingen noemen dat scherm "tweede kans";
+- het doet dat voor elke vaardigheid, elk niveau, het voorbeeld, de vraag, het scherm na een juist antwoord, de feedback en de uitleg. Heeft de vraag een tip, dan is de feedback na een eerste fout de tweede kans: de vraag opnieuw, met de tip en het vorige antwoord. De meldingen noemen dat scherm "tweede kans";
 - het beantwoordt de vraag bij feedback en uitleg zoals een leerling: de component toont het antwoord als `start`, en de test tikt op Controleer, of op de tegel. Zo test ook de omzetting naar tekst mee. Zonder `start` of Controleer gaat het antwoord rechtstreeks naar de motor;
 - het speelt een hele reeks en controleert dat de app `evidence.complete` één keer oproept. Die reeks antwoordt rechtstreeks, zonder de bediening;
 - het zet schermafdrukken in `.check/` en een nieuwe `schermafdruk.png` in de hoofdmap.
@@ -225,7 +228,7 @@ Achter elk probleem staat de query om het na te spelen, zoals `[shot=feedback&sk
 | `--geluid-uit` | test zonder geluid |
 | `--set <instelling>=<waarde>` | test met die instelling, bv. `--set stroom=b`. Herhaal de optie voor meer instellingen |
 | `--layout <naam>` | test met die lay-out: `naast`, `gestapeld`, `podium` of `eigen` |
-| `--items <bestand>` | test ook de items in het bestand, één `id` per regel, als vraag, feedback en uitleg op de 5 formaten. Neem bv. de zwaarste items van elk niveau |
+| `--items <bestand>` | test ook de items in het bestand, één `id` per regel, als vraag, juist, feedback en uitleg op de 5 formaten. Neem bv. de zwaarste items van elk niveau |
 | `--alle` | toont alle problemen, niet enkel de eerste 12 |
 | `--statisch` | slaat Chrome over |
 
@@ -243,7 +246,7 @@ node tools/browser_check.mjs --foto app/index.html "shot=vraag&skill=ordenen&niv
 
 | Parameter | Waarden |
 | - | - |
-| `shot` | `start`, `voorbeeld`, `vraag`, `feedback` (na een eerste fout: de tweede kans, of zonder tip de feedback; `tweede` is hetzelfde), `uitleg` (de feedback na de tweede kans), `einde`, `autoplay` |
+| `shot` | `start`, `voorbeeld`, `vraag`, `juist` (na een juist antwoord: de korte bevestiging, of met `lezen` de feedback; in de testmodi gaat de motor niet zelf verder), `feedback` (na een eerste fout: de tweede kans, of zonder tip de feedback; `tweede` is hetzelfde), `uitleg` (de feedback na de tweede kans), `einde`, `autoplay` |
 | `skill`, `niveau` | Een vaardigheid en een niveau |
 | `item` | Het `id` van één vraag |
 | `set.<setting>` | Een instelling, zoals `set.voorlezen=true` |

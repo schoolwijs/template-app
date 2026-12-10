@@ -13,7 +13,7 @@ URL's die geladen of geopend worden (een regel met sw-tekst-url slaat die over),
 bestandstypes en -groottes. Of een doelcode in de doelencatalogus staat, controleert check.mjs
 van Schoolwijs (zie README.md).
 Dynamisch (headless Chrome, uit te schakelen met --statisch):
-  - ?shot=start|voorbeeld|vraag|feedback|uitleg op 1920×870, 1366×550, 1024×610, 768×870 en 390×670 (feedback: na een
+  - ?shot=start|voorbeeld|vraag|juist|feedback|uitleg op 1920×870, 1366×550, 1024×610, 768×870 en 390×670 (feedback: na een
     eerste fout; met een tip is dat de tweede kans, de vraag opnieuw met de tip en het vorige antwoord)
     (exacte viewport via het DevTools-protocol, zie browser_check.mjs; vereist node ≥ 22):
     geen overloop, geen afgeknipte tekst/knoppen, geen kaart of knop die buiten haar container valt of een
@@ -24,7 +24,7 @@ Dynamisch (headless Chrome, uit te schakelen met --statisch):
   - <vakmap>/schermafdruk.png = feedback op 1366×550 (voor de notitie; --geen-schermafdruk om over te slaan)
   - --lees large|dyslexia en --geluid-uit: dezelfde test met die voorkeur van de leerling (in .check-<voorkeur>/)
   - --set k=v (herhaalbaar) en --layout <naam>: elke meting met &set.k=v en &layout=<naam> (in .check-…/)
-  - --items <bestand>: per regel een item-id; elk item ook als vraag, feedback en uitleg op de 5 formaten
+  - --items <bestand>: per regel een item-id; elk item ook als vraag, juist, feedback en uitleg op de 5 formaten
   - --alle: alle problemen van de matrix, niet enkel de eerste 12
   Elk probleem eindigt met de query om het na te spelen: [shot=…&skill=…&niveau=…&item=…], te gebruiken met
   node tools/browser_check.mjs --foto app/index.html "<query>" <formaat> uit.png
@@ -473,7 +473,7 @@ def controleer_dynamisch(app: pathlib.Path, m: dict | None, r: Rapport, schermaf
             r.fout(f"matrix: … en nog {len(probs) - toon} probleem/problemen (alle: --alle)")
         if mx.get("afgebroken"):
             r.let_op("matrix: afgebroken na 520 s (niet alle combinaties gemeten)")
-        r.info.append(f"matrix: {mx.get('combinaties')} schermen (vaardigheid × niveau × voorbeeld/vraag/tweede kans of feedback/uitleg), "
+        r.info.append(f"matrix: {mx.get('combinaties')} schermen (vaardigheid × niveau × voorbeeld/vraag/juist/tweede kans of feedback/uitleg), "
                       f"{mx.get('metingen')} metingen op 5 formaten, {len(probs)} probleem/problemen")
     it = data.get("items")
     if it is not None:
@@ -484,7 +484,7 @@ def controleer_dynamisch(app: pathlib.Path, m: dict | None, r: Rapport, schermaf
             r.fout(f"items: … en nog {len(probs) - toon} probleem/problemen (alle: --alle)")
         if it.get("afgebroken"):
             r.let_op("items: afgebroken (niet alle items gemeten)")
-        r.info.append(f"items: {it.get('ids')} items, {it.get('combinaties')} schermen (vraag/feedback/uitleg), "
+        r.info.append(f"items: {it.get('ids')} items, {it.get('combinaties')} schermen (vraag/juist/feedback/uitleg), "
                       f"{it.get('metingen')} metingen op 5 formaten, {len(probs)} probleem/problemen")
     if extra:
         r.info.append(f"elke meting met: {extra}")

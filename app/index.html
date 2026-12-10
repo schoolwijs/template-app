@@ -366,6 +366,14 @@ main.app:where([data-layout='podium']) #start .beeld { background: var(--app-sce
 
 /* de tip na een eerste fout antwoord staat onder de vraag (.tip-kader), bij de tweede kans; de feedback na het laatste
    antwoord is .feedback.is-eind */
+/* juist bij de eerste poging: een korte bevestiging (.feedback.is-kort), en de motor gaat zelf verder */
+.feedback.is-kort { flex-flow: row wrap; align-items: center; gap: .2rem .6rem; padding: .55rem .9rem; }
+.feedback.is-kort .titel::before { content: '✓'; display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem; margin-right: .5rem; border-radius: 50%; background: var(--goed); color: #fff; font-size: 1rem; vertical-align: .08em; }
+.feedback.is-kort .niveau { flex-basis: 100%; }
+/* tijdens dat wachten vangt een onzichtbare laag elke klik of tik op: die gaat meteen verder (ook op een vergrendelde knop) */
+.sw-verder-laag { position: fixed; inset: 0; z-index: 60; }
+.keuzes-grid .sw-tile.markeer-goed .toets { background: var(--goed); color: #fff; }
+.keuzes-grid .sw-tile.markeer-fout .toets { background: var(--fout); color: #fff; }
 .tip-kader { margin: 0; padding: .5rem .85rem; border-radius: min(var(--sw-radius-sm), var(--app-hoek)); background: var(--sw-lavender); color: var(--app-accent); }
 
 /* voorlezen en luisteren */
@@ -641,6 +649,7 @@ const OEFENING = {
    - 2× na elkaar juist (eerste poging) → niveau omhoog; 2× na elkaar fout → niveau omlaag
    - snelle instap: een vaardigheid zonder voorgeschiedenis stijgt na 1× juist, tot de eerste fout
    - nieuw niveau → eerst een uitgewerkt voorbeeld (tijdens de snelle instap enkel op niveau 1)
+   - eerste poging juist → kort ✓ Juist!, en na 1 s zelf verder (niet in de klas; OEFENING.naJuist/oordeel.lezen: de uitleg)
    - eerste poging fout en de app heeft een tip → eerst de tip en een tweede kans, dan pas de uitleg
    - fout item komt terug na 3 andere vragen (max 2×) en vooraan in de volgende sessie
    - eerst apart, dan gemengd: een nieuwe vaardigheid krijgt een blok tot de leerling ze apart kan
@@ -653,7 +662,7 @@ const SW_DEKKING = 2; // elke gekozen vaardigheid krijgt ±2 vragen per reeks (z
 const $ = (id) => document.getElementById(id);
 const html = document.documentElement;
 const PARAMS = new URLSearchParams(location.search);
-const SHOT = PARAMS.get('shot'); // start|voorbeeld|vraag|feedback (= tweede: de tweede kans, of de feedback zonder tip)|uitleg|einde|autoplay
+const SHOT = PARAMS.get('shot'); // start|voorbeeld|vraag|juist|feedback (= tweede: de tweede kans, of de feedback zonder tip)|uitleg|einde|autoplay
 const SHOT_SKILL = PARAMS.get('skill'); // testmodi: forceer een vaardigheid, bv. ?shot=vraag&skill=ordenen
 const SHOT_NIVEAU = Number(PARAMS.get('niveau')) || 0; // testmodi: forceer een niveau
 const SW_SNELLE_INSTAP = (OEFENING.snelleInstap ?? true) && SHOT !== 'voorbeeld'; // shot=voorbeeld toont elk niveau
@@ -1523,6 +1532,7 @@ function toonVraag(item, tip = null, vorige = tip ? state.vorigeRespons : null) 
     if (na) na.after(t); else paneel.prepend(t);
   }
   state.getoondOp = performance.now();
+  if ('swToets' in html.dataset) swFocusBediening(); // met het toetsenbord: meteen naar de bediening
   meetOverloop();
 }
 
@@ -1558,14 +1568,18 @@ async function verwerk(item, respons, el) {
   // Eerst zelf, dan een tip, dan pas de uitleg: bij een eerste foute poging toont de app een tip (als ze er een heeft).
   let tip = null;
   if (!juist && !metTip && poging === 1) { try { tip = oordeel.tip ?? OEFENING.tip?.(item, respons, oordeel) ?? null; } catch (e) { registreerFout(e.message); } }
-  if (el?.classList) el.classList.add(juist ? 'markeer-goed' : 'markeer-fout');
+  if (el?.classList) { el.classList.add(juist ? 'markeer-goed' : 'markeer-fout'); const t = el.querySelector?.(':scope > .toets'); if (t && !tip) t.textContent = juist ? '✓' : '✗'; }
   $('paneel').querySelectorAll('button, input').forEach((x) => { x.disabled = true; });
   if (tip) swTweedeKans(item, respons, tip, oordeel);
   else {
+    // Juist zonder hulp: een korte bevestiging, en de motor gaat zelf verder (niet in de klas: daar kiest de leerkracht het
+    // tempo). De uitleg toont hij dan niet, tenzij de app dat vraagt (oordeel.lezen, OEFENING.naJuist = 'lezen').
+    const door = juist && !metTip && !klas && !(oordeel.lezen ?? OEFENING.naJuist === 'lezen');
     swVergrendel($('stage'));
-    toonFeedback(oordeel, juist, meldingen);
+    toonFeedback(oordeel, juist, meldingen, door);
     try { OEFENING.naAntwoord?.(item, respons, oordeel, { stage: $('stage'), paneel: $('paneel'), juist, el, klas, metTip }); } catch (e) { registreerFout(e.message); }
     meetOverloop();
+    if (door) swGaVerder(meldingen.length ? SW_WACHT_MELDING : SW_WACHT_JUIST);
   }
   meldAntwoord({ item: item.id, skills: [item.skill], correct: juist, score: oordeel.score, response: respons, expected: OEFENING.juistAntwoord(item), errorType: juist ? undefined : (oordeel.errorType ?? 'andere'), hints: metTip ? 1 : undefined, ms: tijd });
   sw.progress(state.stap, state.stap + Math.max(0, aantal() - state.nieuw) + state.terug.length);
@@ -1607,13 +1621,33 @@ function swFocusBediening() {
   el?.focus({ preventScroll: true });
 }
 
-function toonFeedback(oordeel, juist, meldingen) {
-  swFase('feedback');
+// Juist bij de eerste poging: na ms gaat de motor zelf naar de volgende vraag. Een klik, tik of toets gaat meteen verder,
+// en doet verder niets (ze komt niet bij de volgende vraag terecht). In de testmodi wacht hij niet: de bevestiging blijft.
+const SW_WACHT_JUIST = 1000, SW_WACHT_MELDING = 2200; // ms; met een melding (een nieuw niveau) wat langer, om te lezen
+function swGaVerder(ms) {
+  let gedaan = false, neer = false, t = 0, t2 = 0;
+  // een onzichtbare laag over alles: een klik op een vergrendelde knop komt anders nergens aan
+  const laag = document.createElement('div'); laag.className = 'sw-verder-laag'; laag.setAttribute('aria-hidden', 'true');
+  document.body.append(laag);
+  const stop = () => { gedaan = true; clearTimeout(t); clearTimeout(t2); removeEventListener('keydown', toets, true); laag.remove(); };
+  const ga = () => { if (gedaan) return; stop(); volgendeStap(); };
+  const toets = (e) => { if (e.repeat || ['Shift', 'Control', 'Alt', 'Meta', 'CapsLock'].includes(e.key)) return; e.preventDefault(); e.stopImmediatePropagation(); ga(); };
+  laag.addEventListener('pointerdown', (e) => { neer = true; e.preventDefault(); });
+  laag.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); if (neer) ga(); });
+  laag.addEventListener('pointerup', () => { if (neer) t2 = setTimeout(ga, 350); }); // geen klik (bv. een veeg): toch verder
+  addEventListener('keydown', toets, true);
+  if (!SHOT) t = setTimeout(ga, ms);
+  opruimers.push(stop);
+}
+// kort: juist bij de eerste poging, en de motor gaat zelf verder: enkel de titel ("Juist!") en een nieuw niveau, zonder knop.
+function toonFeedback(oordeel, juist, meldingen, kort = false) {
+  swFase(kort ? 'juist' : 'feedback');
   const p = $('paneel');
   const f = document.createElement('div');
-  f.className = `feedback is-eind ${juist ? 'is-goed' : 'is-fout'}`;
-  f.innerHTML = `<p class="titel">${oordeel.titel ?? (juist ? 'Juist!' : 'Nog niet')}</p><div class="tekst">${oordeel.uitleg ?? ''}</div>${meldingen.map((m) => `<p class="niveau">${m}</p>`).join('')}`;
+  f.className = `feedback is-eind ${juist ? 'is-goed' : 'is-fout'}${kort ? ' is-kort' : ''}`;
+  f.innerHTML = `<p class="titel">${oordeel.titel ?? (juist ? 'Juist!' : 'Nog niet')}</p>${kort ? '' : `<div class="tekst">${oordeel.uitleg ?? ''}</div>`}${meldingen.map((m) => `<p class="niveau">${m}</p>`).join('')}`;
   p.append(f);
+  if (kort) { meetOverloop(); return; }
   const b = document.createElement('button'); b.className = 'sw-button volgende'; b.type = 'button';
   b.textContent = state.nieuw >= aantal() && !state.terug.length ? 'Afronden' : 'Volgende';
   b.addEventListener('click', volgendeStap); p.append(b);
@@ -1681,7 +1715,11 @@ await Promise.all([swWachtOpStemmen(), swWachtOpLetters()]);
 
 if (SHOT === 'start') toonStart();
 else if (SHOT === 'voorbeeld' || SHOT === 'vraag') await startReeks();
-else if (SHOT === 'feedback' || SHOT === 'tweede') {
+else if (SHOT === 'juist') {
+  // juist bij de eerste poging: de korte bevestiging (in de testmodi gaat de motor niet zelf verder), of met lezen de feedback
+  await startReeks();
+  await swBeantwoord(state.huidig, OEFENING.juistAntwoord(state.huidig));
+} else if (SHOT === 'feedback' || SHOT === 'tweede') {
   // na een eerste fout antwoord: met een tip de tweede kans (de vraag opnieuw, met de tip en het vorige antwoord), anders de feedback
   await startReeks();
   await swBeantwoord(state.huidig, OEFENING.foutAntwoord(state.huidig));
