@@ -524,9 +524,10 @@ html[data-sw-reading='dyslexia'] .vraag, html[data-sw-reading='dyslexia'] .feedb
    juistAntwoord, foutAntwoord. Optioneel: eyebrow, keuzes (+label per groep),
    standaard, skillLabel, startBeeld, voorbeeld (→ {stage, html, na?(ctx)}),
    naAntwoord(item, respons, oordeel, {stage, paneel, ui, juist, el, klas}) voor app-eigen
-   reacties na het antwoord (oplossing tonen, knoppen verbergen), naTip (idem bij de tip),
+   reacties na het antwoord (oplossing tonen, knoppen verbergen), naTip (idem op de tweede
+   kans, met de tip), naJuist ('lezen': ook na een juist antwoord de uitleg, met Volgende),
    layout ('naast', 'gestapeld', 'podium', 'eigen'), vraagBoven, kop, mijlpalen,
-   eindeTekst, kiesSkill. Zie README.md.
+   eindeTekst, kiesSkill. Geef antwoord() altijd tekst. Zie README.md.
    Gebruik voor eigen CSS-klassen een app-prefix (bv. .bl-…) tegen botsingen.
    ============================================================================ */
 const VAARDIGHEID = { vergelijken: 'Vergelijken', ordenen: 'Ordenen', koppelen: 'Koppelen', sorteren: 'Sorteren', aantikken: 'Aantikken' };
