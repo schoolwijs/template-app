@@ -90,6 +90,7 @@ Elke component werkt met de muis, met een vinger en met het toetsenbord. Een com
 | `controleerKnop(el, tekst?)` | Een knop Controleer met status voor een eigen interactie: `const { knop, status } = ui.controleerKnop(paneel)`. Met `knop.disabled = true` is de knop weg en staat de status op zijn plaats: zeg daar wat ontbreekt. Is het antwoord volledig, zet dan `knop.disabled = false` en `status('')`. Schrijf geen "Klaar? Controleer.": de knop zegt genoeg. |
 | `scene3d(el, { achtergrond, draaien })` | Een 3D-scène met three.js. Zonder WebGL geeft ze `null`: toon dan een tekening in SVG. |
 | `luister(el, tekst, { taal, label })`, `spreek(tekst, taal)` | Een luisteroefening met de stem van de browser |
+| `kanSpreken(taal?)` | `true` als de browser een stem heeft voor die taal (standaard `OEFENING.taal`) en het geluid niet uit staat. Toon een eigen luidspreker enkel dan. |
 
 `verbind`, `sorteer`, `aantik`, `ordenen`, `invullen`, `schuif` en `stapper` hebben ook `alleenLezen: true`: dan tonen ze `start`, zonder Controleren, en reageren ze niet. Gebruik dat in een uitgewerkt voorbeeld, in `voorbeeld(…).na`.
 

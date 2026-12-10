@@ -1001,6 +1001,9 @@ const ui = {
     return w;
   },
   spreek: swSpreek,
+  // Kan de app hier spreken? true als de browser een stem heeft voor de taal (standaard OEFENING.taal) en het geluid niet
+  // uit staat. Toon zo een eigen luidspreker of luisteroefening enkel als ze werkt.
+  kanSpreken: (taal = OEFENING.taal ?? 'nl-BE') => swKanSpreken(taal),
   // Meerkeuze: tegels, kiesbaar met klik of toets 1–9. Een optie is tekst of {value, label} (label mag HTML zijn).
   // start: de foute keuze van de eerste poging (geef vorige mee bij de tweede kans). Die tegel krijgt een ✗ en is niet
   // meer te kiezen.
