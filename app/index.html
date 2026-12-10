@@ -362,6 +362,8 @@ main.app:where([data-layout='podium']) #start .beeld { background: var(--app-sce
 /* na het laatste antwoord reageert het beeld niet meer, tot de volgende vraag (een canvas, bv. 3D, blijft draaibaar) */
 .stage.is-vergrendeld * { pointer-events: none; }
 .stage.is-vergrendeld canvas { pointer-events: auto; }
+/* een element met .sw-blijft-actief (bv. een knop om het geluid opnieuw af te spelen) blijft bruikbaar */
+.stage.is-vergrendeld :is(.sw-blijft-actief, .sw-blijft-actief *) { pointer-events: auto; }
 /* alleen lezen (een uitgewerkt voorbeeld): je ziet de bediening, maar ze reageert niet */
 .is-alleen-lezen { pointer-events: none; }
 .is-alleen-lezen :is(.knoop, .kaart, .stuk, .vak, .bak, .invul-vak) { cursor: default; }
@@ -1610,12 +1612,14 @@ function stats() {
 }
 
 // Na het laatste antwoord reageert het beeld niet meer, tot de volgende vraag (niet bij de tip: de tweede kans komt nog).
-// Een <canvas> (3D, een grafiek) blijft wel draaibaar. Moet iets op het beeld bruikbaar blijven, haal dan in naAntwoord
-// de klasse weg: stage.classList.remove('is-vergrendeld').
+// Een <canvas> (3D, een grafiek) blijft wel draaibaar, en een element met de klasse sw-blijft-actief (bv. een knop om
+// opnieuw af te spelen) ook. Moet het hele beeld bruikbaar blijven, haal dan in naAntwoord de klasse weg:
+// stage.classList.remove('is-vergrendeld').
 function swVergrendel(stage) {
   stage.classList.add('is-vergrendeld');
-  stage.querySelectorAll('button, input, select, textarea').forEach((x) => { x.disabled = true; });
-  stage.querySelectorAll('[tabindex]').forEach((x) => { x.tabIndex = -1; });
+  const blijft = (x) => x.closest('.sw-blijft-actief');
+  stage.querySelectorAll('button, input, select, textarea').forEach((x) => { if (!blijft(x)) x.disabled = true; });
+  stage.querySelectorAll('[tabindex]').forEach((x) => { if (!blijft(x)) x.tabIndex = -1; });
 }
 // Een eerste fout met een tip: de vraag blijft staan, met de tip eronder en het vorige antwoord als start (de tweede kans).
 // De leerling antwoordt gewoon opnieuw, zonder klik op "Probeer opnieuw". naTip krijgt die nieuwe vraag, bv. om het foute
