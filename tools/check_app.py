@@ -28,7 +28,8 @@ Dynamisch (headless Chrome, uit te schakelen met --statisch):
   Elk probleem eindigt met de query om het na te spelen: [shot=…&skill=…&niveau=…&item=…], te gebruiken met
   node tools/browser_check.mjs --foto app/index.html "<query>" <formaat> uit.png
 
-Exitcode 0 = alles groen, 1 = minstens één fout. Waarschuwingen laten de exitcode ongemoeid.
+Exitcode 0 = alles groen, 1 = minstens één fout, 2 = een onbekende optie of een pad dat niet bestaat (de checker
+test dan niets). Waarschuwingen laten de exitcode ongemoeid.
 """
 
 from __future__ import annotations
@@ -515,8 +516,24 @@ def vind_apps(paden: list[pathlib.Path]) -> list[pathlib.Path]:
     return apps
 
 
+def controleer_paden(ap: argparse.ArgumentParser, paden: list[pathlib.Path]):
+    """Een onbekende optie of een pad dat niet bestaat is een fout, geen app-map. Zo test de checker nooit stil
+    iets anders dan gevraagd: zsh geeft "--lees large" uit een variabele door als één woord."""
+    for p in paden:
+        s = str(p)
+        if s.startswith("-"):
+            hint = (" Een optie en haar waarde kwamen als één woord binnen: schrijf ze los (--lees large),"
+                    " of zet ze in zsh in een array: opties=(--lees large); check_app.py $opties app") if " " in s else ""
+            ap.error(f"onbekende optie '{s}'.{hint}")
+        if not p.exists():
+            ap.error(f"'{s}' bestaat niet. Geef een app-map (met schoolwijs.json) of een map met apps.")
+        if not vind_apps([p]):
+            ap.error(f"geen app in '{s}': er staat geen schoolwijs.json in of onder die map.")
+
+
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter,
+                                 allow_abbrev=False)
     ap.add_argument("paden", nargs="+", type=pathlib.Path)
     ap.add_argument("--statisch", action="store_true", help="alleen statische controles (geen Chrome)")
     ap.add_argument("--geen-schermafdruk", action="store_true", help="schermafdruk.png niet (over)schrijven")
@@ -524,7 +541,7 @@ def main() -> int:
     ap.add_argument("--geluid-uit", action="store_true", help="test zonder geluid, zoals de voorkeur sound: false")
     ap.add_argument("--set", action="append", default=[], metavar="K=V",
                     help="instelling voor elke meting, als &set.K=V (herhaalbaar), bv. --set stroom=b")
-    ap.add_argument("--layout", metavar="NAAM", help="lay-out voor elke meting, als &layout=NAAM (naast, gestapeld, podium of eigen)")
+    ap.add_argument("--layout", choices=["naast", "gestapeld", "podium", "eigen"], help="lay-out voor elke meting, als &layout=<naam>")
     ap.add_argument("--items", type=pathlib.Path, metavar="BESTAND",
                     help="per regel een item-id: test die items ook als vraag, feedback en uitleg op de 5 formaten")
     ap.add_argument("--alle", action="store_true", help="toon alle problemen van de matrix, niet enkel de eerste 12")
@@ -532,12 +549,10 @@ def main() -> int:
     for kv in args.set:
         if not re.fullmatch(r"[A-Za-z0-9_-]+=.*", kv):
             ap.error(f"--set verwacht K=V, niet '{kv}'")
-    if args.layout and not re.fullmatch(r"[a-z0-9-]+", args.layout):
-        ap.error(f"--layout: '{args.layout}' is geen naam zoals naast, gestapeld, podium of eigen")
+    if args.items and not args.items.is_file():
+        ap.error(f"--items: '{args.items}' bestaat niet")
+    controleer_paden(ap, args.paden)
     apps = vind_apps(args.paden)
-    if not apps:
-        print("Geen apps gevonden (map met schoolwijs.json).")
-        return 1
     ids: dict[str, pathlib.Path] = {}
     rood = 0
     for app in apps:

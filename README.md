@@ -213,6 +213,8 @@ Achter elk probleem staat de query om het na te spelen, zoals `[shot=feedback&sk
 | `--alle` | toont alle problemen, niet enkel de eerste 12 |
 | `--statisch` | slaat Chrome over |
 
+Een onbekende optie, een map die niet bestaat of een map zonder `schoolwijs.json` geeft een fout, en de checker stopt (exitcode 2). Schrijf een optie en haar waarde als twee woorden: in zsh geeft `"--lees large"` uit een variabele één woord door.
+
 Met `--lees`, `--geluid-uit`, `--set` of `--layout` komen de schermafdrukken in een eigen map, zoals `.check-large/`, en blijft `schermafdruk.png` zoals hij was.
 
 De test gebruikt één Chrome en meet 4 schermen tegelijk. Kies een ander aantal met `SW_PARALLEL`, bv. `SW_PARALLEL=2`. Elk scherm wordt opnieuw geladen, met lege storage.
