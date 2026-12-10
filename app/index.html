@@ -173,6 +173,25 @@ html[data-sw-reduced-motion='true'] *, html[data-sw-reduced-motion='true'] *::be
 }
 html[data-sw-reading='dyslexia'] { --app-font: var(--sw-font-body); --app-font-kop: var(--sw-font-display); }
 body { background: var(--app-achtergrond); color: var(--app-inkt); font-family: var(--app-font); }
+/* De maten die bepalen of een scherm past, beslist de motor zelf. In Schoolwijs laadt de speler theme.css, met andere
+   maten dan de terugval in deel 1 die de checker ziet: een grotere titel, hogere tegels en knoppen, meer ruimte in een
+   kaart en ruimere regels. Daardoor paste een startscherm in de checker en niet in Schoolwijs. Hier zijn die maten voor
+   beide gelijk (die van deel 1); de kleuren en de letters blijven van theme.css. Een lager scherm (deel 2) blijft
+   compacter. */
+body { line-height: 1.45; }
+.sw-title { margin: .15em 0 .25em; line-height: 1.1; }
+.sw-button { line-height: 1; }
+.sw-tile { line-height: 1.15; }
+.sw-pill { padding: .3rem .8rem; line-height: 1.2; }
+.sw-input { padding: .65rem .9rem; font-size: 1.35rem; line-height: 1.2; }
+@media (min-height: 641px) {
+  .sw-title { font-size: clamp(1.4rem, 3.2vw, 2.2rem); }
+  .sw-button { min-height: 3rem; padding: .8rem 1.4rem; }
+  .sw-tile { min-height: 3.5rem; padding: .6rem 1rem; font-size: 1.2rem; }
+}
+@media (min-width: 800px) and (min-height: 641px) { .sw-card { padding: 1.25rem; } }
+/* het digibord is 1,5×, ook met de leesvoorkeur groot (theme.css zet groot altijd op 1,25×) */
+@media (min-width: 1600px) and (min-height: 800px) { html, html[data-sw-reading='large'] { font-size: 150%; } }
 .sw-card { background: var(--app-kaart); border-color: var(--app-rand); border-radius: var(--app-hoek); box-shadow: var(--app-schaduw); }
 .sw-eyebrow { color: var(--app-accent); font-family: var(--app-font-kop); }
 .sw-title { color: var(--app-inkt); font-family: var(--app-font-kop); }
