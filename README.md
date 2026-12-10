@@ -69,7 +69,7 @@ Begin een eigen naam in deel 3 niet met `sw`. Gebruik ook geen `$`, `html`, `ui`
 
 ### Componenten (`ui.`)
 
-Elke component werkt met de muis, met een vinger en met het toetsenbord. Een component met een knop Controleren zegt in een status naast de knop wat nog ontbreekt. Tikt de leerling te vroeg op Controleren, dan licht die status op. `knopIn` is de plaats van Controleren, meestal `paneel`. `start` toont een eerder antwoord: geef bij de tweede kans `vorige` mee.
+Elke component werkt met de muis, met een vinger en met het toetsenbord. Een component met een knop Controleer toont die knop pas als het antwoord volledig is. Tot dan staat op die plaats een status die zegt wat nog ontbreekt, zoals "Nog 2 kaarten te leggen". De rij houdt de hoogte van de knop, zodat niets verspringt. `knopIn` is de plaats van Controleren, meestal `paneel`. `start` toont een eerder antwoord: geef bij de tweede kans `vorige` mee.
 
 | Component | Gebruik |
 | - | - |
@@ -77,7 +77,7 @@ Elke component werkt met de muis, met een vinger en met het toetsenbord. Een com
 | `opdracht(stage, tekst)` | Een korte opdracht op het beeld: wat de leerling doet |
 | `keuzes(el, opties, kies, { start }?)` | Meerkeuze, ook met de toetsen 1 tot 9. Met `start` krijgt de vorige keuze een stippellijn. |
 | `invoer(el, { label, inputmode, placeholder }, kies)` | Een open antwoord |
-| `aantik(el, { stukken, klaar, min, meervoud, knopIn, start })` | Stukken aantikken |
+| `aantik(el, { stukken, klaar, min, aantal, meervoud, knopIn, start })` | Stukken aantikken. Controleer verschijnt vanaf `min` stukken (standaard 1). De status telt: "2 aangetikt". Geef je `aantal` (hoeveel er te vinden zijn), dan zegt ze "Nog 1 te vinden". |
 | `verbind(el, { links, rechts, klaar, knopIn, start })` | Verbinden met een lijn, of eerst links en dan rechts tikken. Een element is `{ id, html, label? }`: `label` is wat een schermlezer zegt, bv. bij een tekening. |
 | `sorteer(el, { kaarten, bakken, klaar, knopIn, start, rijen, pas })` | Kaarten in bakken sorteren. Met `rijen: true` staan de bakken op een gsm onder elkaar, de naam links en de kaarten rechts: dat werkt beter dan drie smalle kolommen. Past het geheel niet, dan wordt het kleiner, zoals met `pasIn`, maar de letters niet kleiner dan 0,85 rem. Met `pas: false` zet je dat uit. |
 | `ordenen(el, kaarten, klaar, { start, knopIn })` | Een volgorde leggen |
@@ -86,7 +86,7 @@ Elke component werkt met de muis, met een vinger en met het toetsenbord. Een com
 | `stapper(el, { waarde, min, max, stap, label, eenheid, typen, klaar, knopIn, start })` | Een getal kiezen met − en +, of typen (met `typen: true`, ook met een komma) |
 | `pasIn(el, { minLetter })` | Laat `el` passen in het beeld: past het niet, dan maakt de motor eerst de witruimte in `el` kleiner (`gap` en `padding`, tot 30 %), en pas dan `el` zelf. Hij past opnieuw als het scherm draait, als de feedback eronder komt en als de inhoud van `el` verandert. Tekst wordt nooit kleiner dan `minLetter` rem (standaard 0,85); enkel zichtbare tekst telt. Met `letters: '.kaart, .bak-titel'` tellen enkel die elementen voor die ondergrens. |
 | `sleep(container, { bron, doel, plaats })` | Een eigen sleepoefening, met interact.js |
-| `controleerKnop(el, tekst?)` | Een knop Controleren met status voor een eigen interactie: `const { knop, status } = ui.controleerKnop(paneel)` |
+| `controleerKnop(el, tekst?)` | Een knop Controleer met status voor een eigen interactie: `const { knop, status } = ui.controleerKnop(paneel)`. Met `knop.disabled = true` is de knop weg en staat de status op zijn plaats: zeg daar wat ontbreekt. Is het antwoord volledig, zet dan `knop.disabled = false` en `status('')`. Schrijf geen "Klaar? Controleer.": de knop zegt genoeg. |
 | `scene3d(el, { achtergrond, draaien })` | Een 3D-scène met three.js. Zonder WebGL geeft ze `null`: toon dan een tekening in SVG. |
 | `luister(el, tekst, { taal, label })`, `spreek(tekst, taal)` | Een luisteroefening met de stem van de browser |
 
@@ -171,7 +171,7 @@ Zet deze variabelen op `:root` in blok 2b. Wat je weglaat, blijft de stijl van S
 - Na het laatste antwoord reageert het beeld niet meer, tot de volgende vraag (bij de tip wel, voor de tweede kans). Een `<canvas>`, bv. 3D, blijft draaibaar. Moet iets anders op het beeld bruikbaar blijven, haal dan in `naAntwoord` de klasse weg: `stage.classList.remove('is-vergrendeld')`.
 - De tip na een eerste fout is `.feedback.is-tip`, de feedback na het laatste antwoord `.feedback.is-eind`.
 - Voorlezen en `ui.luister` gebruiken een stem voor de taal (`nl-BE`, anders een andere `nl`-stem). Is er geen stem, of staat het geluid uit, dan toont de motor geen luidspreker en toont `ui.luister` de tekst.
-- Controleer staat rechtsonder, waar daarna ook Probeer opnieuw en Volgende komen. Kan het nog niet, dan is de knop omlijnd en zegt de status ernaast wat ontbreekt.
+- Controleer staat rechtsonder, waar daarna ook Probeer opnieuw en Volgende komen. Zolang het antwoord niet volledig is, staat er geen knop maar een status die zegt wat ontbreekt.
 - De focusring is dun en in de accentkleur, en verschijnt enkel als de leerling het toetsenbord gebruikt.
 - Op een gsm verdwijnt na het antwoord de uitleg onder de vraag (`.vraag-sub`), zodat de feedback past. Het startscherm is er compacter, zodat twee groepen keuzes en Start passen.
 - Eigen letters, zoals een OFL-font in `vendor/`, laadt de motor bij de start. Hij wacht er hoogstens 1,5 s op voor hij meet of alles past, en meet opnieuw als er later nog letters binnenkomen. Een eigen wachtlus op `document.fonts` in deel 3 is niet nodig.

@@ -275,13 +275,13 @@ main.app:where([data-layout='podium']) #start .beeld { background: var(--app-sce
 .opdracht svg { flex: none; width: 1.2em; height: 1.2em; color: var(--app-accent); }
 .stage .opdracht + * { flex: 1 1 auto; min-height: 0; }
 
-/* Controleer met een status ernaast ("Nog 2 te verbinden"). Nog niet klaar: aria-disabled, omlijnd (vaal leek "kapot");
-   een klik laat de status oplichten. De knop staat rechts, de status er vlak voor, ook op een gsm. */
-.controleer-rij { display: flex; flex-direction: row-reverse; justify-content: flex-start; align-items: center; gap: .6rem; }
+/* Controleer met een status. Zolang het antwoord niet volledig is, is er geen knop (een dode knop leek "kapot"): op zijn
+   plaats staat de status, die zegt wat nog ontbreekt ("Nog 2 te verbinden"). Is het antwoord volledig, dan verschijnt de
+   knop daar, met de status (bv. "2 aangetikt") ernaast. De rij houdt de hoogte van de knop: niets verspringt. */
+.controleer-rij { display: flex; flex-flow: row wrap; justify-content: flex-start; align-items: center; gap: .3rem .6rem; min-height: 3rem; }
 .controleer-rij .sw-button { flex: none; }
-.controleer-rij .status { flex: 0 1 auto; min-width: 0; margin: 0; padding: .15rem .4rem; border-radius: .5rem; text-align: right; color: var(--app-inkt); font: 700 .92rem/1.25 var(--app-font); }
-.controleer-rij .status.is-flits { background: var(--sw-gold-soft); color: var(--sw-gold-ink); box-shadow: 0 0 0 2px var(--sw-gold); }
-.controleer-rij .sw-button:is(:disabled, [aria-disabled='true']) { opacity: 1; background: var(--app-kaart); color: var(--app-gedempt); box-shadow: inset 0 0 0 2px var(--app-rand); cursor: not-allowed; }
+.controleer-rij .sw-button:is(:disabled, [aria-disabled='true']) { display: none; }
+.controleer-rij .status { flex: 0 1 auto; min-width: 0; margin: 0; text-align: left; color: var(--app-inkt); font: 700 .92rem/1.25 var(--app-font); }
 
 /* verbinden: tik links en dan rechts, of sleep een lijn */
 .verbind { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(2.5rem, .5fr) minmax(0, 1fr); width: 100%; align-content: center; }
@@ -380,6 +380,7 @@ html[data-sw-reading='dyslexia'] body { letter-spacing: .03em; word-spacing: .14
 /* na het antwoord is de opdracht niet meer nodig: meer plaats voor het resultaat */
 #oefen:has(.feedback) .stage > .opdracht, #oefen:has(.feedback) .controleer-rij, #oefen:has(.feedback) .tip-kader, #oefen:has(.feedback) .bron-bak:empty { display: none; }
 /* compacter op kleine schermen */
+@media (max-height: 640px) { .controleer-rij { min-height: 2.75rem; } }
 @media (max-width: 799px), (max-height: 640px) {
   .verbind .kolom { gap: .35rem; }
   .verbind .knoop { min-height: 2.4rem; padding: .25rem .6rem; font-size: 1rem; }
@@ -919,23 +920,17 @@ const swGetal = (x, dec = 2, teken = false) => new Intl.NumberFormat('nl-BE', { 
 const swDecimalen = (x) => (String(x).split('.')[1] ?? '').length;
 // Alleen lezen (een uitgewerkt voorbeeld): de bediening is te zien, maar reageert niet en staat niet in de tabvolgorde.
 function swAlleenLezen(w) { w.classList.add('is-alleen-lezen'); w.querySelectorAll('button, input, [tabindex]').forEach((x) => { x.tabIndex = -1; }); }
-// Controleer-knop met een status die zegt wat er nog ontbreekt ("Nog 2 te verbinden"). Is het nog niet klaar, dan is de
-// knop aria-disabled: hij blijft aanklikbaar, en een klik laat de status oplichten (een vale knop leek "kapot").
-// knop.disabled = true/false werkt zoals bij een gewone knop.
+// Controleer-knop met een status die zegt wat er nog ontbreekt ("Nog 2 te verbinden"). Zolang knop.disabled true is, is de
+// knop weg en staat de status op zijn plaats; is het antwoord volledig, zet dan knop.disabled = false en de status op ''
+// (of een neutrale telling, zoals "2 aangetikt"). knop.disabled werkt zoals bij een gewone knop.
 function swControleerKnop(waar, tekst = 'Controleer') {
   const rij = document.createElement('div'); rij.className = 'controleer-rij';
   rij.innerHTML = `<button class="sw-button" type="button" aria-disabled="true">${tekst}</button><p class="status" aria-live="polite"></p>`;
   waar.append(rij);
   const knop = rij.querySelector('button'), st = rij.querySelector('.status');
   Object.defineProperty(knop, 'disabled', { configurable: true, get: () => knop.getAttribute('aria-disabled') === 'true', set: (v) => knop.setAttribute('aria-disabled', String(Boolean(v))) });
-  let flits = 0;
-  knop.addEventListener('click', (e) => {
-    if (!knop.disabled) return;
-    e.preventDefault(); e.stopImmediatePropagation();
-    if (!st.textContent) return;
-    st.classList.add('is-flits'); clearTimeout(flits); flits = setTimeout(() => st.classList.remove('is-flits'), 1200);
-    st.textContent = st.textContent.endsWith('​') ? st.textContent.slice(0, -1) : `${st.textContent}​`; // een schermlezer leest ze opnieuw
-  }, true);
+  // een klik op een knop die (nog) niet mag, telt niet (bv. knop.click() uit code)
+  knop.addEventListener('click', (e) => { if (knop.disabled) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
   return { knop, status: (t) => { st.textContent = t ?? ''; } };
 }
 const swGeenKnop = { knop: null, status: () => {} };
@@ -1046,7 +1041,7 @@ const ui = {
       if (!knop) return;
       const open = vakken.filter((v) => !v.querySelector('.kaart')).length;
       knop.disabled = vast || open > 0;
-      status(vast ? '' : open ? `Nog ${open} ${open === 1 ? 'kaart' : 'kaarten'} te leggen` : 'Klaar? Controleer.');
+      status(vast || !open ? '' : `Nog ${open} ${open === 1 ? 'kaart' : 'kaarten'} te leggen`);
     };
     ui.sleep(w, {
       plaats(b, d) {
@@ -1086,7 +1081,7 @@ const ui = {
       const rechtsBezet = new Set(paren.values());
       w.querySelectorAll('.knoop').forEach((k) => k.classList.toggle('is-verbonden', k.dataset.kant === 'links' ? paren.has(k.dataset.id) : rechtsBezet.has(k.dataset.id)));
       const open = links.length - paren.size;
-      if (knop) { knop.disabled = vast || open > 0; status(vast ? '' : open > 0 ? `Nog ${open} te verbinden` : 'Klaar? Controleer.'); }
+      if (knop) { knop.disabled = vast || open > 0; status(vast || open <= 0 ? '' : `Nog ${open} te verbinden`); }
     };
     const maakLos = (k) => { if (k.dataset.kant === 'links') paren.delete(k.dataset.id); else for (const [a, b] of paren) if (b === k.dataset.id) paren.delete(a); };
     const koppel = (a, b) => { const [l, r] = a.dataset.kant === 'links' ? [a, b] : [b, a]; maakLos(l); maakLos(r); paren.set(l.dataset.id, r.dataset.id); };
@@ -1134,7 +1129,7 @@ const ui = {
     el.append(w);
     const { knop, status } = alleenLezen ? swGeenKnop : swControleerKnop(knopIn, knopTekst);
     let vast = alleenLezen, passer = null;
-    const tel = () => { passer?.pas(); if (!knop) return; const open = w.querySelectorAll('.bron-bak .kaart').length; knop.disabled = vast || open > 0; status(vast ? '' : open ? `Nog ${open} te sorteren` : 'Klaar? Controleer.'); };
+    const tel = () => { passer?.pas(); if (!knop) return; const open = w.querySelectorAll('.bron-bak .kaart').length; knop.disabled = vast || open > 0; status(vast || !open ? '' : `Nog ${open} te sorteren`); };
     ui.sleep(w, { plaats(b, d) { if (vast) return; const bak = d.closest('.bak'); (bak ? bak.querySelector('.bak-inhoud') : w.querySelector('.bron-bak')).append(b); tel(); } });
     for (const [k, b] of Object.entries(start ?? {})) { const kaart = w.querySelector(`.kaart[data-id="${CSS.escape(k)}"]`), bak = w.querySelector(`.bak[data-id="${CSS.escape(b)}"] .bak-inhoud`); if (kaart && bak) bak.append(kaart); }
     if (pas) passer = ui.pasIn(w, { letters: '.kaart, .bak-titel' });
@@ -1144,14 +1139,20 @@ const ui = {
     return { markeer(isJuist) { w.querySelectorAll('.bak .kaart').forEach((k) => k.classList.add(isJuist(k.dataset.id, k.closest('.bak').dataset.id) ? 'markeer-goed' : 'markeer-fout')); } };
   },
   // Aantikken: tik woorden, getallen of stukken aan (nog eens tikken = weg). klaar(ids) krijgt de gekozen id's.
-  aantik(el, { stukken, klaar, min = 1, meervoud = true, knopIn = el, knopTekst = 'Controleer', start = [], alleenLezen = false }) {
+  // De status telt neutraal ("2 aangetikt"). Met aantal (hoeveel er te vinden zijn) zegt ze "Nog 1 te vinden".
+  aantik(el, { stukken, klaar, min = 1, aantal = null, meervoud = true, knopIn = el, knopTekst = 'Controleer', start = [], alleenLezen = false }) {
     const w = document.createElement('div'); w.className = 'aantik'; w.setAttribute('role', 'group');
     w.innerHTML = stukken.map((x) => `<button type="button" class="stuk" aria-pressed="${(start ?? []).includes(x.id)}" data-id="${x.id}">${x.html}</button>`).join('');
     el.append(w);
     const { knop, status } = alleenLezen ? swGeenKnop : swControleerKnop(knopIn, knopTekst);
     let vast = alleenLezen;
     const gekozen = () => [...w.querySelectorAll('.stuk[aria-pressed="true"]')].map((b) => b.dataset.id);
-    const tel = () => { if (!knop) return; const n = gekozen().length; knop.disabled = vast || n < min; status(vast ? '' : n < min ? (min === 1 ? 'Tik eerst iets aan.' : `Tik er minstens ${min} aan.`) : 'Klaar? Controleer.'); };
+    const tel = () => {
+      if (!knop) return;
+      const n = gekozen().length;
+      knop.disabled = vast || n < min;
+      status(vast ? '' : aantal != null && n < aantal ? `Nog ${aantal - n} te vinden` : n < min ? (min === 1 ? 'Tik eerst iets aan.' : `Tik er minstens ${min} aan.`) : `${n} aangetikt`);
+    };
     w.addEventListener('click', (e) => {
       const b = e.target.closest('.stuk'); if (!b || vast) return;
       const aan = b.getAttribute('aria-pressed') !== 'true';
@@ -1186,7 +1187,7 @@ const ui = {
       if (!knop) return;
       const leeg = vakken.filter((v) => !kaartIn(v)).length;
       knop.disabled = vast || leeg > 0;
-      status(vast ? '' : leeg ? `Nog ${leeg} ${leeg === 1 ? 'vak' : 'vakken'} leeg` : 'Klaar? Controleer.');
+      status(vast || !leeg ? '' : `Nog ${leeg} ${leeg === 1 ? 'vak' : 'vakken'} leeg`);
     };
     const zetIn = (k, vak) => {
       if (k.dataset.meermaals != null && k.dataset.kopie == null) { k = k.cloneNode(true); k.dataset.kopie = ''; k.classList.remove('is-gekozen', 'sleept'); k.style.transform = ''; k.dataset.x = k.dataset.y = 0; }
@@ -1222,7 +1223,7 @@ const ui = {
       const p = f(lees()) * 100, z = nul ? f(0) * 100 : 0;
       w.style.setProperty('--van', `${Math.min(p, z)}%`); w.style.setProperty('--tot', `${Math.max(p, z)}%`);
       toon.textContent = tekst(lees()); inp.setAttribute('aria-valuetext', tekst(lees()));
-      if (knop) { knop.disabled = vast || !aangeraakt; status(vast ? '' : aangeraakt ? 'Klaar? Controleer.' : 'Schuif de knop naar je antwoord.'); }
+      if (knop) { knop.disabled = vast || !aangeraakt; status(vast || aangeraakt ? '' : 'Schuif de knop naar je antwoord.'); }
     };
     inp.addEventListener('input', () => { if (vast) return; aangeraakt = true; zet(); });
     zet();
@@ -1253,7 +1254,7 @@ const ui = {
     const toon = () => {
       inp.value = swGetal(v, 6); inp.setAttribute('aria-valuenow', String(v)); inp.setAttribute('aria-valuetext', `${swGetal(v, 6)}${eenheid ? ` ${eenheid}` : ''}`);
       minK.disabled = vast || v - stap < min - 1e-9; plusK.disabled = vast || v + stap > max + 1e-9;
-      if (knop) { knop.disabled = vast || !aangeraakt; status(vast ? '' : aangeraakt ? 'Klaar? Controleer.' : `Tik op − of +${typen ? ', of typ het getal' : ''}.`); }
+      if (knop) { knop.disabled = vast || !aangeraakt; status(vast || aangeraakt ? '' : `Tik op − of +${typen ? ', of typ het getal' : ''}.`); }
     };
     const stapNaar = (d) => { if (vast) return; v = Math.min(max, Math.max(min, rond(v + d * stap))); aangeraakt = true; toon(); };
     const lees = () => { const x = Number(inp.value.replace(/\s/g, '').replace(/[−–]/g, '-').replace(',', '.')); if (inp.value.trim() && Number.isFinite(x)) { v = Math.min(max, Math.max(min, x)); aangeraakt = true; } toon(); };
@@ -1264,7 +1265,7 @@ const ui = {
     });
     if (typen) {
       inp.addEventListener('change', lees);
-      inp.addEventListener('input', () => { if (vast || !knop || !inp.value.trim()) return; aangeraakt = true; knop.disabled = false; status('Klaar? Controleer.'); });
+      inp.addEventListener('input', () => { if (vast || !knop || !inp.value.trim()) return; aangeraakt = true; knop.disabled = false; status(''); });
     }
     toon();
     knop?.addEventListener('click', () => { if (typen) lees(); vast = true; inp.readOnly = true; toon(); klaar(v); });
