@@ -9,17 +9,29 @@ Geef je een hogere map op, dan worden alle schoolwijs.json eronder gecontroleerd
 De schermafdrukken komen in .check/ naast de app-map.
 
 Statisch: manifest, sleutels (sw-sleutels-blok == manifest), verboden API's, externe bronnen,
-cover.svg, bestandstypes en -groottes. Of een doelcode in de doelencatalogus staat, controleert
-check.mjs van Schoolwijs (zie README.md).
+URL's die geladen of geopend worden (een regel met sw-tekst-url slaat die over), cover.svg,
+bestandstypes en -groottes. Of een doelcode in de doelencatalogus staat, controleert check.mjs
+van Schoolwijs (zie README.md).
 Dynamisch (headless Chrome, uit te schakelen met --statisch):
-  - ?shot=start|voorbeeld|vraag|feedback op 1920×870, 1366×550, 1024×610, 768×870 en 390×670
+  - ?shot=start|voorbeeld|vraag|juist|feedback|uitleg op 1920×870, 1366×550, 1024×610, 768×870 en 390×670 (feedback: na een
+    eerste fout; met een tip is dat de tweede kans, de vraag opnieuw met de tip en het vorige antwoord)
     (exacte viewport via het DevTools-protocol, zie browser_check.mjs; vereist node ≥ 22):
-    geen overloop, geen afgeknipte tekst/knoppen, geen JS- of consolefouten
+    geen overloop, geen afgeknipte tekst/knoppen, geen kaart of knop die buiten haar container valt of een
+    andere bedekt, geen JS- of consolefouten; per lay-out (data-layout): gestapeld = beeld ≥ 28 % van de
+    hoogte, podium = beeld en paneel overlappen niet; geen groot leeg vlak in #oefen (een lege wand van ≥ 25 %
+    van de breedte en ≥ 50 % van de hoogte, of ≥ 40 % van het vlak)
   - ?shot=autoplay: de hele reeks automatisch spelen; complete precies één keer
   - schermafdrukken van ?shot=feedback op alle formaten in <vakmap>/.check/
   - <vakmap>/schermafdruk.png = feedback op 1366×550 (voor de notitie; --geen-schermafdruk om over te slaan)
+  - --lees large|dyslexia en --geluid-uit: dezelfde test met die voorkeur van de leerling (in .check-<voorkeur>/)
+  - --set k=v (herhaalbaar) en --layout <naam>: elke meting met &set.k=v en &layout=<naam> (in .check-…/)
+  - --items <bestand>: per regel een item-id; elk item ook als vraag, juist, feedback en uitleg op de 5 formaten
+  - --alle: alle problemen van de matrix, niet enkel de eerste 12
+  Elk probleem eindigt met de query om het na te spelen: [shot=…&skill=…&niveau=…&item=…], te gebruiken met
+  node tools/browser_check.mjs --foto app/index.html "<query>" <formaat> uit.png
 
-Exitcode 0 = alles groen, 1 = minstens één fout. Waarschuwingen laten de exitcode ongemoeid.
+Exitcode 0 = alles groen, 1 = minstens één fout, 2 = een onbekende optie of een pad dat niet bestaat (de checker
+test dan niets). Waarschuwingen laten de exitcode ongemoeid.
 """
 
 from __future__ import annotations
@@ -33,6 +45,7 @@ import re
 import shutil
 import subprocess
 import sys
+import urllib.parse
 
 CHROME = os.environ.get("CHROME_BIN", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
 FORMATEN = [(1920, 870, "digibord"), (1366, 550, "chromebook"), (1024, 610, "ipad-liggend"), (768, 870, "ipad-staand"), (390, 670, "gsm")]
@@ -223,6 +236,40 @@ def toegelaten_url(u: str) -> bool:
     return True  # relatief
 
 
+# Een URL telt enkel als de app ze laadt of opent: ze staat vlak na een van deze stukken code.
+_LAADT = "|".join([
+    r"""(?<![\w-])(?:src|href|srcset|poster|data|action|formaction|background)\s*[=:]\s*\\?["'`]?""",  # attribuut of eigenschap
+    r"""\bsetAttribute\(\s*["'](?:src|href|srcset|poster|data|action)["']\s*,\s*["'`]""",
+    r"""\burl\(\s*\\?["']?""",  # CSS
+    r"""\bfetch\([^)]*?["'`]""",
+    r"""\bimport\s*\([^)]*?["'`]""", r"""\bimport\b[^;'"`]*?\bfrom\s*["'`]""", r"""\bimport\s*["'`]""", r"""@import\s+(?:url\(\s*)?["']?""",
+    r"""\bnew\s+(?:URL|Request|Audio|Image|EventSource|WebSocket|Worker|SharedWorker)\([^)]*?["'`]""",
+    r"""\.open\(\s*["'`][A-Za-z]+["'`]\s*,\s*["'`]""",  # XMLHttpRequest.open('GET', …)
+    r"""\b(?:sendBeacon|importScripts)\(\s*["'`]""",
+    r"""\blocation(?:\.href)?\s*=\s*["'`]""", r"""\blocation\.(?:assign|replace)\(\s*["'`]""", r"""\bopen\(\s*["'`]""",
+    r"""<(?:link|script)\b[^>]*""",  # binnen een <link>- of <script>-tag
+])
+LAADT = re.compile(rf"(?:{_LAADT})\s*$")
+URL = re.compile(r"(?:https?|wss?)://[^\s'\"`<>)]+")
+
+
+def geladen_urls(tekst: str) -> list[tuple[int, str]]:
+    """De URL's die geladen of geopend worden (src=, href=, url(), fetch(), import, new URL(), XMLHttpRequest,
+    location, <link>, <script> …), met hun regelnummer. Een regel met sw-tekst-url slaat de controle over."""
+    gevonden = []
+    for nr, regel in enumerate(tekst.splitlines(), 1):
+        if "sw-tekst-url" in regel:
+            continue
+        for m in URL.finditer(regel):
+            u = m.group(0)
+            if u.startswith(("http://www.w3.org/", "https://www.w3.org/")):
+                continue
+            voor = regel[max(0, m.start() - 200):m.start()]
+            if LAADT.search(voor) or "XMLHttpRequest" in regel:
+                gevonden.append((nr, u))
+    return gevonden
+
+
 def controleer_html(app: pathlib.Path, m: dict | None, r: Rapport):
     entry = app / ((m or {}).get("entry") or "index.html")
     if not entry.exists():
@@ -244,9 +291,9 @@ def controleer_html(app: pathlib.Path, m: dict | None, r: Rapport):
             r.fout(f"externe url() in CSS: {u[:80]}")
     if re.search(r"@import", tekst):
         r.fout("@import in CSS: alles inline houden")
-    for u in re.findall(r"https?://[^\s'\"<>)]+", tekst):
-        if not u.startswith(("http://www.w3.org/", "https://www.w3.org/")):
-            r.let_op(f"URL in de code: {u[:80]} (wordt geblokkeerd als ze geladen wordt)")
+    for nr, u in geladen_urls(tekst):
+        r.let_op(f"URL in de code: {u[:80]} (regel {nr}): wordt geblokkeerd als ze geladen of geopend wordt. "
+                 f"Is het enkel tekst, zet dan sw-tekst-url in commentaar op die regel")
     if "window.Schoolwijs" not in tekst:
         r.fout("de app controleert niet of window.Schoolwijs bestaat (moet ook standalone werken)")
     if re.search(r"\blocalStorage\b", tekst):
@@ -322,7 +369,21 @@ def controleer_bestanden(app: pathlib.Path, r: Rapport):
 # ------------------------------------------------------------------ dynamisch
 
 
-def controleer_dynamisch(app: pathlib.Path, m: dict | None, r: Rapport, schermafdruk: bool):
+def _slug(x: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", x.lower()).strip("-")[:40]
+
+
+def _naspelen(t: dict) -> str:
+    """De query om een scherm na te spelen met browser_check.mjs --foto (met het item als de motor het meldde)."""
+    q = t.get("query") or f"shot={t.get('shot')}"
+    if t.get("item") and "item=" not in q:
+        q += f"&item={urllib.parse.quote(t['item'], safe='')}"
+    return q
+
+
+def controleer_dynamisch(app: pathlib.Path, m: dict | None, r: Rapport, schermafdruk: bool,
+                         lees: str | None = None, geluid_uit: bool = False, sets: list[str] | None = None,
+                         layout: str | None = None, items: pathlib.Path | None = None, alle: bool = False):
     if not pathlib.Path(CHROME).exists():
         r.let_op(f"Chrome niet gevonden op {CHROME}: dynamische controle overgeslagen (zet CHROME_BIN)")
         return
@@ -332,13 +393,36 @@ def controleer_dynamisch(app: pathlib.Path, m: dict | None, r: Rapport, schermaf
         return
     entry = (m or {}).get("entry") or "index.html"
     vakmap = app.parent
-    uit = vakmap / ".check"
+    delen = [f"lees={lees}" if lees else "", "geluid=uit" if geluid_uit else ""]
+    namen = [lees, "geluid-uit" if geluid_uit else None]
+    for kv in sets or []:
+        k, _, v = kv.partition("=")
+        waarde = urllib.parse.quote(v.strip(), safe='[]",:/')
+        delen.append(f"set.{k.strip()}={waarde}")
+        namen.append(_slug(f"{k}-{v}"))
+    if layout:
+        delen.append(f"layout={layout}")
+        namen.append(f"layout-{_slug(layout)}")
+    if os.environ.get("SW_QUERY"):
+        delen.append(os.environ["SW_QUERY"].lstrip("?&"))
+        namen.append(_slug(os.environ["SW_QUERY"]))
+    extra = "&".join(x for x in delen if x)
+    uit = vakmap / (".check" + "".join(f"-{x}" for x in namen if x))
+    schermafdruk = schermafdruk and not extra  # de schermafdruk voor de notitie is die met de standaardvoorkeuren
     if uit.exists():
         shutil.rmtree(uit)
     script = pathlib.Path(__file__).with_name("browser_check.mjs")
+    cmd = [node, str(script), str((app / entry).resolve()), str(uit)]
+    n_items = 0
+    if items:
+        if not items.is_file():
+            r.fout(f"--items: {items} bestaat niet")
+            return
+        n_items = sum(1 for x in items.read_text(encoding="utf-8").splitlines() if x.split("#")[0].strip())
+        cmd += ["--items", str(items.resolve())]
     try:
-        res = subprocess.run([node, str(script), str((app / entry).resolve()), str(uit)], capture_output=True, text=True,
-                             timeout=620, env={**os.environ, "CHROME_BIN": CHROME})
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=620 + 20 * n_items,
+                             env={**os.environ, "CHROME_BIN": CHROME, "SW_QUERY": extra})
         data = json.loads(res.stdout or "{}")
     except (subprocess.TimeoutExpired, json.JSONDecodeError) as e:
         r.fout(f"browsertest mislukt: {e}")
@@ -347,19 +431,21 @@ def controleer_dynamisch(app: pathlib.Path, m: dict | None, r: Rapport, schermaf
         r.fout(f"browsertest mislukt: {data['fout']}")
         return
     for t in data.get("resultaten", []):
-        waar = f"{t['shot']} @ {t.get('formaat')} {t['w']}×{t['h']}"
+        shot = "tweede kans" if t["shot"] == "feedback" and t.get("tip") else t["shot"]
+        waar = f"{shot} @ {t.get('formaat')} {t['w']}×{t['h']}"
+        q = f" [{_naspelen(t)}]"
         if not t.get("klaar"):
-            r.fout(f"{waar}: de app kwam niet klaar (data-sw-shot-ready ontbreekt)")
+            r.fout(f"{waar}: de app kwam niet klaar (data-sw-shot-ready ontbreekt){q}")
         if t.get("fouten"):
-            r.fout(f"{waar}: JS-fouten {t.get('foutLijst')}")
+            r.fout(f"{waar}: JS-fouten {t.get('foutLijst')}{q}")
         for c in t.get("consoleFouten", []):
-            r.fout(f"{waar}: console: {c}")
+            r.fout(f"{waar}: console: {c}{q}")
         if (t.get("breedte") or 0) > t["w"] + 1:
-            r.fout(f"{waar}: inhoud te breed, de pagina wordt {t.get('breedte')} px i.p.v. {t['w']} px (gsm zoomt uit)")
+            r.fout(f"{waar}: inhoud te breed, de pagina wordt {t.get('breedte')} px i.p.v. {t['w']} px (gsm zoomt uit){q}")
         if (t.get("overloopY") or 0) > 2 or (t.get("overloopX") or 0) > 2:
-            r.fout(f"{waar}: past niet zonder scrollen (overloop {t.get('overloopX')}×{t.get('overloopY')} px)")
-        for g in t.get("geknipt", []):
-            r.fout(f"{waar}: {g}")
+            r.fout(f"{waar}: past niet zonder scrollen (overloop {t.get('overloopX')}×{t.get('overloopY')} px){q}")
+        for g in t.get("geknipt", []) + t.get("bedekt", []) + t.get("layoutFouten", []):
+            r.fout(f"{waar}: {g}{q}")
     a = data.get("autoplay") or {}
     try:
         auto = json.loads(a.get("autoplay") or "{}")
@@ -377,18 +463,37 @@ def controleer_dynamisch(app: pathlib.Path, m: dict | None, r: Rapport, schermaf
         if auto.get("volgorde"):
             r.info.append(f"volgorde: {auto['volgorde']}")
     mx = data.get("matrix") or {}
+    toon = None if alle else 12
     if mx.get("overgeslagen"):
         r.let_op(f"matrix: {mx['overgeslagen']}")
     else:
         probs = mx.get("problemen", [])
-        for pr in probs[:12]:
+        for pr in probs[:toon]:
             r.fout(f"matrix: {pr}")
-        if len(probs) > 12:
-            r.fout(f"matrix: … en nog {len(probs) - 12} probleem/problemen")
+        if toon and len(probs) > toon:
+            r.fout(f"matrix: … en nog {len(probs) - toon} probleem/problemen (alle: --alle)")
         if mx.get("afgebroken"):
             r.let_op("matrix: afgebroken na 520 s (niet alle combinaties gemeten)")
-        r.info.append(f"matrix: {mx.get('combinaties')} schermen (vaardigheid × niveau × voorbeeld/vraag/feedback/uitleg), "
+        r.info.append(f"matrix: {mx.get('combinaties')} schermen (vaardigheid × niveau × voorbeeld/vraag/juist/tweede kans of feedback/uitleg), "
                       f"{mx.get('metingen')} metingen op 5 formaten, {len(probs)} probleem/problemen")
+    it = data.get("items")
+    if it is not None:
+        probs = it.get("problemen", [])
+        for pr in probs[:toon]:
+            r.fout(f"items: {pr}")
+        if toon and len(probs) > toon:
+            r.fout(f"items: … en nog {len(probs) - toon} probleem/problemen (alle: --alle)")
+        if it.get("afgebroken"):
+            r.let_op("items: afgebroken (niet alle items gemeten)")
+        r.info.append(f"items: {it.get('ids')} items, {it.get('combinaties')} schermen (vraag/juist/feedback/uitleg), "
+                      f"{it.get('metingen')} metingen op 5 formaten, {len(probs)} probleem/problemen")
+    if extra:
+        r.info.append(f"elke meting met: {extra}")
+    if data.get("layouts") and len(set(data["layouts"].values())) > 1:
+        r.info.append("lay-out: " + ", ".join(f"{k}={v}" for k, v in data["layouts"].items()))
+    elif data.get("layouts") or data.get("layout"):
+        r.info.append(f"lay-out: {next(iter((data.get('layouts') or {}).values()), None) or data['layout']}")
+    r.info.append(f"browsertest: {data.get('duur')} s, {data.get('parallel')} pagina's tegelijk")
     r.info.append(f"schermafdrukken: {uit}")
     if schermafdruk:
         bron = uit / "feedback-chromebook-1366x550.png"
@@ -414,16 +519,43 @@ def vind_apps(paden: list[pathlib.Path]) -> list[pathlib.Path]:
     return apps
 
 
+def controleer_paden(ap: argparse.ArgumentParser, paden: list[pathlib.Path]):
+    """Een onbekende optie of een pad dat niet bestaat is een fout, geen app-map. Zo test de checker nooit stil
+    iets anders dan gevraagd: zsh geeft "--lees large" uit een variabele door als één woord."""
+    for p in paden:
+        s = str(p)
+        if s.startswith("-"):
+            hint = (" Een optie en haar waarde kwamen als één woord binnen: schrijf ze los (--lees large),"
+                    " of zet ze in zsh in een array: opties=(--lees large); check_app.py $opties app") if " " in s else ""
+            ap.error(f"onbekende optie '{s}'.{hint}")
+        if not p.exists():
+            ap.error(f"'{s}' bestaat niet. Geef een app-map (met schoolwijs.json) of een map met apps.")
+        if not vind_apps([p]):
+            ap.error(f"geen app in '{s}': er staat geen schoolwijs.json in of onder die map.")
+
+
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter,
+                                 allow_abbrev=False)
     ap.add_argument("paden", nargs="+", type=pathlib.Path)
     ap.add_argument("--statisch", action="store_true", help="alleen statische controles (geen Chrome)")
     ap.add_argument("--geen-schermafdruk", action="store_true", help="schermafdruk.png niet (over)schrijven")
+    ap.add_argument("--lees", choices=["large", "dyslexia"], help="test met de leesvoorkeur van de leerling (uitvoer in .check-<lees>/)")
+    ap.add_argument("--geluid-uit", action="store_true", help="test zonder geluid, zoals de voorkeur sound: false")
+    ap.add_argument("--set", action="append", default=[], metavar="K=V",
+                    help="instelling voor elke meting, als &set.K=V (herhaalbaar), bv. --set stroom=b")
+    ap.add_argument("--layout", choices=["naast", "gestapeld", "podium", "eigen"], help="lay-out voor elke meting, als &layout=<naam>")
+    ap.add_argument("--items", type=pathlib.Path, metavar="BESTAND",
+                    help="per regel een item-id: test die items ook als vraag, feedback en uitleg op de 5 formaten")
+    ap.add_argument("--alle", action="store_true", help="toon alle problemen van de matrix, niet enkel de eerste 12")
     args = ap.parse_args()
+    for kv in args.set:
+        if not re.fullmatch(r"[A-Za-z0-9_-]+=.*", kv):
+            ap.error(f"--set verwacht K=V, niet '{kv}'")
+    if args.items and not args.items.is_file():
+        ap.error(f"--items: '{args.items}' bestaat niet")
+    controleer_paden(ap, args.paden)
     apps = vind_apps(args.paden)
-    if not apps:
-        print("Geen apps gevonden (map met schoolwijs.json).")
-        return 1
     ids: dict[str, pathlib.Path] = {}
     rood = 0
     for app in apps:
@@ -441,7 +573,8 @@ def main() -> int:
         controleer_cover(app, m, r)
         controleer_bestanden(app, r)
         if not args.statisch:
-            controleer_dynamisch(app, m, r, not args.geen_schermafdruk)
+            controleer_dynamisch(app, m, r, not args.geen_schermafdruk, args.lees, args.geluid_uit,
+                                 args.set, args.layout, args.items, args.alle)
         r.druk()
         rood += bool(r.fouten)
     print(f"\n{len(apps) - rood}/{len(apps)} apps groen")
