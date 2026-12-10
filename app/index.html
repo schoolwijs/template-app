@@ -695,8 +695,9 @@ function swZetLayout(skill = null, item = null) {
 addEventListener('keydown', (e) => { if (!['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) html.dataset.swToets = ''; }, true);
 addEventListener('pointerdown', () => { delete html.dataset.swToets; }, true);
 
-// Leesvoorkeur groot (1,25×): past een scherm niet, dan worden de letters stap voor stap kleiner, tot de gewone grootte.
-// Zo zijn de letters groter waar het kan, en past alles toch zonder scrollen. Op het digibord blijft het 1,5×.
+// Leesvoorkeur groot (1,25×) of dyslexie: past een scherm niet, dan worden de letters stap voor stap kleiner, tot de gewone
+// grootte (dyslexie: 0,9×). Zo zijn de letters groter waar het kan, en past alles toch zonder scrollen. Op het digibord
+// blijft het 1,5×.
 function swTeGroot() {
   const W = innerWidth, H = innerHeight, T = 2;
   if (html.scrollHeight > H + T || html.scrollWidth > W + T) return true;
@@ -719,25 +720,35 @@ function swTeGroot() {
     for (let a = el.parentElement; !fout && a && a !== html; a = a.parentElement) fout = knipper(a) && buiten(r, a.getBoundingClientRect());
     if (fout && zichtbaar(el)) return true;
   }
-  // Zoals de checker: een kaart, bak of vak (iets om te slepen, of een doel) dat buiten zijn dichtste blok-container valt, past niet.
-  // Een element dat de leerling sleept (transform) of dat absoluut staat, telt niet.
-  for (const el of scherm.querySelectorAll(SLEEP)) {
+  // Zoals de checker: een kaart, bak, vak of knop (iets om te slepen of aan te tikken, of een doel) dat buiten zijn dichtste
+  // blok-container valt, of over een ander ligt, past niet. Een element dat de leerling sleept (transform), dat absoluut
+  // staat of dat deel is van een svg-tekening, telt niet.
+  const tik = [];
+  for (const el of scherm.querySelectorAll(`${SLEEP}, button, [role=button], .sw-tile, .stuk, .knoop`)) {
     const r = el.getBoundingClientRect();
-    if (!r.width || !r.height || !zichtbaar(el)) continue;
+    if (!r.width || !r.height || el.ownerSVGElement || el.closest('.sr-only') || !zichtbaar(el)) continue;
     const st = getComputedStyle(el);
     if (st.position === 'absolute' || st.position === 'fixed' || st.transform !== 'none') continue;
+    tik.push([el, r]);
     let c = el.parentElement;
     while (c && c !== html && /^(inline|contents)$/.test(getComputedStyle(c).display)) c = c.parentElement;
     if (!c || c === html || c === document.body || knipper(c)) continue;
     if (buiten(r, c.getBoundingClientRect())) return true;
   }
+  for (let i = 0; i < tik.length; i++) for (let j = i + 1; j < tik.length; j++) {
+    const [a, p] = tik[i], [b, q] = tik[j];
+    if (Math.min(p.right, q.right) - Math.max(p.left, q.left) > T && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > T && !a.contains(b) && !b.contains(a)) return true;
+  }
   return false;
 }
-// opnieuw: begin terug bij 1,25×. Anders enkel nog kleiner (na een tekening die later klaar is).
+// Met de leesvoorkeur groot gaat het van 1,25× tot de gewone grootte; met dyslexie (bredere letters en meer ruimte) van
+// de gewone grootte tot 0,9×. opnieuw: begin terug bij het begin. Anders enkel nog kleiner (na een tekening die later klaar is).
+const SW_LETTERS = { large: [125, 100], dyslexia: [100, 90] };
 function swPasLettersAan(opnieuw = true) {
-  if (html.dataset.swReading !== 'large' || matchMedia('(min-width: 1600px) and (min-height: 800px)').matches) { html.style.removeProperty('font-size'); return; }
+  const [van, tot] = SW_LETTERS[html.dataset.swReading] ?? [];
+  if (!van || matchMedia('(min-width: 1600px) and (min-height: 800px)').matches) { html.style.removeProperty('font-size'); return; }
   if (opnieuw) html.style.removeProperty('font-size');
-  for (let p = (parseInt(html.style.fontSize, 10) || 125) - 5; p >= 100 && swTeGroot(); p -= 5) html.style.fontSize = `${p}%`;
+  for (let p = (parseInt(html.style.fontSize, 10) || van) - 5; p >= tot && swTeGroot(); p -= 5) html.style.fontSize = `${p}%`;
 }
 // Eigen letters (bv. OFL-fonts in vendor/ of fonts/) laden pas als er tekst mee getoond wordt, dus soms na de eerste
 // meting. De motor laadt ze bij de start en wacht er hoogstens 1,5 s op (document.fonts.ready); komen er later nog
