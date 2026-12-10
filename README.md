@@ -70,7 +70,7 @@ Begin een eigen naam in deel 3 niet met `sw`. Gebruik ook geen `$`, `html`, `ui`
 
 ### Componenten (`ui.`)
 
-Elke component werkt met de muis, met een vinger en met het toetsenbord. Een component met een knop Controleer toont die knop pas als het antwoord volledig is. Tot dan staat op die plaats een status die zegt wat nog ontbreekt, zoals "Nog 2 kaarten te leggen". De rij houdt de hoogte van de knop, zodat niets verspringt. `knopIn` is de plaats van Controleren, meestal `paneel`. `start` toont een eerder antwoord: geef bij de tweede kans `vorige` mee.
+Elke component werkt met de muis, met een vinger en met het toetsenbord. Een component met een knop Controleer toont die knop pas als het antwoord volledig is. Tot dan staat op die plaats een status die zegt wat nog ontbreekt, zoals "Nog 2 kaarten te leggen". De rij houdt de hoogte van de knop, zodat niets verspringt. `knopIn` is de plaats van Controleer: standaard vlak onder de component, met `knopIn: paneel` in het paneel. `start` toont een eerder antwoord: geef bij de tweede kans `vorige` mee.
 
 | Component | Gebruik |
 | - | - |
@@ -191,7 +191,7 @@ Zet deze variabelen op `:root` in blok 2b. Wat je weglaat, blijft de stijl van S
 - Na het laatste antwoord reageert het beeld niet meer, tot de volgende vraag (bij de tip wel, voor de tweede kans). Een `<canvas>`, bv. 3D, blijft draaibaar. Een element met de klasse `sw-blijft-actief` blijft ook bruikbaar, bv. een knop om een geluid opnieuw af te spelen. Moet het hele beeld bruikbaar blijven, haal dan in `naAntwoord` de klasse weg: `stage.classList.remove('is-vergrendeld')`.
 - De tip na een eerste fout is `.tip-kader`, onder de vraag. De feedback na het laatste antwoord is `.feedback.is-eind`.
 - Voorlezen en `ui.luister` gebruiken een stem voor de taal (`nl-BE`, anders een andere `nl`-stem). Is er geen stem, of staat het geluid uit, dan toont de motor geen luidspreker en toont `ui.luister` de tekst.
-- Controleer staat vlak onder de bediening, niet ver weg rechtsonder. Zolang het antwoord niet volledig is, staat er geen knop maar een status die zegt wat ontbreekt. Volgende staat in de feedback, vlak onder de tekst, en Ik snap het vlak onder het voorbeeld. De focus staat op die knop: Enter of spatie gaat verder.
+- Controleer staat vlak onder de bediening, niet ver weg rechtsonder. Zolang het antwoord niet volledig is, staat er geen knop maar een status die zegt wat ontbreekt. Volgende staat in de feedback, vlak onder de tekst, en Ik snap het vlak onder het voorbeeld. De focus staat op die knop: Enter of spatie gaat verder. Met het toetsenbord gaat de focus bij een nieuwe vraag en bij de tweede kans naar de eerste bediening.
 - De focusring is dun en in de accentkleur, en verschijnt enkel als de leerling het toetsenbord gebruikt.
 - Op een gsm verdwijnt na het antwoord en bij de tweede kans de uitleg onder de vraag (`.vraag-sub`), zodat de feedback en de tip passen. Het startscherm is er compacter, zodat twee groepen keuzes en Start passen.
 - Eigen letters, zoals een OFL-font in `vendor/`, laadt de motor bij de start. Hij wacht er hoogstens 1,5 s op voor hij meet of alles past, en meet opnieuw als er later nog letters binnenkomen. Een eigen wachtlus op `document.fonts` in deel 3 is niet nodig.
