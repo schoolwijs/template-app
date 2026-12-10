@@ -1385,7 +1385,7 @@ const ui = {
 };
 
 // ---------- Reeks ----------
-const state = { stap: 0, nieuw: 0, terug: [], pogingen: new Map(), eersteKeerJuist: 0, nieuwJuist: 0, reeksJuist: 0, foutIds: [], geschiedenis: [], huidig: null, getoondOp: 0, bezig: false, keuze: null, herhaal: [], tipVoor: null, tip: null, fase: null };
+const state = { stap: 0, nieuw: 0, terug: [], pogingen: new Map(), eersteKeerJuist: 0, nieuwJuist: 0, reeksJuist: 0, foutIds: [], geschiedenis: [], huidig: null, getoondOp: 0, bezig: false, keuze: null, herhaal: [], tipVoor: null, tip: null, fase: null, antwoorden: 0 };
 const instellingen = () => ({ ...OEFENING.standaard, ...(ctx.settings ?? {}), ...(state.keuze ?? {}), ...SHOT_SET });
 const aantal = () => Math.max(1, Number(instellingen().aantal) || 8);
 
@@ -1526,9 +1526,19 @@ function toonVraag(item, tip = null, vorige = tip ? state.vorigeRespons : null) 
   meetOverloop();
 }
 
+// De respons en het juiste antwoord gaan als tekst naar Schoolwijs: het overzicht van de leerkracht toont ze. Een object
+// (bv. wat ui.sorteer, ui.verbind of ui.invullen aan klaar geven) of niets is daar onleesbaar: dat meldt de motor als fout.
+function swIsTekst(wat, x) {
+  if ((typeof x === 'string' && x.trim()) || (typeof x === 'number' && Number.isFinite(x))) return true;
+  const soort = x == null || x === '' ? 'niets' : Array.isArray(x) ? 'een lijst' : typeof x === 'object' ? 'een object' : `een ${typeof x}`;
+  registreerFout(`${wat} kreeg ${soort} in plaats van tekst. Maak er tekst van, bv. 'a=1 b=2': het overzicht van de leerkracht toont anders niets leesbaars.`);
+  return false;
+}
 async function verwerk(item, respons, el) {
   if (!state.bezig || item !== state.huidig) return;
-  state.bezig = false; toetsKeuze = null;
+  state.bezig = false; toetsKeuze = null; state.antwoorden++; state.vorigeAntwoord = respons;
+  swIsTekst('antwoord()', respons);
+  try { swIsTekst('juistAntwoord()', OEFENING.juistAntwoord(item)); } catch (e) { registreerFout(e.message); }
   const tijd = Math.round(performance.now() - state.getoondOp);
   const oordeel = OEFENING.beoordeel(item, respons);
   const juist = oordeel.correct ?? oordeel.score === 1;
@@ -1635,6 +1645,20 @@ addEventListener('keydown', (e) => {
 });
 
 // ---------- Schermafdruk- en testmodi (?shot=…) ----------
+// Beantwoord de vraag zoals een leerling, via de bediening: de component toont het antwoord als start (vorige), en de
+// motor tikt op Controleer, of op de tegel met die waarde. Zo test ook de omzetting van de app (klaar → antwoord) mee.
+// Is er geen tegel en geen bruikbare Controleer (bv. een eigen bediening zonder start), dan gaat het antwoord
+// rechtstreeks naar de motor. Een element met data-waarde dat geen tegel is, krijgt dan enkel de markering.
+async function swBeantwoord(item, r) {
+  const oefen = $('oefen'), n = state.antwoorden;
+  if (state.fase === 'vraag' && typeof r === 'string' && !oefen.querySelector('[data-waarde]')) toonVraag(item, null, r);
+  const waarde = (b) => b.dataset.waarde === String(r);
+  const tegel = [...oefen.querySelectorAll('.keuzes-grid .sw-tile[data-waarde]')].find((b) => waarde(b) && !b.disabled);
+  const knop = [...oefen.querySelectorAll('.controleer-rij .sw-button')].find((k) => !k.disabled && k.getClientRects().length);
+  (tegel ?? knop)?.click();
+  if (state.antwoorden === n && state.bezig && state.huidig === item) await verwerk(item, r, [...oefen.querySelectorAll('[data-waarde]')].find(waarde));
+  else if (state.vorigeAntwoord !== r) console.warn(`swBeantwoord: via de bediening werd ${JSON.stringify(r)} ${JSON.stringify(state.vorigeAntwoord)}`);
+}
 async function speelAutomatisch() {
   // Speelt de hele reeks: fout bij de eerste poging van elk derde item, anders juist.
   let stappen = 0;
@@ -1658,18 +1682,15 @@ await Promise.all([swWachtOpStemmen(), swWachtOpLetters()]);
 if (SHOT === 'start') toonStart();
 else if (SHOT === 'voorbeeld' || SHOT === 'vraag') await startReeks();
 else if (SHOT === 'feedback') {
+  // na een eerste fout antwoord: met een tip de tweede kans, anders de feedback
   await startReeks();
-  const fout = OEFENING.foutAntwoord(state.huidig);
-  if (typeof fout === 'string' && !$('oefen').querySelector('[data-waarde]')) toonVraag(state.huidig, null, fout); // bediening toont het antwoord
-  const tegel = [...$('oefen').querySelectorAll('[data-waarde]')].find((b) => b.dataset.waarde === String(fout));
-  await verwerk(state.huidig, fout, tegel);
+  await swBeantwoord(state.huidig, OEFENING.foutAntwoord(state.huidig));
 } else if (SHOT === 'uitleg') {
   // volledige uitleg: fout, (tip,) opnieuw fout
   await startReeks();
   const item = state.huidig;
-  toonVraag(item, null, OEFENING.foutAntwoord(item));
-  await verwerk(item, OEFENING.foutAntwoord(item));
-  if (state.fase === 'tip') await verwerk(item, OEFENING.foutAntwoord(item));
+  await swBeantwoord(item, OEFENING.foutAntwoord(item));
+  if (state.fase === 'tip') await swBeantwoord(item, OEFENING.foutAntwoord(item));
 }
 else if (SHOT === 'einde' || SHOT === 'autoplay') { await startReeks(); await speelAutomatisch(); }
 else if (opdracht || klas) await startReeks();

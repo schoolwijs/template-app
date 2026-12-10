@@ -59,7 +59,7 @@ Begin een eigen naam in deel 3 niet met `sw`. Gebruik ook geen `$`, `html`, `ui`
 | `voorbeeld(skill, niveau, inst)` | `{ stage, html, na? }` met een uitgewerkt voorbeeld, of `null`. Toon ook hoe de bediening werkt. |
 | `maakItem(skill, niveau, rnd, inst)` | Een nieuwe vraag `{ id, skill, niveau, … }`. Gebruik `rnd()`, nooit `Math.random()`: zo geven de testmodi telkens dezelfde vragen. |
 | `itemVanId(id)` | Dezelfde vraag uit haar `id`, voor de herhaling in een volgende sessie. Zet alles in het `id`, hoogstens 64 tekens. |
-| `toon(item, { stage, paneel, ui, antwoord, tip, vorige, … })` | Toont de vraag. Roep `antwoord(respons)` op met tekst. Bij de tweede kans geef je `vorige` mee als `start` aan de component. |
+| `toon(item, { stage, paneel, ui, antwoord, tip, vorige, … })` | Toont de vraag. Roep `antwoord(respons)` op met tekst: het overzicht van de leerkracht toont die. `ui.sorteer`, `ui.verbind` en `ui.invullen` geven een object aan `klaar`: maak er tekst van, bv. `'a=even b=oneven'`. Een object of niets meldt de motor als fout. Bij de tweede kans geef je `vorige` mee als `start` aan de component. |
 | `beoordeel(item, respons)` | Zonder DOM: `{ correct \| score, errorType?, uitleg, titel?, tip? }`. Geef bij een fout altijd uitleg, en liefst een tip die het antwoord niet verklapt. |
 | `naAntwoord(item, respons, oordeel, { stage, paneel, juist, el, klas })` | Niet verplicht: toon de oplossing in het beeld na het laatste antwoord |
 | `naTip(item, respons, oordeel, { stage, paneel, ui, klas, tip, vorige })` | Niet verplicht: na de eerste fout, op de tweede kans. De vraag staat er dan opnieuw, met de tip en het vorige antwoord. Duid bv. het foute stuk aan in het beeld. Het beeld blijft bruikbaar: vergrendel het niet. |
@@ -213,7 +213,8 @@ python3 -I tools/check_app.py app
 - het opent de app op 1920 × 870, 1366 × 550, 1024 × 610, 768 × 870 en 390 × 670 pixels. Het meldt alles wat niet past, wat afgeknipt is en elke fout in de console. Het meldt ook een kaart, bak, vak of knop die buiten haar container valt of een andere bedekt, zoals kaarten die over de bakken schuiven. Delen van een svg-tekening mogen tegen of over elkaar liggen;
 - het volgt de lay-out van elke vaardigheid. Bij `gestapeld` is het beeld minstens 28 % van de hoogte. Bij `podium` overlappen beeld en paneel niet;
 - het doet dat voor elke vaardigheid, elk niveau, het voorbeeld, de vraag, de feedback en de uitleg;
-- het speelt een hele reeks en controleert dat de app `evidence.complete` één keer oproept;
+- het beantwoordt de vraag bij feedback en uitleg zoals een leerling: de component toont het antwoord als `start`, en de test tikt op Controleer, of op de tegel. Zo test ook de omzetting naar tekst mee. Zonder `start` of Controleer gaat het antwoord rechtstreeks naar de motor;
+- het speelt een hele reeks en controleert dat de app `evidence.complete` één keer oproept. Die reeks antwoordt rechtstreeks, zonder de bediening;
 - het zet schermafdrukken in `.check/` en een nieuwe `schermafdruk.png` in de hoofdmap.
 
 Achter elk probleem staat de query om het na te spelen, zoals `[shot=feedback&skill=ordenen&niveau=3&item=o3-21-17-543-635-910]`. Maak er een schermafdruk mee (zie verder).
