@@ -1374,6 +1374,13 @@ const state = { stap: 0, nieuw: 0, terug: [], pogingen: new Map(), eersteKeerJui
 const instellingen = () => ({ ...OEFENING.standaard, ...(ctx.settings ?? {}), ...(state.keuze ?? {}), ...SHOT_SET });
 const aantal = () => Math.max(1, Number(instellingen().aantal) || 8);
 
+// De fase staat in data-fase op #oefen en main.app, zodat een app per fase iets anders kan tonen zonder :has()-ketens:
+// voorbeeld, vraag, tip (de tweede kans, met de tip) en feedback (na het laatste antwoord); op main.app ook start en einde.
+function swFase(f) {
+  state.fase = f;
+  if (f !== 'start' && f !== 'einde') $('oefen').dataset.fase = f;
+  (document.querySelector('main.app') ?? document.querySelector('main'))?.setAttribute('data-fase', f);
+}
 function toonScherm(id) {
   for (const s of ['start', 'oefen', 'einde']) $(s).hidden = s !== id;
   meetOverloop();
@@ -1410,6 +1417,7 @@ function toonStart() {
       groep.append(b);
     }
   }
+  swFase('start');
   toonScherm('start');
   $('startKnop').focus({ preventScroll: true });
 }
@@ -1453,6 +1461,7 @@ function volgendeStap() {
 function toonVoorbeeld(skill, niveau) {
   const v = OEFENING.voorbeeld(skill, niveau, instellingen());
   swZetLayout(skill);
+  swFase('voorbeeld');
   zetPillen(skill, niveau);
   $('stage').classList.remove('is-vergrendeld');
   $('stage').innerHTML = v.stage ?? '';
@@ -1488,6 +1497,7 @@ function toonVraag(item, tip = null, vorige = tip ? state.vorigeRespons : null) 
   state.huidig = item; state.bezig = true;
   const stage = $('stage'), paneel = $('paneel');
   swZetLayout(item.skill, item);
+  swFase(tip ? 'tip' : 'vraag');
   stage.classList.remove('is-vergrendeld');
   stage.replaceChildren(); paneel.replaceChildren();
   zetPillen(item.skill, item.niveau ?? ms(item.skill).niveau);
@@ -1553,6 +1563,7 @@ function swVergrendel(stage) {
 function swToonTip(item, respons, tip, oordeel) {
   const p = $('paneel');
   state.wachtTip = true; state.tip = tip; state.vorigeRespons = respons;
+  swFase('tip');
   const f = document.createElement('div');
   f.className = 'feedback is-tip';
   f.innerHTML = `<p class="titel">Nog niet. Een tip:</p><div class="tekst">${tip}</div>`;
@@ -1571,6 +1582,7 @@ function swHerprobeer(item) {
 }
 
 function toonFeedback(oordeel, juist, meldingen) {
+  swFase('feedback');
   const p = $('paneel');
   const f = document.createElement('div');
   f.className = `feedback is-eind ${juist ? 'is-goed' : 'is-fout'}`;
@@ -1594,6 +1606,7 @@ async function einde() {
   $('eindeTekst').innerHTML = OEFENING.eindeTekst?.(stats()) ?? '';
   $('eindeNiveaus').innerHTML = N > 1 ? gekozenSkills().map((s) => `<span class="sw-pill">${OEFENING.skillLabel?.(s) ?? s}: niveau ${ms(s).niveau}${ms(s).beheerst ? ' ★' : ''}</span>`).join('') : '';
   $('voortgang').hidden = true; $('niveauPil').hidden = true;
+  swFase('einde');
   toonScherm('einde');
   await meldKlaar(score, max);
 }

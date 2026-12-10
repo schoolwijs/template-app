@@ -127,6 +127,20 @@ naast (standaard)        gestapeld                 podium                    eig
 
 De motor zet `data-layout` op `main.app` en `#oefen`. Zo kan je CSS in blok 2b per lay-out iets anders doen, bv. `#oefen[data-layout='podium'] .bl-boot { … }`. In `gestapeld` krijgt het paneel `display: contents`: zijn kinderen komen in het rooster van `#oefen`. `.vraag`, `.vraag-sub` en `.tip-kader` komen boven, `.feedback` en `.voorbeeld` in het midden onderaan, `.volgende` en `.controleer-rij` rechtsonder, en al de rest links onderaan, onder elkaar.
 
+De motor zet ook `data-fase` op `#oefen` en `main.app`. Zo toon je per fase iets anders, zonder `:has()`:
+
+| `data-fase` | Wanneer |
+| - | - |
+| `voorbeeld` | Het uitgewerkte voorbeeld |
+| `vraag` | De vraag |
+| `tip` | Na een eerste fout antwoord: de tip, en de vraag opnieuw (de tweede kans) |
+| `feedback` | De feedback na het laatste antwoord |
+| `start`, `einde` | Het startscherm en het eindscherm (enkel op `main.app`) |
+
+```css
+#oefen[data-fase='feedback'] .bl-hulplijn { display: none; }
+```
+
 Test een andere lay-out zonder de code aan te passen met `layout=` in de adresbalk, bv. `index.html?layout=gestapeld`.
 
 ### Het eigen gezicht
