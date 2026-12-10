@@ -738,6 +738,15 @@ function swPasLettersAan(opnieuw = true) {
   if (opnieuw) html.style.removeProperty('font-size');
   for (let p = (parseInt(html.style.fontSize, 10) || 125) - 5; p >= 100 && swTeGroot(); p -= 5) html.style.fontSize = `${p}%`;
 }
+// Eigen letters (bv. OFL-fonts in vendor/ of fonts/) laden pas als er tekst mee getoond wordt, dus soms na de eerste
+// meting. De motor laadt ze bij de start en wacht er hoogstens 1,5 s op (document.fonts.ready); komen er later nog
+// letters binnen (loadingdone), dan meet hij opnieuw.
+async function swWachtOpLetters() {
+  if (!document.fonts) return;
+  const laden = [...document.fonts].slice(0, 40).map((f) => (f.status === 'unloaded' ? f.load() : f.loaded).catch(() => {}));
+  await Promise.race([Promise.all([...laden, document.fonts.ready]), new Promise((ok) => setTimeout(ok, 1500))]);
+}
+document.fonts?.addEventListener('loadingdone', () => { if (document.querySelector('.scherm:not([hidden])')) meetOverloop(); });
 function meetOverloop() {
   swPasLettersAan();
   const meet = () => {
@@ -1581,7 +1590,7 @@ if (SW_KOP.titel === false) $('eyebrow').hidden = true;
 swZetLayout();
 $('startKnop').addEventListener('click', startReeks);
 document.title = OEFENING.titel;
-await swWachtOpStemmen();
+await Promise.all([swWachtOpStemmen(), swWachtOpLetters()]);
 
 if (SHOT === 'start') toonStart();
 else if (SHOT === 'voorbeeld' || SHOT === 'vraag') await startReeks();

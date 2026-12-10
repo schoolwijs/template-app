@@ -174,6 +174,7 @@ Zet deze variabelen op `:root` in blok 2b. Wat je weglaat, blijft de stijl van S
 - Controleer staat rechtsonder, waar daarna ook Probeer opnieuw en Volgende komen. Kan het nog niet, dan is de knop omlijnd en zegt de status ernaast wat ontbreekt.
 - De focusring is dun en in de accentkleur, en verschijnt enkel als de leerling het toetsenbord gebruikt.
 - Op een gsm verdwijnt na het antwoord de uitleg onder de vraag (`.vraag-sub`), zodat de feedback past. Het startscherm is er compacter, zodat twee groepen keuzes en Start passen.
+- Eigen letters, zoals een OFL-font in `vendor/`, laadt de motor bij de start. Hij wacht er hoogstens 1,5 s op voor hij meet of alles past, en meet opnieuw als er later nog letters binnenkomen. Een eigen wachtlus op `document.fonts` in deel 3 is niet nodig.
 - De leesvoorkeur groot maakt alles 1,25× groter, zoals `theme.css`; op het digibord 1,5×. Past een scherm dan niet, of wordt het beeld op een smal scherm (of in `gestapeld`) kleiner dan 28 % van de hoogte, dan maakt de motor de letters stap voor stap kleiner, tot de gewone grootte.
 
 ## Controleren
