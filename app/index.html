@@ -1223,12 +1223,13 @@ const ui = {
   // schermlezer. Een kaart in een vol vak wisselt van plaats, en terug naar de kaarten kan ook.
   // kaarten: [{ id, html, label?, meermaals? }] (meermaals: de kaart blijft liggen, je sleept een kopie, bv. een + of −).
   // klaar(invulling) krijgt { vak: kaartId }. Geeft { invulling(), markeer(isJuist(vak, kaartId)) }.
-  invullen(el, { sjabloon, kaarten, vakLabels = {}, klaar, knopIn = el, knopTekst = 'Controleer', start = {}, alleenLezen = false }) {
+  // klasse: een eigen klasse voor elke kaart (bv. 'bl-woord'); een kaart kan ook een eigen klasse hebben.
+  invullen(el, { sjabloon, kaarten, vakLabels = {}, klaar, klasse = '', knopIn = el, knopTekst = 'Controleer', start = {}, alleenLezen = false }) {
     const w = document.createElement('div'); w.className = 'invullen';
     let nr = 0;
     const naam = (v, i) => vakLabels[v] ?? `Vak ${i}`;
     const zin = String(sjabloon).replace(/\{([\w-]+)\}/g, (_, v) => `<span class="vak invul-vak doel" data-vak="${v}" data-nr="${++nr}" tabindex="0" role="button"></span>`);
-    w.innerHTML = `<div class="invul-zin">${zin}</div><div class="kaarten doel invul-lade" tabindex="0" aria-label="Kaarten">${kaarten.map((k, i) => `<span class="kaart sleepbaar invul-kaart" tabindex="0" role="button" data-id="${k.id}" data-i="${i}"${k.meermaals ? ' data-meermaals=""' : ''} aria-label="${swStrip(k.label ?? k.html)}">${k.html}</span>`).join('')}</div>`;
+    w.innerHTML = `<div class="invul-zin">${zin}</div><div class="kaarten doel invul-lade" tabindex="0" aria-label="Kaarten">${kaarten.map((k, i) => `<span class="${['kaart sleepbaar invul-kaart', klasse, k.klasse].filter(Boolean).join(' ')}" tabindex="0" role="button" data-id="${k.id}" data-i="${i}"${k.meermaals ? ' data-meermaals=""' : ''} aria-label="${swStrip(k.label ?? k.html)}">${k.html}</span>`).join('')}</div>`;
     el.append(w);
     const lade = w.querySelector('.invul-lade'), vakken = [...w.querySelectorAll('.invul-vak')];
     const { knop, status } = alleenLezen ? swGeenKnop : swControleerKnop(knopIn, knopTekst);
