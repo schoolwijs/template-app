@@ -414,14 +414,16 @@ html[data-sw-reading='dyslexia'] body { letter-spacing: .03em; word-spacing: .14
 }
 html[data-sw-reading='dyslexia'] .vraag, html[data-sw-reading='dyslexia'] .feedback, html[data-sw-reading='dyslexia'] .voorbeeld { line-height: 1.55; }
 /* Gsm: de titel (eyebrow) maakt plaats voor vaardigheid · niveau, die anders afgekapt wordt. Het startscherm is compacter
-   (twee keuzegroepen en Start passen, ook met grote letters), en na het antwoord maakt de uitleg onder de vraag plaats
-   voor de feedback. Met ui.sorteer({ rijen: true }) staan de bakken onder elkaar: de naam links, de kaarten rechts. */
+   (twee keuzegroepen en Start passen, ook met grote letters), en na het antwoord en bij de tweede kans maakt de uitleg
+   onder de vraag plaats voor de feedback en de tip. Met ui.sorteer({ rijen: true }) staan de bakken onder elkaar: de naam
+   links, de kaarten rechts. */
 @media (max-width: 599px) {
   .kop .sw-eyebrow { display: none; }
   .kop .rechts { flex: 1 1 auto; justify-content: space-between; }
   #start .sw-tile { min-height: 2.75rem; padding: .3rem .8rem; font-size: 1rem; }
   #start .beeld { max-height: 22vh; }
-  #oefen:has(.feedback) .paneel .vraag-sub { display: none; }
+  #oefen:has(.feedback) .paneel .vraag-sub, #oefen[data-fase='tip'] .paneel .vraag-sub { display: none; }
+  .tip-kader { padding: .35rem .65rem; line-height: 1.3; }
   .sorteer.is-rijen .bakken { grid-template-columns: minmax(0, 1fr); gap: .4rem; }
   .sorteer.is-rijen .bak { flex-direction: row; align-items: center; padding: .3rem .45rem; }
   .sorteer.is-rijen .bak-titel { flex: 0 0 auto; min-width: 4.5rem; max-width: 40%; text-align: left; }
