@@ -310,6 +310,7 @@ main.app:where([data-layout='podium']) #start .beeld { background: var(--app-sce
 .sorteer .bak-titel { margin: 0; text-align: center; font: 800 1.2rem/1.2 var(--app-font-kop); color: var(--app-accent); }
 .sorteer .bak-inhoud { display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-start; gap: .35rem; min-height: 3rem; flex: 1 1 auto; }
 .sorteer .bak.is-boven { background: var(--app-zacht); border-color: var(--app-accent); }
+.sorteer .kaart.is-vast { background: var(--app-zacht); cursor: default; } /* een vaste kaart: schuift niet */
 
 /* aantikken: woorden, getallen of stukken selecteren */
 .aantik { display: flex; flex-wrap: wrap; gap: .45rem; align-items: center; justify-content: center; }
@@ -1166,14 +1167,16 @@ const ui = {
   // rijen: op een gsm staan de bakken onder elkaar (de naam links, de kaarten rechts) in plaats van in smalle kolommen.
   // Past het geheel niet (een gsm, grote letters), dan wordt het kleiner zoals met ui.pasIn (pas: false zet dat uit).
   // opVerandering(stand) krijgt na elke zet de stand { kaartId: bakId } (bv. om het beeld mee te laten bewegen).
+  // Een kaart { id, html, vast: true } schuift niet: ze blijft waar start ze legt (of in de lade), bv. een voorbeeld, en
+  // telt niet mee als nog te sorteren.
   sorteer(el, { kaarten, bakken, klaar, opVerandering, knopIn = el, knopTekst = 'Controleer', start = {}, alleenLezen = false, rijen = false, pas = true }) {
     const w = document.createElement('div'); w.className = `sorteer${rijen ? ' is-rijen' : ''}`;
-    w.innerHTML = `<div class="kaarten doel bron-bak" tabindex="0" aria-label="Nog te sorteren">${kaarten.map((k) => `<div class="kaart sleepbaar" tabindex="0" role="button" data-id="${k.id}">${k.html}</div>`).join('')}</div>`
+    w.innerHTML = `<div class="kaarten doel bron-bak" tabindex="0" aria-label="Nog te sorteren">${kaarten.map((k) => (k.vast ? `<div class="kaart is-vast" data-id="${k.id}">${k.html}</div>` : `<div class="kaart sleepbaar" tabindex="0" role="button" data-id="${k.id}">${k.html}</div>`)).join('')}</div>`
       + `<div class="bakken">${bakken.map((b) => `<div class="bak doel" tabindex="0" data-id="${b.id}" aria-label="${swStrip(b.html)}"><p class="bak-titel">${b.html}</p><div class="bak-inhoud"></div></div>`).join('')}</div>`;
     el.append(w);
     const { knop, status } = alleenLezen ? swGeenKnop : swControleerKnop(knopIn, knopTekst);
     let vast = alleenLezen, passer = null;
-    const tel = () => { passer?.pas(); if (!knop) return; const open = w.querySelectorAll('.bron-bak .kaart').length; knop.disabled = vast || open > 0; status(vast || !open ? '' : `Nog ${open} te sorteren`); };
+    const tel = () => { passer?.pas(); if (!knop) return; const open = w.querySelectorAll('.bron-bak .kaart:not(.is-vast)').length; knop.disabled = vast || open > 0; status(vast || !open ? '' : `Nog ${open} te sorteren`); };
     const stand = () => Object.fromEntries([...w.querySelectorAll('.bak .kaart')].map((k) => [k.dataset.id, k.closest('.bak').dataset.id]));
     ui.sleep(w, {
       plaats(b, d) {
