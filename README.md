@@ -102,7 +102,7 @@ Elke app kiest een eigen vorm en een eigen stijl. Dit blijft voor elke app hetze
 - alles past zonder scrollen op 1920 × 870, 1366 × 550, 1024 × 610, 768 × 870 en 390 × 670, ook met de leesvoorkeur groot;
 - de vraag, het antwoord, de feedback en de knop Volgende zijn samen zichtbaar;
 - maten staan in `rem`, en op het digibord is alles 1,5× groter;
-- Controleren en Volgende staan rechtsonder.
+- de knoppen staan vlak bij het werk: Controleer onder de bediening (zolang het antwoord niet volledig is, staat daar de status), Volgende in de feedback, onder de tekst, en Ik snap het onder het voorbeeld. Enter en spatie gaan verder: de focus staat op de knop.
 
 ### De lay-out
 
@@ -112,11 +112,12 @@ Kies met `OEFENING.layout`. Een functie `(skill, item) => …` kiest per vaardig
 naast (standaard)        gestapeld                 podium                    eigen
 ┌──────────┬───────┐     ┌──────────────────┐      ┌──────────────────┐      wat je wil,
 │          │ vraag │     │ vraag            │      │ scène            │      in blok 2b
-│  beeld   │       │     ├──────────────────┤      │        ┌───────┐ │
+│  beeld   │ antw. │     ├──────────────────┤      │        ┌───────┐ │
 │          │ knop  │     │ beeld            │      │        │ vraag │ │
-└──────────┴───────┘     ├──────┬──────┬────┤      │        │ knop  │ │
-                         │antw. │feedb.│knop│      │        └───────┘ │
-                         └──────┴──────┴────┘      └──────────────────┘
+│          │       │     ├─────────┬────────┤      │        │ knop  │ │
+└──────────┴───────┘     │antw.    │feedb.  │      │        └───────┘ │
+                         │knop     │knop    │      └──────────────────┘
+                         └─────────┴────────┘
 ```
 
 | `layout` | Wat | Goed voor |
@@ -126,7 +127,7 @@ naast (standaard)        gestapeld                 podium                    eig
 | `'podium'` | Het beeld is een scène over het hele vlak, zonder kaartrand. Het paneel is een zwevende kaart rechtsonder (smal: onderaan). De inhoud van het beeld blijft naast of boven de kaart. | Een lab, een spel, een proef |
 | `'eigen'` | Enkel de basis van deel 2 (twee kolommen): de rest zet je zelf in blok 2b. De motor heeft enkel `#stage` en `#paneel` nodig. | Een spelbord met meer panelen |
 
-De motor zet `data-layout` op `main.app` en `#oefen`. Zo kan je CSS in blok 2b per lay-out iets anders doen, bv. `#oefen[data-layout='podium'] .bl-boot { … }`. In `gestapeld` krijgt het paneel `display: contents`: zijn kinderen komen in het rooster van `#oefen`. `.vraag`, `.vraag-sub` en `.tip-kader` komen boven, `.feedback` en `.voorbeeld` in het midden onderaan, `.volgende` en `.controleer-rij` rechtsonder, en al de rest links onderaan, onder elkaar.
+De motor zet `data-layout` op `main.app` en `#oefen`. Zo kan je CSS in blok 2b per lay-out iets anders doen, bv. `#oefen[data-layout='podium'] .bl-boot { … }`. In `gestapeld` krijgt het paneel `display: contents`: zijn kinderen komen in het rooster van `#oefen`. `.vraag`, `.vraag-sub` en `.tip-kader` komen boven, `.feedback` (met Volgende) rechts onderaan, `.voorbeeld` onderaan met Ik snap het eronder, en al de rest links onderaan, onder elkaar: de bediening, met Controleer eronder.
 
 De motor zet ook `data-fase` op `#oefen` en `main.app`. Zo toon je per fase iets anders, zonder `:has()`:
 
@@ -188,7 +189,7 @@ Zet deze variabelen op `:root` in blok 2b. Wat je weglaat, blijft de stijl van S
 - Na het laatste antwoord reageert het beeld niet meer, tot de volgende vraag (bij de tip wel, voor de tweede kans). Een `<canvas>`, bv. 3D, blijft draaibaar. Moet iets anders op het beeld bruikbaar blijven, haal dan in `naAntwoord` de klasse weg: `stage.classList.remove('is-vergrendeld')`.
 - De tip na een eerste fout is `.tip-kader`, onder de vraag. De feedback na het laatste antwoord is `.feedback.is-eind`.
 - Voorlezen en `ui.luister` gebruiken een stem voor de taal (`nl-BE`, anders een andere `nl`-stem). Is er geen stem, of staat het geluid uit, dan toont de motor geen luidspreker en toont `ui.luister` de tekst.
-- Controleer staat rechtsonder, waar daarna ook Volgende komt. Zolang het antwoord niet volledig is, staat er geen knop maar een status die zegt wat ontbreekt.
+- Controleer staat vlak onder de bediening, niet ver weg rechtsonder. Zolang het antwoord niet volledig is, staat er geen knop maar een status die zegt wat ontbreekt. Volgende staat in de feedback, vlak onder de tekst, en Ik snap het vlak onder het voorbeeld. De focus staat op die knop: Enter of spatie gaat verder.
 - De focusring is dun en in de accentkleur, en verschijnt enkel als de leerling het toetsenbord gebruikt.
 - Op een gsm verdwijnt na het antwoord de uitleg onder de vraag (`.vraag-sub`), zodat de feedback past. Het startscherm is er compacter, zodat twee groepen keuzes en Start passen.
 - Eigen letters, zoals een OFL-font in `vendor/`, laadt de motor bij de start. Hij wacht er hoogstens 1,5 s op voor hij meet of alles past, en meet opnieuw als er later nog letters binnenkomen. Een eigen wachtlus op `document.fonts` in deel 3 is niet nodig.

@@ -199,7 +199,10 @@ html:not([data-sw-toets]) :focus-visible:not(.is-gekozen) { outline: none; }
 
 /* ---------- Lay-out. De motor zet data-layout op main.app en #oefen: naast (standaard), gestapeld, podium of eigen.
    Vast voor elke lay-out: alles past zonder scrollen, en de vraag, het antwoord, de feedback en Volgende zijn samen
-   zichtbaar. Controleer en Volgende staan rechtsonder. ---------- */
+   zichtbaar. De knoppen staan vlak bij het werk: Controleer onder de bediening (de status staat op zijn plaats tot het
+   antwoord volledig is), Volgende in de feedback, onder de tekst, en Ik snap het onder het voorbeeld. ---------- */
+.paneel .volgende { margin-top: 0; align-self: flex-start; }
+.feedback .volgende { margin-top: .35rem; }
 
 /* naast: beeld links, paneel rechts. Smal: beeld boven, paneel onder (met OEFENING.vraagBoven de vraag bovenaan).
    Breed: antwoordt de leerling op het beeld, dan krijgt het beeld twee derde en het paneel een derde. Staat de bediening
@@ -210,13 +213,12 @@ html:not([data-sw-toets]) :focus-visible:not(.is-gekozen) { outline: none; }
 @media (min-width: 800px) {
   #oefen:where([data-layout='naast']) { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
   #oefen:where([data-layout='naast']):has(.paneel :is(.keuzes-grid, .sw-tile, .antwoord, .aantik, .verbind, .sorteer, .schuif, .stapper, .invullen, input, textarea, select, .voorbeeld, .feedback, .paneel-breed)) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .paneel > .controleer-rij { margin-top: auto; }
 }
 
 /* gestapeld: de vraag over de hele breedte bovenaan, het beeld breed in het midden, en antwoord, feedback en knop
    onderaan (breed naast elkaar). Het paneel krijgt display: contents: zijn kinderen komen in het rooster van #oefen,
-   per klasse: .vraag, .vraag-sub en .tip-kader boven; .feedback en .voorbeeld in het midden onderaan; .volgende en
-   .controleer-rij rechtsonder; al de rest (de bediening) links onderaan, onder elkaar. */
+   per klasse: .vraag, .vraag-sub en .tip-kader boven; .feedback (met Volgende) en .voorbeeld in het midden onderaan, met
+   Ik snap het (.volgende) eronder; al de rest (de bediening en Controleer) links onderaan, onder elkaar. */
 @media (min-width: 800px) {
   #oefen:where([data-layout='gestapeld']) {
     grid-template-columns: [ctrl] minmax(0, 1fr) [uitleg] minmax(0, auto) [knop] auto [eind];
@@ -233,7 +235,7 @@ html:not([data-sw-toets]) :focus-visible:not(.is-gekozen) { outline: none; }
   #oefen:where([data-layout='gestapeld']) .paneel > .tip-kader { grid-row: tip; grid-column: ctrl / eind; margin-top: .4rem; }
   #oefen:where([data-layout='gestapeld']) .paneel > .feedback { grid-column: uitleg; grid-row-end: span 4; align-self: start; }
   #oefen:where([data-layout='gestapeld']) .paneel > .voorbeeld { grid-column: ctrl / knop; }
-  #oefen:where([data-layout='gestapeld']) .paneel > :is(.volgende, .controleer-rij) { grid-column: knop; grid-row-end: span 4; align-self: end; justify-self: end; }
+  #oefen:where([data-layout='gestapeld']) .paneel > .volgende { grid-column: ctrl / knop; justify-self: start; }
 }
 @media (max-width: 799px) {
   #oefen:where([data-layout='gestapeld'], [data-layout='naast'][data-vraag-boven]) {
@@ -248,7 +250,7 @@ html:not([data-sw-toets]) :focus-visible:not(.is-gekozen) { outline: none; }
   #oefen:where([data-layout='gestapeld'], [data-layout='naast'][data-vraag-boven]) .paneel > .vraag { grid-row: vraag; margin: 0; }
   #oefen:where([data-layout='gestapeld'], [data-layout='naast'][data-vraag-boven]) .paneel > .vraag-sub { grid-row: sub; margin-top: .1rem; }
   #oefen:where([data-layout='gestapeld'], [data-layout='naast'][data-vraag-boven]) .paneel > .tip-kader { grid-row: tip; margin-top: .35rem; }
-  #oefen:where([data-layout='gestapeld'], [data-layout='naast'][data-vraag-boven]) .paneel > .volgende { justify-self: end; }
+  #oefen:where([data-layout='gestapeld'], [data-layout='naast'][data-vraag-boven]) .paneel > .volgende { justify-self: start; }
 }
 
 /* podium: het beeld is een scène over het hele vlak (--app-scene), zonder kaartrand. Het paneel is een zwevende kaart:
@@ -1490,9 +1492,10 @@ function toonVoorbeeld(skill, niveau) {
   $('stage').classList.remove('is-vergrendeld');
   $('stage').innerHTML = v.stage ?? '';
   const p = $('paneel'); p.innerHTML = v.html;
+  v.na?.({ stage: $('stage'), paneel: p, ui, klas, opruimen: (f) => opruimers.push(f), instellingen: instellingen(), shot: SHOT, rustig: swRustig() });
+  // Ik snap het vlak onder het voorbeeld (ook onder wat na() in het paneel zette)
   const b = document.createElement('button'); b.className = 'sw-button volgende'; b.type = 'button'; b.textContent = 'Ik snap het';
   b.addEventListener('click', volgendeStap); p.append(b); b.focus({ preventScroll: true });
-  v.na?.({ stage: $('stage'), paneel: p, ui, klas, opruimen: (f) => opruimers.push(f), instellingen: instellingen(), shot: SHOT, rustig: swRustig() });
   meetOverloop();
 }
 
@@ -1650,7 +1653,7 @@ function toonFeedback(oordeel, juist, meldingen, kort = false) {
   if (kort) { meetOverloop(); return; }
   const b = document.createElement('button'); b.className = 'sw-button volgende'; b.type = 'button';
   b.textContent = state.nieuw >= aantal() && !state.terug.length ? 'Afronden' : 'Volgende';
-  b.addEventListener('click', volgendeStap); p.append(b);
+  b.addEventListener('click', volgendeStap); f.append(b); // vlak onder de tekst van de feedback, niet ver weg rechtsonder
   b.focus({ preventScroll: true });
   meetOverloop();
 }
@@ -1671,7 +1674,7 @@ async function einde() {
   await meldKlaar(score, max);
 }
 
-// Toetsenbord: 1–9 kiest een tegel. Enter = volgende (de focus staat al op de knop).
+// Toetsenbord: 1–9 kiest een tegel. Enter of spatie = Volgende (de focus staat al op de knop).
 addEventListener('keydown', (e) => {
   if (e.target.matches?.('input, textarea')) return;
   const n = Number(e.key);
