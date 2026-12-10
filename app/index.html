@@ -183,6 +183,9 @@ body { background: var(--app-achtergrond); color: var(--app-inkt); font-family: 
 .sw-button--secondary:hover { background: var(--app-zacht); filter: none; }
 .sw-button:is(:disabled, [aria-disabled='true']):hover { filter: none; }
 .sw-pill { background: var(--app-zacht); color: var(--app-accent); }
+/* de pillen in de kop knippen hun tekst af: ook de tekst voor een schermlezer (.sr-only staat absoluut), anders maakt een
+   lange naam van een vaardigheid de pagina op een gsm breder */
+.kop .sw-pill { position: relative; }
 .sw-tile { background: var(--app-kaart); border-color: var(--app-rand); border-radius: min(18px, var(--app-hoek)); color: var(--app-inkt); }
 .sw-tile:hover { border-color: var(--app-accent); }
 .sw-tile[aria-pressed='true'] { border-color: var(--app-accent); background: var(--app-zacht); color: var(--app-accent); }
