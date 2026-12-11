@@ -233,7 +233,7 @@ node tools/check_app.mjs app
 - het speelt een hele reeks en controleert dat de app `evidence.complete` één keer oproept. Die reeks antwoordt rechtstreeks, zonder de bediening;
 - het zet schermafdrukken in `.check/` en een nieuwe `schermafdruk.png` in de hoofdmap.
 
-Heeft `schoolwijs.json` varianten (`variants`, zie "Eén bundle, meer apps" in [llms.txt](https://www.schoolwijs.be/llms.txt)), dan controleert `check_app.py` elke variant apart:
+Heeft `schoolwijs.json` varianten (`variants`, zie "Eén bundle, meer apps" in [llms.txt](https://www.schoolwijs.be/llms.txt)), dan controleert `check_app.mjs` elke variant apart:
 
 - het manifest van elke variant: de velden van de bundle, met de velden van de variant erover;
 - de cover van elke variant;
