@@ -1,7 +1,7 @@
-# Test de tools van het sjabloon, ook in Chrome. Enkel in schoolwijs/template-app: de tests gaan uit van app/ van het
-# sjabloon. Een app die van het sjabloon vertrekt, slaat deze job over. De browsertest van de app zelf doet de workflow
-# in schoolwijs.yml.
-name: Sjabloon
+# Test the tools of the template, also in Chrome. Only in schoolwijs/template-app: the tests use the app/ of the
+# template. An app that starts from the template skips this job. The workflow in schoolwijs.yml runs the browser
+# test of the app itself.
+name: Template
 on: push
 jobs:
   tools:
@@ -12,7 +12,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - name: Test de tools
+      - name: Test the tools
         env:
           CHROME_BIN: /usr/bin/google-chrome
         run: node --test 'tools/tests/*.test.mjs'
