@@ -23,10 +23,10 @@ When you change the template:
 
 ## Language
 
-- Code is English: identifiers, file and folder names, CSS classes, `localStorage` keys, comments, test names, commit messages and branch names.
+- Code is English: identifiers, file and folder names, CSS classes, `localStorage` keys, comments, test names, commit messages and branch names. The motor is `ENGINE` in code, as in the part marker `4. ENGINE`.
   - Comments and test names use the English name of a term in `docs/glossary.md` of `schoolwijs/platform`. The first time in each comment or test name, put the Dutch word after it between brackets: `a skill (vaardigheid)`. A search for the Dutch word then also finds the code. When both words are the same, such as `variant`, leave out the brackets.
-- What users see is Dutch: the texts of the demo, the messages of the tools, the README and all URLs. This includes the URL parameters of the demo, such as `?niveau=` and `?variant=`.
-- Dutch content stays Dutch: the content of the demo, the keys in `schoolwijs.json` and `sw-sleutels` of a Dutch app, and values that the app shows on screen.
+- What users see is Dutch: the texts of the demo, the messages of the tools, the README and all URLs. This includes the URL parameters of the demo, such as `?scherm=`, `?vaardigheid=`, `?niveau=` and `?variant=`.
+- Dutch content stays Dutch: the content of the demo, the keys in `schoolwijs.json` and `sw-keys` of a Dutch app, and values that the app shows on screen.
 
 ## Style
 
