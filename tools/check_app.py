@@ -8,10 +8,11 @@ Een app-map is een map met schoolwijs.json, zoals app/ in dit sjabloon.
 Geef je een hogere map op, dan worden alle schoolwijs.json eronder gecontroleerd.
 De schermafdrukken komen in .check/ naast de app-map.
 
-Statisch: manifest, sleutels (sw-sleutels-blok == manifest), verboden API's, externe bronnen,
-URL's die geladen of geopend worden (een regel met sw-tekst-url slaat die over), cover.svg,
-bestandstypes en -groottes. Of een doelcode in de doelencatalogus staat, controleert check.mjs
-van Schoolwijs (zie README.md).
+Eerst de regels van de upload, met check.mjs van Schoolwijs: het manifest, de doelcodes, de bestanden en wat niet
+werkt in Schoolwijs. De checker haalt check.mjs bij elke start op van Schoolwijs. Met SW_CHECK_MJS=<pad> neemt hij
+dat bestand.
+Dan de regels van het sjabloon: sleutels (sw-sleutels-blok == manifest), window.Schoolwijs, de digibord-media query,
+data-sw-reading, <script type=module src> en cover.svg.
 Dynamisch (headless Chrome, uit te schakelen met --statisch):
   - ?shot=start|voorbeeld|vraag|juist|feedback|uitleg op 1920×870, 1366×550, 1024×610, 768×870 en 390×670 (feedback: na een
     eerste fout; met een tip is dat de tweede kans, de vraag opnieuw met de tip en het vorige antwoord)
@@ -45,39 +46,13 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import urllib.parse
+import urllib.request
 
 CHROME = os.environ.get("CHROME_BIN", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
 FORMATEN = [(1920, 870, "digibord"), (1366, 550, "chromebook"), (1024, 610, "ipad-liggend"), (768, 870, "ipad-staand"), (390, 670, "gsm")]
-GRADES = {str(i) for i in range(1, 7)} | {f"s{i}" for i in range(1, 7)}
-VAKKEN = {
-    "wiskunde", "nederlands", "frans", "engels", "latijn", "wetenschap-en-techniek", "natuurwetenschappen",
-    "techniek", "biologie", "chemie", "fysica", "geschiedenis", "aardrijkskunde", "ict", "informatica",
-    "digitale-competentie", "economie", "burgerschap", "lichamelijke-opvoeding", "muzische-vorming",
-    "kunst-en-cultuur",
-}
-XP_PLAFOND = {"perCorrect": 10, "perMilestone": 20, "perComplete": 30, "dailyCap": 150}
-EXTENSIES = {"html", "htm", "css", "js", "mjs", "json", "txt", "md", "csv", "xml", "svg", "png", "jpg", "jpeg", "gif",
-             "webp", "avif", "ico", "woff", "woff2", "ttf", "otf", "mp3", "ogg", "wav", "m4a", "mp4", "webm", "map"}
-SETTING_TYPES = {"integer", "boolean", "choice", "multi", "text", "app"}
-# Het langste tekstveld dat de upload aanvaardt; label geldt voor vaardigheden, fouttypes en mijlpalen.
-LIMIETEN = {"title": 60, "summary": 160, "description": 4000, "label": 80}
-# Een doelcode: de doelenset en het block-ID, zoals lo:l4-2-2-17 (https://www.schoolwijs.be/doelen/llms.txt).
-DOELCODE = re.compile(r"(lo|so[123]):[a-z0-9-]{1,60}")
-VERBODEN = [
-    (r"(?<![\w.])(window\.)?alert\s*\(", "alert() is geblokkeerd: toon meldingen in de pagina"),
-    (r"(?<![\w.])(window\.)?confirm\s*\(", "confirm() is geblokkeerd"),
-    (r"(?<![\w.])(window\.)?prompt\s*\(", "prompt() is geblokkeerd"),
-    (r"(?<![\w.])eval\s*\(", "eval() is geblokkeerd"),
-    (r"new\s+Function\s*\(", "new Function() is geblokkeerd"),
-    (r"document\.cookie", "cookies zijn geblokkeerd"),
-    (r"indexedDB", "IndexedDB is geblokkeerd"),
-    (r"new\s+(Shared)?Worker\s*\(", "web workers zijn geblokkeerd"),
-    (r"WebAssembly", "WebAssembly is geblokkeerd"),
-    (r"getUserMedia|mediaDevices", "camera/microfoon zijn geblokkeerd"),
-    (r"<iframe", "geen iframes (externe inhoud is geblokkeerd)"),
-    (r"\sdownload\s*=", "downloads zijn geblokkeerd"),
-]
+CHECK_MJS = "https://www.schoolwijs.be/_sdk/check.mjs"
 
 
 class Rapport:
@@ -107,110 +82,70 @@ class Rapport:
 # ------------------------------------------------------------------ statisch
 
 
-def controleer_manifest(app: pathlib.Path, r: Rapport) -> dict | None:
-    p = app / "schoolwijs.json"
+def haal_check_mjs() -> pathlib.Path | str:
+    """check.mjs van Schoolwijs, met de regels van de upload zoals ze vandaag gelden. Geeft het pad of de fout."""
+    eigen = os.environ.get("SW_CHECK_MJS")
+    if eigen:
+        return pathlib.Path(eigen) if pathlib.Path(eigen).is_file() else f"SW_CHECK_MJS: '{eigen}' bestaat niet"
     try:
-        m = json.loads(p.read_text(encoding="utf-8"))
-    except Exception as e:  # noqa: BLE001
-        r.fout(f"schoolwijs.json is geen geldige JSON: {e}")
+        with urllib.request.urlopen(CHECK_MJS, timeout=60) as res:
+            data = res.read()
+    except OSError as e:
+        return f"{CHECK_MJS} niet opgehaald ({e}). Zet SW_CHECK_MJS op een check.mjs op je computer"
+    pad = pathlib.Path(tempfile.gettempdir()) / "schoolwijs-check.mjs"
+    tmp = pad.with_name(f"{pad.name}.{os.getpid()}")
+    tmp.write_bytes(data)
+    tmp.replace(pad)
+    return pad
+
+
+def controleer_upload(app: pathlib.Path, check_mjs: pathlib.Path | str, r: Rapport):
+    if isinstance(check_mjs, str):
+        r.fout(check_mjs)
+        return
+    node = shutil.which("node")
+    if not node:
+        r.fout("node niet gevonden: de regels van de upload zijn niet gecontroleerd")
+        return
+    res = subprocess.run([node, str(check_mjs), str(app)], capture_output=True, text=True, timeout=120)
+    voor = len(r.fouten)
+    lijst = None
+    for regel in res.stdout.splitlines():
+        if regel.startswith("Fouten:"):
+            lijst = r.fouten
+        elif regel.startswith("Waarschuwingen:"):
+            lijst = r.waarschuwingen
+        elif regel.startswith("In orde:"):
+            lijst = r.info
+            r.info.append(regel)
+        elif regel.startswith("Fout: "):
+            r.fout(regel.removeprefix("Fout: "))
+        elif regel.startswith("- ") and lijst is not None:
+            lijst.append(regel.removeprefix("- "))
+        elif not regel.strip():
+            lijst = None
+    if res.returncode != 0 and len(r.fouten) == voor:
+        r.fout(f"check.mjs: {(res.stdout + res.stderr).strip()[-500:]}")
+
+
+def lees_manifest(app: pathlib.Path) -> dict | None:
+    """Het manifest, voor de regels van het sjabloon. Een ongeldig manifest meldt check.mjs."""
+    try:
+        m = json.loads((app / "schoolwijs.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
         return None
-    if m.get("schemaVersion") != 1:
-        r.fout("schemaVersion moet 1 zijn")
-    if not re.fullmatch(r"[a-z0-9-]{2,40}", str(m.get("id", ""))):
-        r.fout(f"id '{m.get('id')}' voldoet niet aan [a-z0-9-]{{2,40}}")
-    for veld in ("title", "summary"):
-        if not str(m.get(veld, "")).strip():
-            r.fout(f"'{veld}' ontbreekt")
-    for veld in ("title", "summary", "description"):
-        if len(str(m.get(veld) or "")) > LIMIETEN[veld]:
-            r.fout(f"'{veld}' is langer dan {LIMIETEN[veld]} tekens")
-    for g in m.get("grades", []):
-        if g not in GRADES:
-            r.fout(f"onbekende grade '{g}' (toegelaten: 1–6, s1–s6)")
-    if not m.get("grades"):
-        r.let_op("geen grades opgegeven (filter in de bibliotheek)")
-    for s in m.get("subjects", []):
-        if s != s.lower():
-            r.fout(f"subject '{s}' moet lowercase zijn")
-        elif s not in VAKKEN:
-            r.let_op(f"subject '{s}' staat niet in de afgesproken lijst ({', '.join(sorted(VAKKEN))})")
-    if not m.get("subjects"):
-        r.fout("geen subjects opgegeven")
-    for u in m.get("uses", []):
-        if u != "storage":
-            r.fout(f"onbekende capability '{u}' (enkel 'storage' bestaat)")
-    for mo in m.get("modes", []):
-        if mo not in ("learner", "classroom"):
-            r.fout(f"onbekende mode '{mo}' in modes (enkel learner/classroom)")
-    for k, v in (m.get("xp") or {}).items():
-        if k not in XP_PLAFOND:
-            r.fout(f"onbekend xp-veld '{k}'")
-        elif not isinstance(v, int) or v < 0 or v > XP_PLAFOND[k]:
-            r.fout(f"xp.{k}={v} valt buiten het plafond ({XP_PLAFOND[k]})")
-    for k, v in (m.get("skills") or {}).items():
-        if not isinstance(v, dict) or not v.get("label"):
-            r.fout(f"skill '{k}' heeft geen label")
-        elif not isinstance(v.get("goals", []), list):
-            r.fout(f"skill '{k}': goals moet een lijst zijn")
-        elif not v.get("goals"):
-            r.let_op(f"skill '{k}' heeft geen doel: zoek een doelcode op https://www.schoolwijs.be/doelen/llms.txt")
-        else:
-            for g in v["goals"]:
-                if not isinstance(g, str) or not DOELCODE.fullmatch(g):
-                    r.fout(f"skill '{k}': '{g}' is geen doelcode zoals lo:l4-2-2-17")
-        if isinstance(v, dict) and len(str(v.get("label") or "")) > LIMIETEN["label"]:
-            r.fout(f"skill '{k}': het label is langer dan {LIMIETEN['label']} tekens")
-    for soort in ("errorTypes", "milestones"):
-        for k, v in (m.get(soort) or {}).items():
-            if not isinstance(v, str) or not v.strip():
-                r.fout(f"{soort}.{k} heeft geen label")
-            elif len(v) > LIMIETEN["label"]:
-                r.fout(f"{soort}.{k}: het label is langer dan {LIMIETEN['label']} tekens")
-    n_milestones = len(m.get("milestones") or {})
-    if n_milestones and not 2 <= n_milestones <= 5:
-        r.let_op(f"{n_milestones} mijlpalen (richtlijn: 2–5)")
-    app_settings = 0
-    for k, s in (m.get("settings") or {}).items():
-        t = s.get("type")
-        if t not in SETTING_TYPES:
-            r.fout(f"setting '{k}': onbekend type '{t}'")
-        if t != "app" and not s.get("label"):
-            r.fout(f"setting '{k}' heeft geen label")
-        if t == "app":
-            app_settings += 1
-        if t == "text" and s.get("maxLength", 0) > 200:
-            r.fout(f"setting '{k}': maxLength > 200")
-        if t in ("choice", "multi") and not s.get("options"):
-            r.fout(f"setting '{k}' heeft geen options")
-    if app_settings > 1:
-        r.fout("maximaal één setting van type 'app'")
-    cover = m.get("cover")
-    if not cover:
-        r.let_op("geen cover in het manifest")
-    elif not (app / cover).exists():
-        r.fout(f"cover '{cover}' bestaat niet")
-    entry = m.get("entry", "index.html")
-    if not (app / entry).exists():
-        r.fout(f"entry '{entry}' bestaat niet")
-    for veld in ("license", "source"):
-        if veld in m:
-            r.let_op(f"'{veld}' staat in het manifest: alleen invullen als het klopt")
-    return m
+    return m if isinstance(m, dict) else None
 
 
 class _Scripts(html.parser.HTMLParser):
     def __init__(self):
         super().__init__()
-        self.extern: list[tuple[str, str]] = []  # (tag, url)
         self.module_src: list[str] = []
         self._in_sleutels = False
         self.sleutels = ""
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
-        for attr in ("src", "href", "poster", "data"):
-            if a.get(attr):
-                self.extern.append((tag, a[attr]))
         if tag == "script" and a.get("type") == "module" and a.get("src"):
             self.module_src.append(a["src"])
         if tag == "script" and a.get("id") == "sw-sleutels":
@@ -225,51 +160,6 @@ class _Scripts(html.parser.HTMLParser):
             self.sleutels += data
 
 
-def toegelaten_url(u: str) -> bool:
-    u = u.strip()
-    if u.startswith("/_sdk/"):
-        return True
-    if u.startswith(("#", "data:", "javascript:void")):
-        return True
-    if u.startswith("/") or re.match(r"^[a-z][a-z0-9+.-]*:", u, re.I) or u.startswith("//"):
-        return False
-    return True  # relatief
-
-
-# Een URL telt enkel als de app ze laadt of opent: ze staat vlak na een van deze stukken code.
-_LAADT = "|".join([
-    r"""(?<![\w-])(?:src|href|srcset|poster|data|action|formaction|background)\s*[=:]\s*\\?["'`]?""",  # attribuut of eigenschap
-    r"""\bsetAttribute\(\s*["'](?:src|href|srcset|poster|data|action)["']\s*,\s*["'`]""",
-    r"""\burl\(\s*\\?["']?""",  # CSS
-    r"""\bfetch\([^)]*?["'`]""",
-    r"""\bimport\s*\([^)]*?["'`]""", r"""\bimport\b[^;'"`]*?\bfrom\s*["'`]""", r"""\bimport\s*["'`]""", r"""@import\s+(?:url\(\s*)?["']?""",
-    r"""\bnew\s+(?:URL|Request|Audio|Image|EventSource|WebSocket|Worker|SharedWorker)\([^)]*?["'`]""",
-    r"""\.open\(\s*["'`][A-Za-z]+["'`]\s*,\s*["'`]""",  # XMLHttpRequest.open('GET', …)
-    r"""\b(?:sendBeacon|importScripts)\(\s*["'`]""",
-    r"""\blocation(?:\.href)?\s*=\s*["'`]""", r"""\blocation\.(?:assign|replace)\(\s*["'`]""", r"""\bopen\(\s*["'`]""",
-    r"""<(?:link|script)\b[^>]*""",  # binnen een <link>- of <script>-tag
-])
-LAADT = re.compile(rf"(?:{_LAADT})\s*$")
-URL = re.compile(r"(?:https?|wss?)://[^\s'\"`<>)]+")
-
-
-def geladen_urls(tekst: str) -> list[tuple[int, str]]:
-    """De URL's die geladen of geopend worden (src=, href=, url(), fetch(), import, new URL(), XMLHttpRequest,
-    location, <link>, <script> …), met hun regelnummer. Een regel met sw-tekst-url slaat de controle over."""
-    gevonden = []
-    for nr, regel in enumerate(tekst.splitlines(), 1):
-        if "sw-tekst-url" in regel:
-            continue
-        for m in URL.finditer(regel):
-            u = m.group(0)
-            if u.startswith(("http://www.w3.org/", "https://www.w3.org/")):
-                continue
-            voor = regel[max(0, m.start() - 200):m.start()]
-            if LAADT.search(voor) or "XMLHttpRequest" in regel:
-                gevonden.append((nr, u))
-    return gevonden
-
-
 def controleer_html(app: pathlib.Path, m: dict | None, r: Rapport):
     entry = app / ((m or {}).get("entry") or "index.html")
     if not entry.exists():
@@ -277,27 +167,11 @@ def controleer_html(app: pathlib.Path, m: dict | None, r: Rapport):
     tekst = entry.read_text(encoding="utf-8")
     p = _Scripts()
     p.feed(tekst)
-    for tag, u in p.extern:
-        if not toegelaten_url(u):
-            r.fout(f"externe bron <{tag}> {u[:80]} (alleen relatieve paden en /_sdk/)")
     for u in p.module_src:
         if not u.startswith("/_sdk/"):
             r.fout(f"<script type=module src={u}>: houd JS inline in index.html (modules laden niet vanaf file://)")
-    for patroon, uitleg in VERBODEN:
-        if re.search(patroon, tekst):
-            r.fout(uitleg)
-    for u in re.findall(r"url\(\s*['\"]?([^'\")]+)", tekst):
-        if not toegelaten_url(u):
-            r.fout(f"externe url() in CSS: {u[:80]}")
-    if re.search(r"@import", tekst):
-        r.fout("@import in CSS: alles inline houden")
-    for nr, u in geladen_urls(tekst):
-        r.let_op(f"URL in de code: {u[:80]} (regel {nr}): wordt geblokkeerd als ze geladen of geopend wordt. "
-                 f"Is het enkel tekst, zet dan sw-tekst-url in commentaar op die regel")
     if "window.Schoolwijs" not in tekst:
         r.fout("de app controleert niet of window.Schoolwijs bestaat (moet ook standalone werken)")
-    if re.search(r"\blocalStorage\b", tekst):
-        r.let_op("localStorage gebruikt: in de speler is dat de SDK-shim; liefst sw.storage")
     if not re.search(r"@media[^{]*min-width:\s*1600px", tekst):
         r.fout("geen digibord-media query (min-width: 1600px) and (min-height: 800px) met 1,5× tekst")
     if "data-sw-reading" not in tekst:
@@ -319,9 +193,6 @@ def controleer_html(app: pathlib.Path, m: dict | None, r: Rapport):
                 r.fout(f"{soort} in de code maar niet in het manifest: {sorted(code - mani)}")
             if mani - code:
                 r.let_op(f"{soort} in het manifest maar niet in sw-sleutels: {sorted(mani - code)}")
-    # grootte
-    if len(tekst.encode()) > 10 * 1024 * 1024:
-        r.fout("index.html is groter dan 10 MB")
 
 
 def controleer_cover(app: pathlib.Path, m: dict | None, r: Rapport):
@@ -343,27 +214,6 @@ def controleer_cover(app: pathlib.Path, m: dict | None, r: Rapport):
         r.let_op("cover.svg bevat <text>: geen titeltekst (Schoolwijs toont de titel al)")
     if re.search(r'(href|src)\s*=\s*"(https?:)?//', t) or "@import" in t or "<image" in t and "data:" not in t:
         r.fout("cover.svg verwijst naar externe bestanden of fonts")
-
-
-def controleer_bestanden(app: pathlib.Path, r: Rapport):
-    totaal = 0
-    n = 0
-    for f in app.rglob("*"):
-        if f.is_dir():
-            continue
-        n += 1
-        totaal += f.stat().st_size
-        ext = f.suffix.lower().lstrip(".")
-        if f.name.startswith("."):
-            r.fout(f"verborgen bestand in de app-map: {f.relative_to(app)} (zip wordt geweigerd)")
-        elif ext not in EXTENSIES:
-            r.fout(f"bestandstype niet toegelaten: {f.relative_to(app)}")
-        if f.stat().st_size > 10 * 1024 * 1024:
-            r.fout(f"bestand groter dan 10 MB: {f.relative_to(app)}")
-    if n > 500:
-        r.fout(f"{n} bestanden (max 500)")
-    if totaal > 25 * 1024 * 1024:
-        r.fout("app groter dan 25 MB")
 
 
 # ------------------------------------------------------------------ dynamisch
@@ -556,6 +406,7 @@ def main() -> int:
         ap.error(f"--items: '{args.items}' bestaat niet")
     controleer_paden(ap, args.paden)
     apps = vind_apps(args.paden)
+    check_mjs = haal_check_mjs()
     ids: dict[str, pathlib.Path] = {}
     rood = 0
     for app in apps:
@@ -564,14 +415,14 @@ def main() -> int:
         except ValueError:
             naam = str(app)
         r = Rapport(naam)
-        m = controleer_manifest(app, r)
+        controleer_upload(app, check_mjs, r)
+        m = lees_manifest(app)
         if m and m.get("id"):
             if m["id"] in ids:
                 r.fout(f"id '{m['id']}' wordt ook gebruikt door {ids[m['id']]}")
             ids[m["id"]] = app
         controleer_html(app, m, r)
         controleer_cover(app, m, r)
-        controleer_bestanden(app, r)
         if not args.statisch:
             controleer_dynamisch(app, m, r, not args.geen_schermafdruk, args.lees, args.geluid_uit,
                                  args.set, args.layout, args.items, args.alle)
