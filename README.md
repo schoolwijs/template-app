@@ -27,6 +27,7 @@ Open daarna `app/index.html` in de browser. De demo werkt ook zonder Schoolwijs.
 | `app/` | De app. Deze map pak je in als zip voor Schoolwijs. |
 | `libraries/` | three.js en interact.js. Kopieer naar `app/vendor/` wat je app nodig heeft, en zet de licentie in `app/vendor/LICENTIES.txt`. |
 | `tools/` | De controles en de upgrade van de motor, met hun tests in `tools/tests/` |
+| `docs/glossary.md` | De Nederlandse woorden met hun namen in de code, ook die van het platform |
 | `.github/workflows/schoolwijs.yml` | Controleert de app bij elke push, en maakt een release bij elke push naar main |
 | `.github/workflows/template.yml` | Test de tools, enkel in `schoolwijs/template-app` |
 | `AGENTS.md` | De regels voor AI-agents die aan het sjabloon zelf werken. Haal het weg in je app, of zet er de regels van je app in. |

@@ -1,0 +1,65 @@
+# Glossary
+
+The apps and most docs are in Dutch, the code is in English. This table has the word for each thing in both.
+
+Each term has one source:
+
+- **From the platform.** The rows are copies of `docs/glossary.md` in `schoolwijs/platform`, which is the source. To change one, make a pull request in the platform and one here with the same new row. Merge the pull request here first. The CI of the platform checks that the copies are equal.
+- **Of the template.** These terms belong to the template only. The platform does not use them.
+
+Add a row for each new term. An app that starts from this template can keep this file.
+
+## From the platform
+
+| Dutch | Code | Meaning |
+|---|---|---|
+| app, minisite | `app` | A card in the library: what a teacher assigns and a learner plays. It runs in a sandbox. A bundle has one app, or one app for each variant. |
+| bundle | `bundle` | What a maker uploads or a vertrouwde bron releases: the files and one `schoolwijs.json`. The maker, the source, the versies and the curation belong to the bundle. |
+| variant, varianten | `variant` | An app in a bundle with more than one app. "De Kaartquiz heeft drie varianten." |
+| versie | `version` | One upload or release of a bundle. It never changes. |
+| maker | `owner` | The teacher who uploaded the app. An app of a vertrouwde bron has no maker. |
+| bibliotheek | `published` | Apps that the platformbeheerders reviewed. Every school can use them. Alle apps says "Publiek". |
+| vaardigheid | `skill` | What an app practises. Mastery in Resultaten is per vaardigheid. Its label is the leerdoel of the app. |
+| fouttype | `errorType` | A kind of mistake that an app reports. Resultaten shows the most frequent ones. |
+| leerbewijs | `evidence` | What an app reports about the answers of a learner |
+| mijlpaal | `milestone` | An achievement that an app rewards once |
+| voorkeuren | `preferences` | How a learner likes to practise, such as with larger letters |
+| toewijzing | `assignment` | An app that a teacher gives to learners |
+| keuze | `choice` | What a teacher chose in the app itself when they assign it |
+| speler | `Player` | The page of the portal around a running app |
+| verkennen | `explore` | In "Probeer zelf", a teacher jumps to a part of an app, such as a skill, a level or an explanation. The app offers the choices. Exploring gives no evidence and no XP. |
+| nepspeler | `localPlayer` | The speler on your own computer, on a fake API: `npm run local-player`. It plays the apps in a folder without an account, a database or an upload. |
+| bridge | `bridge` | The messages between an app and Schoolwijs |
+| digibord | `classroom` | The teacher shows an app to the whole class. It gives no XP. |
+| leerling | `learner` | |
+| leerkracht | `teacher` | |
+| gast | `guest` | Plays without an account |
+| onderwijsdoel | `goal` | A goal that the Flemish government sets by decree. onderwijsdoelen.be publishes all of them. |
+| doelcode | `goal id` | The set and the block ID of one goal, such as `lo:l6-2-1-5`. The official code of that goal is `LO 6 · 2.1.5`. |
+| doelencatalogus | `goal catalog` | The onderwijsdoelen that an app can put in `goals`. Schoolwijs publishes them on `/doelen/llms.txt`. |
+| leerdoel, lesdoel | `skills.*.label` | What the teacher wants to reach in one lesson or series. It comes from leerplandoelen and is not a legal term. In an app, the label of a skill has this role. |
+
+## Of the template
+
+| Dutch | Code | Meaning |
+|---|---|---|
+| opgave | `item` | One question with its data, as `makeItem` makes it. `?opgave=` opens one by its id (`itemFromId`). |
+| vraag | `question` | The text that asks the learner something, above the controls (`ui.question`). |
+| niveau | `level` | A step of difficulty inside a vaardigheid, from 1 to `levels`. Two correct answers in a row go up one level. |
+| reeks | `series` | The questions that a learner answers in one go (`startSeries`). The setting `aantal` sets how many. |
+| tip | `hint` | The help after a first wrong answer |
+| tweede kans | `swSecondChance` | After a first wrong answer the question stays, with the tip. The learner answers again. |
+| uitleg | `explanation` | The text that tells why an answer is right or wrong |
+| voorbeeld | `example` | A worked example before the questions (`EXERCISE.example`, `showExample`) |
+| scherm | `screen` | One view of the app: `start`, `voorbeeld`, `vraag`, `tip`, `juist`, `feedback`, `uitleg` or `einde`. `?scherm=` opens one. |
+| beeld | `stage` | The part of the practice screen with the drawing or the scene. On the start screen it is `startPicture`. |
+| paneel | `panel` | The part of the practice screen with the question, the controls and the feedback |
+| indeling | `layout` | How the stage and the panel sit on the screen: `naast`, `gestapeld`, `podium` or `eigen` |
+| component | `ui` | A control that the engine builds for an answer, such as `ui.choices` or `ui.sort` |
+| kaart (in een app) | `card` | A card that a learner sorts or fills in (`ui.sort`, `ui.fillIn`). It is not the loginkaart of the platform. |
+| bak | `bin` | A place where a learner puts the cards in `ui.sort` |
+| toeval | `seed` | A number that fixes the random choice, so the same question comes back (`?toeval=`) |
+| motor | `ENGINE` | Part 4 of `app/index.html`. It runs the practice. `tools/upgrade_motor.mjs` replaces it. |
+| sleutels | `sw-keys` | The list of keys that the code uses. It must be equal to the keys in `schoolwijs.json`. |
+| sjabloon | `template-app` | This repository. Most apps start from it. |
+| bibliotheek (map) | `libraries/` | The folder with the JavaScript files of other makers, such as three.js. It is not the bibliotheek of the platform. |
