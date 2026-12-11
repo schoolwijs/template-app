@@ -29,6 +29,7 @@ Open daarna `app/index.html` in de browser. De demo werkt ook zonder Schoolwijs.
 | `tools/` | De controles en de upgrade van de motor, met hun tests in `tools/tests/` |
 | `.github/workflows/schoolwijs.yml` | Controleert de app bij elke push, en maakt een release bij elke push naar main |
 | `.github/workflows/sjabloon.yml` | Test de tools, enkel in `schoolwijs/template-app` |
+| `AGENTS.md` | De regels voor AI-agents die aan het sjabloon zelf werken. Haal het weg in je app, of zet er de regels van je app in. |
 
 ## Wat je aanpast
 
@@ -318,6 +319,8 @@ node tools/upgrade_motor.mjs ../template-app/app app
 Het script vervangt deel 4 en het blok `SJABLOON-COMPONENTEN`. De rest van je app blijft zoals ze was, ook de lay-out: zonder `OEFENING.layout` is dat `naast`. Een kopie van het origineel staat in `.check/index.voor-upgrade.html`. Controleer de app daarna opnieuw.
 
 ## Het sjabloon zelf aanpassen
+
+Het sjabloon is een hero template: de demo toont elke functie die een app kan gebruiken, en toont ze goed. Een nieuwe functie komt dus ook in de demo en in deze README. De regels staan in `AGENTS.md`.
 
 Pas je de motor, de componenten of de tools aan, test dan de tools:
 
