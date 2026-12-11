@@ -699,7 +699,7 @@ const EXERCISE = {
     if (item.skill === 'sorteren') this._s?.mark((k, b) => j[k] === b);
     if (item.skill === 'aantikken') this._a?.mark((id) => Number(id) > item.limit);
   },
-  // Voor de automatische test (?shot=…): een juist en een typisch fout antwoord (zelfde vorm als de respons).
+  // Voor de automatische test (?scherm=…): een juist en een typisch fout antwoord (zelfde vorm als de respons).
   correctAnswer: (item) => item.correct,
   wrongAnswer(item) {
     if (item.skill === 'vergelijken') return String(Math.min(item.a, item.b));
@@ -740,12 +740,12 @@ const SW_COVERAGE = 2; // elke gekozen vaardigheid krijgt ±2 vragen per reeks (
 const $ = (id) => document.getElementById(id);
 const html = document.documentElement;
 const PARAMS = new URLSearchParams(location.search);
-const SHOT = PARAMS.get('shot'); // start|voorbeeld|vraag|juist|feedback (= tweede: de tweede kans, of de feedback zonder tip)|uitleg|einde|autoplay
-const SHOT_SKILL = PARAMS.get('skill'); // testmodi: forceer een vaardigheid, bv. ?shot=vraag&skill=ordenen
+const SHOT = PARAMS.get('scherm'); // start|voorbeeld|vraag|juist|feedback (= tweede: de tweede kans, of de feedback zonder tip)|uitleg|einde|automatisch
+const SHOT_SKILL = PARAMS.get('vaardigheid'); // testmodi: forceer een vaardigheid, bv. ?scherm=vraag&vaardigheid=ordenen
 const SHOT_LEVEL = Number(PARAMS.get('niveau')) || 0; // testmodi: forceer een niveau
-const SHOT_ITEM = PARAMS.get('item'); // testmodi: toon precies dit item (via OEFENING.itemVanId), bv. &item=o2-3-2-54-63
-// testmodi: overschrijf instellingen, bv. &set.stroom=b of &set.skills=["ordenen"] (JSON of tekst)
-const SHOT_SET = Object.fromEntries([...PARAMS].filter(([k]) => k.startsWith('set.')).map(([k, v]) => { try { return [k.slice(4), JSON.parse(v)]; } catch { return [k.slice(4), v]; } }));
+const SHOT_ITEM = PARAMS.get('opgave'); // testmodi: toon precies dit item (via OEFENING.itemVanId), bv. &opgave=o2-3-2-54-63
+// testmodi: overschrijf instellingen, bv. &instelling.stroom=b of &instelling.skills=["ordenen"] (JSON of tekst)
+const SHOT_SET = Object.fromEntries([...PARAMS].filter(([k]) => k.startsWith('instelling.')).map(([k, v]) => { try { return [k.slice(11), JSON.parse(v)]; } catch { return [k.slice(11), v]; } }));
 // testmodi: voorkeuren van de leerling, bv. &lees=large (of dyslexia) en &geluid=uit
 if (SHOT && PARAMS.get('lees')) html.dataset.swReading = PARAMS.get('lees');
 if (SHOT && PARAMS.get('geluid') === 'uit') html.dataset.swSound = 'false';
@@ -763,10 +763,10 @@ window.addEventListener('unhandledrejection', (e) => registerError(e.reason?.mes
 html.dataset.swErrors = '0';
 
 // Lay-out: OEFENING.layout is 'naast' (standaard), 'gestapeld', 'podium' of 'eigen', of een functie (skill, item) die er
-// een kiest. ?layout=… overschrijft ze, om te testen. De motor zet data-layout op main.app en #oefen.
+// een kiest. ?indeling=… overschrijft ze, om te testen. De motor zet data-layout op main.app en #oefen.
 const SW_LAYOUTS = ['naast', 'gestapeld', 'podium', 'eigen'];
 function swLayout(skill = null, item = null) {
-  let l = PARAMS.get('layout');
+  let l = PARAMS.get('indeling');
   if (!l) { try { l = typeof EXERCISE.layout === 'function' ? EXERCISE.layout(skill, item) : EXERCISE.layout; } catch (e) { registerError(e.message); } }
   if (l && !SW_LAYOUTS.includes(l)) registerError(`Onbekende layout: ${l}`);
   return SW_LAYOUTS.includes(l) ? l : 'naast';
@@ -861,8 +861,8 @@ function measureOverflow() {
 addEventListener('resize', measureOverflow);
 
 function makeRnd(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
-// testmodi: altijd dezelfde vragen (12345), of andere met &seed=<getal> (gemengd, zodat seed 7 en 8 echt verschillen)
-const SW_SEED = Number(PARAMS.get('seed'));
+// testmodi: altijd dezelfde vragen (12345), of andere met &toeval=<getal> (gemengd, zodat toeval 7 en 8 echt verschillen)
+const SW_SEED = Number(PARAMS.get('toeval'));
 const rnd = makeRnd(SHOT ? (SW_SEED ? Math.imul(SW_SEED, 2654435761) : 12345) : Date.now());
 
 // Standalone-stub met dezelfde vorm als de SDK (als /_sdk/v1.js niet laadt, bv. vanaf file://).
@@ -893,7 +893,7 @@ const ctx = sw.context;
 // Varianten: de velden van de variant vervangen die van OEFENING, zoals in schoolwijs.json.
 const SW_VARIANT = swChooseVariant();
 if (SW_VARIANT) Object.assign(EXERCISE, EXERCISE.variants[SW_VARIANT]);
-const SW_QUICK_START = (EXERCISE.quickStart ?? true) && SHOT !== 'voorbeeld'; // shot=voorbeeld toont elk niveau
+const SW_QUICK_START = (EXERCISE.quickStart ?? true) && SHOT !== 'voorbeeld'; // scherm=voorbeeld toont elk niveau
 function swChooseVariant() {
   const ids = Object.keys(EXERCISE.variants ?? {});
   if (!ids.length) return null;
@@ -975,7 +975,7 @@ function chosenSkills() {
 // "Kan de leerling deze vaardigheid apart?" Pas dan mengen we ze met andere (llms.txt: wissel soorten vragen af zodra de leerling ze apart kan).
 function swCanSeparate(s) { const m = skillModel(s); return m.mastered || (N > 1 ? m.level >= 2 : m.correct >= LEVEL_UP); }
 function chooseSkill() {
-  if (SHOT && SHOT_SKILL && EXERCISE.skills.includes(SHOT_SKILL) && SHOT !== 'autoplay' && SHOT !== 'einde') return SHOT_SKILL;
+  if (SHOT && SHOT_SKILL && EXERCISE.skills.includes(SHOT_SKILL) && SHOT !== 'automatisch' && SHOT !== 'einde') return SHOT_SKILL;
   if (EXERCISE.chooseSkill) return EXERCISE.chooseSkill({ model, skills: chosenSkills(), rnd, history: state.history });
   const list = chosenSkills();
   // vrijgegeven: de eerste, of de vorige in de leerlijn staat op niveau ≥ 2 (of de leerkracht koos ze expliciet)
@@ -1812,7 +1812,7 @@ addEventListener('keydown', (e) => {
   if (keyChoice && n >= 1 && n <= 9) { e.preventDefault(); keyChoice(n - 1); }
 });
 
-// ---------- Schermafdruk- en testmodi (?shot=…) ----------
+// ---------- Schermafdruk- en testmodi (?scherm=…) ----------
 // Beantwoord de vraag zoals een leerling, via de bediening: de component toont het antwoord als start (vorige), en de
 // motor tikt op Controleer, of op de tegel met die waarde. Zo test ook de omzetting van de app (klaar → antwoord) mee.
 // Is er geen tegel en geen bruikbare Controleer (bv. een eigen bediening zonder start), dan gaat het antwoord
@@ -1935,7 +1935,7 @@ else if (SHOT === 'juist') {
   await swAnswer(item, EXERCISE.wrongAnswer(item));
   if (state.phase === 'tip') await swAnswer(item, EXERCISE.wrongAnswer(item));
 }
-else if (SHOT === 'einde' || SHOT === 'autoplay') { await startSeries(); await playAuto(); }
+else if (SHOT === 'einde' || SHOT === 'automatisch') { await startSeries(); await playAuto(); }
 else if (isAssignment || classroom) await startSeries();
 else showStart();
 // Wat de app heeft, voor de checker en (later) de balk van de leerkracht: vaardigheden met hun naam, niveaus, de niveaus

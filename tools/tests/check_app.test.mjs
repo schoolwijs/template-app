@@ -332,7 +332,7 @@ describe('check_app.mjs in Chrome', { skip: existsSync(CHROME) ? false : `Chrome
     const app = kopie({ 'schoolwijs.json': eenApp, 'index.html': (t) => t.replace('</style>', 'main { min-width: 2500px }</style>') });
     const { code, uit } = check([app, '--geen-schermafdruk', '--layout', 'gestapeld']);
     assert.equal(code, 1, uit);
-    assert.match(uit, /✗ vraag @ digibord 1920×870: past niet zonder scrollen .*\[shot=vraag&layout=gestapeld\]/);
+    assert.match(uit, /✗ vraag @ digibord 1920×870: past niet zonder scrollen .*\[scherm=vraag&indeling=gestapeld\]/);
     assert.match(uit, /✗ matrix: … en nog \d+ probleem\/problemen \(alle: --alle\)/);
     assert.ok(existsSync(join(dirname(app), '.check-layout-gestapeld')), 'geen eigen map voor de lay-out');
   });

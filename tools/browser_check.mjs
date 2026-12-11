@@ -3,9 +3,9 @@
 //   node browser_check.mjs <pad/naar/index.html> <uitvoermap> [--items <bestand>]
 //     de volledige test (zo roept check_app.mjs het op); --items: per regel een item-id
 //   node browser_check.mjs --foto <pad/naar/index.html> "<query>" <formaat|BxH> <uit.png>
-//     bv. --foto app/index.html "shot=vraag&skill=getallenas&niveau=3" gsm /tmp/x.png
+//     bv. --foto app/index.html "scherm=vraag&vaardigheid=getallenas&niveau=3" gsm /tmp/x.png
 //     klik=<css-selector> in de query (herhaalbaar) klikt daarna, in volgorde, op die elementen,
-//     met echte muisgebeurtenissen, en wacht telkens kort: bv. "shot=vraag&skill=x&klik=.card&klik=.bin"
+//     met echte muisgebeurtenissen, en wacht telkens kort: bv. "scherm=vraag&vaardigheid=x&klik=.card&klik=.bin"
 //   node browser_check.mjs --fotos <pad/naar/index.html> <lijst>
 //     per regel query<TAB>formaat<TAB>uit.png (lege regels en regels met # overgeslagen), in één Chrome
 // Formaten: digibord, chromebook, ipad-liggend, ipad-staand, gsm (exacte viewport via Emulation, ook 390 px).
@@ -13,9 +13,9 @@
 //
 // Eén Chrome per oproep, met SW_PARALLEL werkers tegelijk (standaard 4). Elke werker heeft een eigen
 // browsercontext; voor elke meting laadt hij de pagina opnieuw, na about:blank en met lege storage.
-// SW_QUERY komt bij elke pagina, bv. 'lees=large&set.stroom=b'.
+// SW_QUERY komt bij elke pagina, bv. 'lees=large&instelling.stroom=b'.
 //
-// Per formaat en per ?shot=start|voorbeeld|vraag|juist|feedback|uitleg (juist: na een juist antwoord, de korte bevestiging
+// Per formaat en per ?scherm=start|voorbeeld|vraag|juist|feedback|uitleg (juist: na een juist antwoord, de korte bevestiging
 // of met lezen de feedback; feedback: na een eerste fout; met een tip is dat de
 // tweede kans, de vraag opnieuw met de tip en het vorige antwoord, en dan heet het in de meldingen "tweede kans"):
 //   - klaar (data-sw-shot-ready), JS-fouten (exceptions + console.error), overloop van de pagina
@@ -24,7 +24,7 @@
 //   - bedekt: een tikbaar element (knop, kaart, bak …) dat buiten zijn container valt of een ander tikbaar element bedekt
 //   - layoutFouten: regels van de lay-out (data-layout): gestapeld = beeld ≥ 28 % van de hoogte, podium = beeld en paneel
 //     overlappen niet; naast en andere lay-outs: geen extra regels
-// Daarna ?shot=autoplay (hele reeks) en schermafdrukken.
+// Daarna ?scherm=automatisch (hele reeks) en schermafdrukken.
 // Matrix: elke vaardigheid × niveau × voorbeeld|vraag|juist|feedback (tweede kans)|uitleg (uit data-sw-matrix van de motor),
 // één keer geladen en gemeten op de 5 formaten door de viewport te wijzigen (zoals een iPad draaien).
 // Items (--items): elk item als vraag, juist, feedback en uitleg, op dezelfde manier.
@@ -468,7 +468,7 @@ async function maakFoto(nieuw, basis, query, formaat, uit) {
   const { query: q, klik } = splitsKlik(query);
   const p = await nieuw();
   await p.viewport(w, h);
-  const lang = /(^|&)shot=(autoplay|einde)(&|$)/.test(q);
+  const lang = /(^|&)scherm=(automatisch|einde)(&|$)/.test(q);
   await p.laad(`${basis}?${metExtra(q)}`, { limiet: lang ? 15000 : 5000 });
   await sleep(250);
   const kliks = [];
@@ -500,7 +500,7 @@ async function meetGroep(nieuw, basis, { label, params, shots }) {
   for (const shot of shots) {
     if (Date.now() - START > BUDGET) { uit.afgebroken = true; break; }
     if (shot === 'uitleg' && !tip) continue; // enkel als er een tip was: dan is de uitleg een apart scherm
-    const q = metExtra(`shot=${shot}&${params}`);
+    const q = metExtra(`scherm=${shot}&${params}`);
     let waar = `${shot} ${label}`;
     const problemen = [];
     let item = null;
@@ -525,7 +525,7 @@ async function meetGroep(nieuw, basis, { label, params, shots }) {
       problemen.push(`${waar}: meting mislukt (${String(e?.message || e)})`);
     } finally {
       // De query om het na te spelen (met --foto), met het item als de motor het meldde.
-      const naspelen = item && !/(^|&)item=/.test(q) ? `${q}&item=${encodeURIComponent(item)}` : q;
+      const naspelen = item && !/(^|&)opgave=/.test(q) ? `${q}&opgave=${encodeURIComponent(item)}` : q;
       for (const pr of problemen) uit.problemen.push(`${pr} [${naspelen}]`);
     }
   }
@@ -535,16 +535,16 @@ async function meetGroep(nieuw, basis, { label, params, shots }) {
 async function volledigeTest(chrome, basis, outDir, itemIds) {
   mkdirSync(outDir, { recursive: true });
   // 1. Elk scherm op elk formaat, en de hele reeks (autoplay duurt het langst: eerst).
-  const jobs = [{ shot: 'autoplay', w: 1366, h: 550, naam: 'chromebook' }];
+  const jobs = [{ shot: 'automatisch', w: 1366, h: 550, naam: 'chromebook' }];
   for (const [w, h, naam] of FORMATEN) for (const shot of SHOTS) jobs.push({ shot, w, h, naam });
   let info = null;
   const gedaan = await pool(chrome, jobs, async ({ shot, w, h, naam }, nieuw) => {
-    const query = metExtra(`shot=${shot}`);
+    const query = metExtra(`scherm=${shot}`);
     try {
       const p = await nieuw();
-      const r = { shot, w, h, ...(await bezoek(p, basis, query, w, h, { autoplay: shot === 'autoplay' })), formaat: naam, query };
+      const r = { shot, w, h, ...(await bezoek(p, basis, query, w, h, { autoplay: shot === 'automatisch' })), formaat: naam, query };
       let pad = null;
-      if (shot === 'autoplay') pad = join(outDir, 'einde-chromebook-1366x550.png');
+      if (shot === 'automatisch') pad = join(outDir, 'einde-chromebook-1366x550.png');
       else if (shot === 'feedback' || shot === 'uitleg' || naam === 'chromebook') pad = join(outDir, `${shot}-${naam}-${w}x${h}.png`);
       if (pad) await p.foto(pad);
       if (!info) { try { info = JSON.parse((await p.evalueer('document.documentElement.dataset.swMatrix || null')) || 'null'); } catch {} }
@@ -565,10 +565,10 @@ async function volledigeTest(chrome, basis, outDir, itemIds) {
   else {
     const shots = info.example ? ['voorbeeld', 'vraag', 'juist', 'feedback', 'uitleg'] : ['vraag', 'juist', 'feedback', 'uitleg'];
     for (const skill of info.skills) for (let n = 1; n <= info.levels; n++) {
-      groepen.push({ doel: matrix, label: `${skill} niveau ${n}`, params: `skill=${encodeURIComponent(skill)}&niveau=${n}`, shots });
+      groepen.push({ doel: matrix, label: `${skill} niveau ${n}`, params: `vaardigheid=${encodeURIComponent(skill)}&niveau=${n}`, shots });
     }
   }
-  for (const id of itemIds || []) groepen.push({ doel: items, label: `item ${id}`, params: `item=${encodeURIComponent(id)}`, shots: ['vraag', 'juist', 'feedback', 'uitleg'] });
+  for (const id of itemIds || []) groepen.push({ doel: items, label: `item ${id}`, params: `opgave=${encodeURIComponent(id)}`, shots: ['vraag', 'juist', 'feedback', 'uitleg'] });
   const res = await pool(chrome, groepen, (g, nieuw) => meetGroep(nieuw, basis, g));
   res.forEach((r, k) => {
     const doel = groepen[k].doel;

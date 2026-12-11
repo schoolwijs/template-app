@@ -23,17 +23,17 @@ dat bestand.
 Dan de regels van het sjabloon: sleutels (sw-keys-blok == manifest), window.Schoolwijs, de digibord-media query,
 data-sw-reading, <script type=module src> en cover.svg.
 Dynamisch (headless Chrome, uit te schakelen met --statisch):
-  - ?shot=start|voorbeeld|vraag|juist|feedback|uitleg op 1920×870, 1366×550, 1024×610, 768×870 en 390×670 (feedback: na een
+  - ?scherm=start|voorbeeld|vraag|juist|feedback|uitleg op 1920×870, 1366×550, 1024×610, 768×870 en 390×670 (feedback: na een
     eerste fout; met een tip is dat de tweede kans, de vraag opnieuw met de tip en het vorige antwoord)
     (exacte viewport via het DevTools-protocol, zie browser_check.mjs):
     geen overloop, geen afgeknipte tekst/knoppen, geen kaart of knop die buiten haar container valt of een
     andere bedekt, geen JS- of consolefouten; per lay-out (data-layout): gestapeld = beeld ≥ 28 % van de
     hoogte, podium = beeld en paneel overlappen niet; geen groot leeg vlak in #practice (een lege wand van ≥ 25 %
     van de breedte en ≥ 50 % van de hoogte, of ≥ 40 % van het vlak)
-  - ?shot=autoplay: de hele reeks automatisch spelen; complete precies één keer
-  - schermafdrukken van ?shot=feedback op alle formaten in <vakmap>/.check/
+  - ?scherm=automatisch: de hele reeks automatisch spelen; complete precies één keer
+  - schermafdrukken van ?scherm=feedback op alle formaten in <vakmap>/.check/
   - <vakmap>/schermafdruk.png = feedback op 1366×550 (voor de notitie)
-  Elk probleem eindigt met de query om het na te spelen: [shot=…&skill=…&niveau=…&item=…], te gebruiken met
+  Elk probleem eindigt met de query om het na te spelen: [scherm=…&vaardigheid=…&niveau=…&opgave=…], te gebruiken met
   node tools/browser_check.mjs --foto app/index.html "<query>" <formaat> uit.png
 
 Opties:
@@ -41,8 +41,8 @@ Opties:
   --geen-schermafdruk      schermafdruk.png niet (over)schrijven
   --lees large|dyslexia    test met de leesvoorkeur van de leerling (uitvoer in .check-<lees>/)
   --geluid-uit             test zonder geluid, zoals de voorkeur sound: false
-  --set K=V                instelling voor elke meting, als &set.K=V (herhaalbaar), bv. --set stroom=b
-  --layout <naam>          lay-out voor elke meting, als &layout=<naam>: naast, gestapeld, podium of eigen
+  --set K=V                instelling voor elke meting, als &instelling.K=V (herhaalbaar), bv. --set stroom=b
+  --layout <naam>          lay-out voor elke meting, als &indeling=<naam>: naast, gestapeld, podium of eigen
   --items <bestand>        per regel een item-id: test die items ook als vraag, juist, feedback en uitleg op de 5 formaten
   --alle                   toon alle problemen van de matrix, niet enkel de eerste 12
   Met --lees, --geluid-uit, --set en --layout komt de uitvoer in .check-…/ en blijft schermafdruk.png ongemoeid.
@@ -239,8 +239,8 @@ function codeer(waarde, veilig = '') {
 
 /** De query om een scherm na te spelen met browser_check.mjs --foto (met het item als de motor het meldde). */
 function naspelen(t) {
-  let q = t.query || `shot=${t.shot}`;
-  if (t.item && !q.includes('item=')) q += `&item=${codeer(t.item)}`;
+  let q = t.query || `scherm=${t.shot}`;
+  if (t.item && !q.includes('opgave=')) q += `&opgave=${codeer(t.item)}`;
   return q;
 }
 
@@ -256,11 +256,11 @@ function controleerDynamisch(app, m, r, opties, variant = null, eerste = true) {
   for (const kv of opties.set) {
     const i = kv.indexOf('=');
     const [k, v] = [kv.slice(0, i), kv.slice(i + 1)];
-    delen.push(`set.${k.trim()}=${codeer(v.trim(), '[]",:/')}`);
+    delen.push(`instelling.${k.trim()}=${codeer(v.trim(), '[]",:/')}`);
     namen.push(slug(`${k}-${v}`));
   }
   if (opties.layout) {
-    delen.push(`layout=${opties.layout}`);
+    delen.push(`indeling=${opties.layout}`);
     namen.push(`layout-${slug(opties.layout)}`);
   }
   if (process.env.SW_QUERY) {
