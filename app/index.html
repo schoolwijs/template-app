@@ -566,10 +566,11 @@ const paren = (tekst) => Object.fromEntries(tekst.split(' ').filter(Boolean).map
 const alsTekst = (obj) => Object.entries(obj).map(([k, v]) => `${k}=${v}`).sort().join(' ');
 const kaartSvg = (a, b, markeer) => `<svg viewBox="0 0 200 120" role="img" aria-label="${a} en ${b}"><rect class="dm-vlak${markeer === a ? ' is-juist' : ''}" x="10" y="20" width="80" height="80" rx="16"/><text class="dm-tekst" x="50" y="70" font-size="${a > 99 ? 28 : 36}" text-anchor="middle">${a}</text><rect class="dm-vlak${markeer === b ? ' is-juist' : ''}" x="110" y="20" width="80" height="80" rx="16"/><text class="dm-tekst" x="150" y="70" font-size="${b > 99 ? 28 : 36}" text-anchor="middle">${b}</text></svg>`;
 
-// Een variant: andere vaardigheden en getallen, met de titel, de intro en de keuzes die erbij horen.
-const variant = (skills, bereik, wat) => ({
+// Een variant: andere vaardigheden en getallen, met de titel, de intro, het startbeeld en de keuzes die erbij horen.
+const variant = (skills, bereik, wat, start) => ({
   titel: `Sjabloon: getallen tot ${bereik[3]}`,
   intro: `<p>${wat} met getallen tot ${bereik[3]}. Fout? Dan krijg je eerst een tip.</p>`,
+  startBeeld: () => kaartSvg(...start),
   keuzes: [{ setting: 'skills', label: 'Wat oefen je?', meervoud: true, opties: skills.map((value) => ({ value, label: VAARDIGHEID[value] })) }],
   standaard: { skills, aantal: 10 },
   skills,
@@ -583,8 +584,8 @@ const OEFENING = {
   // Varianten (README.md): per id uit "variants" in schoolwijs.json de velden die de variant vervangt. Zonder variant
   // speelt de eerste. Zonder varianten gelden de velden van OEFENING zelf.
   varianten: {
-    'sjabloon-demo-tot-100': variant(['vergelijken', 'ordenen', 'koppelen'], [0, 20, 50, 100], 'Kiezen, slepen en verbinden'),
-    'sjabloon-demo-tot-1000': variant(['vergelijken', 'ordenen', 'sorteren', 'aantikken'], [0, 100, 500, 1000], 'Kiezen, slepen, sorteren en aantikken'),
+    'sjabloon-demo-tot-100': variant(['vergelijken', 'ordenen', 'koppelen'], [0, 20, 50, 100], 'Kiezen, slepen en verbinden', [48, 84]),
+    'sjabloon-demo-tot-1000': variant(['vergelijken', 'ordenen', 'sorteren', 'aantikken'], [0, 100, 500, 1000], 'Kiezen, slepen, sorteren en aantikken', [480, 408]),
   },
   // Keuzes op het startscherm bij vrij oefenen (sleutels = settings in het manifest). label = kopje van de groep.
   keuzes: [
