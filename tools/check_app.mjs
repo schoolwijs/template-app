@@ -20,7 +20,7 @@ varianten samen, de cover van elke variant en de browsertest met ?variant=<id> (
 Eerst de regels van de upload, met check.mjs van Schoolwijs: het manifest, de doelcodes, de bestanden en wat niet
 werkt in Schoolwijs. De checker haalt check.mjs bij elke start op van Schoolwijs. Met SW_CHECK_MJS=<pad> neemt hij
 dat bestand.
-Dan de regels van het sjabloon: sleutels (sw-sleutels-blok == manifest), window.Schoolwijs, de digibord-media query,
+Dan de regels van het sjabloon: sleutels (sw-keys-blok == manifest), window.Schoolwijs, de digibord-media query,
 data-sw-reading, <script type=module src> en cover.svg.
 Dynamisch (headless Chrome, uit te schakelen met --statisch):
   - ?shot=start|voorbeeld|vraag|juist|feedback|uitleg op 1920×870, 1366×550, 1024×610, 768×870 en 390×670 (feedback: na een
@@ -28,7 +28,7 @@ Dynamisch (headless Chrome, uit te schakelen met --statisch):
     (exacte viewport via het DevTools-protocol, zie browser_check.mjs):
     geen overloop, geen afgeknipte tekst/knoppen, geen kaart of knop die buiten haar container valt of een
     andere bedekt, geen JS- of consolefouten; per lay-out (data-layout): gestapeld = beeld ≥ 28 % van de
-    hoogte, podium = beeld en paneel overlappen niet; geen groot leeg vlak in #oefen (een lege wand van ≥ 25 %
+    hoogte, podium = beeld en paneel overlappen niet; geen groot leeg vlak in #practice (een lege wand van ≥ 25 %
     van de breedte en ≥ 50 % van de hoogte, of ≥ 40 % van het vlak)
   - ?shot=autoplay: de hele reeks automatisch spelen; complete precies één keer
   - schermafdrukken van ?shot=feedback op alle formaten in <vakmap>/.check/
@@ -156,14 +156,14 @@ function attributen(tag) {
   return a;
 }
 
-/** De src van elk <script type=module src=…> en de inhoud van <script id=sw-sleutels>. */
+/** De src van elk <script type=module src=…> en de inhoud van <script id=sw-keys>. */
 function scripts(html) {
   const moduleSrc = [];
   let sleutels = '';
   for (const [, tag, inhoud] of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)) {
     const a = attributen(tag);
     if (a.type === 'module' && a.src) moduleSrc.push(a.src);
-    if (a.id === 'sw-sleutels') sleutels += inhoud;
+    if (a.id === 'sw-keys') sleutels += inhoud;
   }
   return { moduleSrc, sleutels };
 }
@@ -180,14 +180,14 @@ function controleerHtml(app, m, r) {
   if (!/@media[^{]*min-width:\s*1600px/.test(html)) r.fout('geen digibord-media query (min-width: 1600px) and (min-height: 800px) met 1,5× tekst');
   if (!html.includes('data-sw-reading')) r.letOp("geen regel voor html[data-sw-reading='large']");
   if (!p.sleutels.trim()) {
-    r.fout('geen <script type=application/json id=sw-sleutels> met de gebruikte sleutels');
+    r.fout('geen <script type=application/json id=sw-keys> met de gebruikte sleutels');
     return;
   }
   let s;
   try {
     s = JSON.parse(p.sleutels);
   } catch (e) {
-    r.fout(`sw-sleutels is geen geldige JSON: ${e.message}`);
+    r.fout(`sw-keys is geen geldige JSON: ${e.message}`);
     return;
   }
   if (!m) return;
@@ -198,7 +198,7 @@ function controleerHtml(app, m, r) {
     const enkelCode = [...code].filter((k) => !mani.has(k)).sort();
     const enkelMani = [...mani].filter((k) => !code.has(k)).sort();
     if (enkelCode.length) r.fout(`${soort} in de code maar niet in het manifest: ${enkelCode.join(', ')}`);
-    if (enkelMani.length) r.letOp(`${soort} in het manifest maar niet in sw-sleutels: ${enkelMani.join(', ')}`);
+    if (enkelMani.length) r.letOp(`${soort} in het manifest maar niet in sw-keys: ${enkelMani.join(', ')}`);
   }
 }
 

@@ -65,7 +65,7 @@ describe('check_app.mjs zonder Chrome', () => {
     assert.match(uit, /· In orde: "Sjabloon: getallen" \(sjabloon-demo\), 5 bestanden\./);
     assert.match(uit, /· Getallen vergelijken: LO 4 · 2\.1\.7/);
     assert.match(uit, /1\/1 apps groen/);
-    assert.doesNotMatch(uit, /sw-sleutels/);
+    assert.doesNotMatch(uit, /sw-keys/);
   });
 
   test('toont de fouten en de waarschuwingen van check.mjs', () => {
@@ -93,26 +93,26 @@ describe('check_app.mjs zonder Chrome', () => {
     assert.match(uit, /✗ SW_CHECK_MJS: '.*bestaat-niet\.mjs' bestaat niet/);
   });
 
-  test('vergelijkt de sleutels in sw-sleutels met het manifest', () => {
+  test('vergelijkt de sleutels in sw-keys met het manifest', () => {
     const app = kopie({ 'index.html': (t) => t.replace('"skills": ["vergelijken", "ordenen",', '"skills": ["vergelijken", "extra",') });
     const { code, uit } = statisch(app);
     assert.equal(code, 1, uit);
     assert.match(uit, /✗ skills in de code maar niet in het manifest: extra/);
-    assert.match(uit, /! skills in het manifest maar niet in sw-sleutels: ordenen/);
+    assert.match(uit, /! skills in het manifest maar niet in sw-keys: ordenen/);
   });
 
-  test('eist een blok sw-sleutels', () => {
-    const app = kopie({ 'index.html': (t) => t.replace(/<script type="application\/json" id="sw-sleutels">[\s\S]*?<\/script>/, '') });
+  test('eist een blok sw-keys', () => {
+    const app = kopie({ 'index.html': (t) => t.replace(/<script type="application\/json" id="sw-keys">[\s\S]*?<\/script>/, '') });
     const { code, uit } = statisch(app);
     assert.equal(code, 1, uit);
-    assert.match(uit, /✗ geen <script type=application\/json id=sw-sleutels>/);
+    assert.match(uit, /✗ geen <script type=application\/json id=sw-keys>/);
   });
 
-  test('meldt een blok sw-sleutels dat geen JSON is', () => {
+  test('meldt een blok sw-keys dat geen JSON is', () => {
     const app = kopie({ 'index.html': (t) => t.replace('"skills": [', '"skills": [,') });
     const { code, uit } = statisch(app);
     assert.equal(code, 1, uit);
-    assert.match(uit, /✗ sw-sleutels is geen geldige JSON/);
+    assert.match(uit, /✗ sw-keys is geen geldige JSON/);
   });
 
   test('eist de media query voor het digibord', () => {
@@ -204,14 +204,14 @@ describe('check_app.mjs met varianten', () => {
   test('controleert ook een app zonder varianten', () => {
     const { code, uit } = statisch(kopie({ 'schoolwijs.json': eenApp }));
     assert.equal(code, 0, uit);
-    assert.doesNotMatch(uit, /sw-sleutels/);
+    assert.doesNotMatch(uit, /sw-keys/);
   });
 
-  test('waarschuwt voor een sleutel van een variant die niet in sw-sleutels staat', () => {
+  test('waarschuwt voor een sleutel van een variant die niet in sw-keys staat', () => {
     const app = kopie({ 'schoolwijs.json': pasVariant(1, (v) => ({ ...v, skills: { ...v.skills, schatten: { label: 'Schatten' } } })) });
     const { code, uit } = statisch(app);
     assert.equal(code, 0, uit);
-    assert.match(uit, /! skills in het manifest maar niet in sw-sleutels: schatten/);
+    assert.match(uit, /! skills in het manifest maar niet in sw-keys: schatten/);
   });
 
   test('controleert de cover van elke variant', () => {

@@ -12,10 +12,10 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const UPGRADE = join(ROOT, 'tools', 'upgrade_motor.mjs');
 const SJABLOON = readFileSync(join(ROOT, 'app', 'index.html'), 'utf8');
 
-const MOTOR = '   4. MOTOR';
-const CSS_BEGIN = '/* >>> SJABLOON-COMPONENTEN';
-const CSS_EINDE = '/* <<< SJABLOON-COMPONENTEN */';
-const DEEL_3 = '   3. APP-SPECIFIEK: vervang dit blok.';
+const MOTOR = '   4. ENGINE';
+const CSS_BEGIN = '/* >>> TEMPLATE-COMPONENTS';
+const CSS_EINDE = '/* <<< TEMPLATE-COMPONENTS */';
+const DEEL_3 = '   3. APP-SPECIFIC: replace this block.';
 
 const mappen = [];
 after(() => mappen.forEach((m) => rmSync(m, { recursive: true, force: true })));
@@ -39,7 +39,7 @@ const componenten = (t) => t.slice(t.indexOf(CSS_BEGIN), t.indexOf(CSS_EINDE) + 
 /** Het sjabloon met eigen code in deel 3: zo ziet een app eruit na een geslaagde upgrade. */
 const EIGEN = vervang(SJABLOON, DEEL_3, `${DEEL_3} EIGEN CODE`);
 /** Dezelfde app op een oudere versie van het sjabloon. */
-const OUD = vervang(vervang(EIGEN, MOTOR, `${MOTOR} (OUDE MOTOR)`), CSS_BEGIN, `${CSS_BEGIN} (OUDE COMPONENTEN)`);
+const OUD = vervang(vervang(EIGEN, MOTOR, `${MOTOR} (OLD ENGINE)`), CSS_BEGIN, `${CSS_BEGIN} (OUDE COMPONENTEN)`);
 
 function upgrade(...args) {
   const res = spawnSync(process.execPath, [UPGRADE, ...args], { encoding: 'utf8' });
@@ -69,7 +69,7 @@ describe('upgrade_motor.mjs', () => {
     assert.equal(code, 0, uit);
     const na = index(a);
     assert.equal(na.split(CSS_BEGIN).length, 2, 'de componenten staan er niet precies één keer');
-    const k = na.indexOf('</style>', na.indexOf('   2. Lay-out'));
+    const k = na.indexOf('</style>', na.indexOf('   2. Layout'));
     assert.equal(na.slice(k - componenten(SJABLOON).length - 1, k), `${componenten(SJABLOON)}\n`);
     assert.ok(na.includes(`${DEEL_3} EIGEN CODE`));
   });
@@ -86,7 +86,7 @@ describe('upgrade_motor.mjs', () => {
     const a = app(zonder);
     const { code, uit } = upgrade(join(ROOT, 'app'), a);
     assert.equal(code, 1, uit);
-    assert.match(uit, /✗ .*markering van deel 4 \(MOTOR\) niet \(precies één keer\) gevonden/);
+    assert.match(uit, /✗ .*markering van deel 4 \(ENGINE\) niet \(precies één keer\) gevonden/);
     assert.equal(index(a), zonder);
   });
 

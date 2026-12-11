@@ -5,7 +5,7 @@
 //   node browser_check.mjs --foto <pad/naar/index.html> "<query>" <formaat|BxH> <uit.png>
 //     bv. --foto app/index.html "shot=vraag&skill=getallenas&niveau=3" gsm /tmp/x.png
 //     klik=<css-selector> in de query (herhaalbaar) klikt daarna, in volgorde, op die elementen,
-//     met echte muisgebeurtenissen, en wacht telkens kort: bv. "shot=vraag&skill=x&klik=.kaart&klik=.bak"
+//     met echte muisgebeurtenissen, en wacht telkens kort: bv. "shot=vraag&skill=x&klik=.card&klik=.bin"
 //   node browser_check.mjs --fotos <pad/naar/index.html> <lijst>
 //     per regel query<TAB>formaat<TAB>uit.png (lege regels en regels met # overgeslagen), in één Chrome
 // Formaten: digibord, chromebook, ipad-liggend, ipad-staand, gsm (exacte viewport via Emulation, ook 390 px).
@@ -70,7 +70,7 @@ const METING = `(() => {
   };
   const knipt = (s) => /(hidden|clip|auto|scroll)/.test(s.overflow + s.overflowX + s.overflowY);
   const buiten = (r, q) => r.bottom > q.bottom + T || r.right > q.right + T || r.top < q.top - T || r.left < q.left - T;
-  const sel = 'main button, main input, main select, main textarea, main h1, main h2, main h3, main p, main li, main label, main .feedback, main [role=button], main td, main th, main :is(.kaart, .bak, .vak, .invul-vak, .invul-kaart, .stap-getal, .stap-knop, .schuif input)';
+  const sel = 'main button, main input, main select, main textarea, main h1, main h2, main h3, main p, main li, main label, main .feedback, main [role=button], main td, main th, main :is(.card, .bin, .slot, .fill-slot, .fill-card, .step-number, .step-button, .slider input)';
   const geknipt = [];
   for (const el of document.querySelectorAll(sel)) {
     if (!zichtbaar(el) || el.closest('.sr-only')) continue;
@@ -91,8 +91,8 @@ const METING = `(() => {
   }
   // Tikbare elementen: een kaart die uit haar bak schuift, of een knop over een andere knop.
   // (een vergrendeld beeld, na het antwoord, zet pointer-events: none: die kaarten tellen nog mee)
-  const tik = [...document.querySelectorAll('main :is(button, [role=button], a[href], input:not([type=hidden]), select, textarea, .kaart, .bak, .vak, .invul-vak, .invul-kaart, .stap-knop, .sleepbaar, .doel)')]
-    .filter((el) => zichtbaar(el) && !el.closest('.sr-only') && (getComputedStyle(el).pointerEvents !== 'none' || el.closest('.is-vergrendeld')));
+  const tik = [...document.querySelectorAll('main :is(button, [role=button], a[href], input:not([type=hidden]), select, textarea, .card, .bin, .slot, .fill-slot, .fill-card, .step-button, .draggable, .target)')]
+    .filter((el) => zichtbaar(el) && !el.closest('.sr-only') && (getComputedStyle(el).pointerEvents !== 'none' || el.closest('.is-locked')));
   const vak = tik.map((el) => el.getBoundingClientRect());
   const meld = new Map();
   const voeg = (i, tekst, ernstig) => { const m = meld.get(i) || { delen: [], ernstig: false, ook: 0 }; m.delen.push(tekst); m.ernstig ||= ernstig; meld.set(i, m); return m; };
@@ -138,30 +138,30 @@ const METING = `(() => {
   // eerst wat iets bedekt, dan wat enkel uit zijn container steekt; per element één regel
   const bedekt = [...meld].sort((a, b) => b[1].ernstig - a[1].ernstig || a[0] - b[0]).slice(0, 6)
     .map(([i, m]) => naam(tik[i]) + (m.ook ? ' en ' + m.ook + ' andere' : '') + ': ' + m.delen.slice(0, 2).join(', ') + (m.delen.length > 2 ? ' (en nog ' + (m.delen.length - 2) + ')' : ''));
-  // Regels die van de lay-out afhangen (data-layout op #oefen of main.app; zonder: naast).
+  // Regels die van de lay-out afhangen (data-layout op #practice of main.app; zonder: naast).
   // naast: geen extra regels. gestapeld: het beeld is minstens 28 % van de hoogte (zoals de motor bij grote letters).
   // podium: beeld en paneel overlappen niet. Een andere lay-out: enkel de algemene regels.
-  const oefen = document.getElementById('oefen');
+  const oefen = document.getElementById('practice');
   const layout = oefen?.dataset.layout || document.querySelector('main.app')?.dataset.layout || 'naast';
   const layoutFouten = [];
   const stage = oefen && !oefen.hidden ? oefen.querySelector('.stage') : null;
   if (stage && zichtbaar(stage)) {
     const sr = stage.getBoundingClientRect();
     if (layout === 'gestapeld' && sr.height < 0.28 * H) layoutFouten.push('het beeld (' + naam(stage).split(' ')[0] + ') is maar ' + Math.round(100 * sr.height / H) + ' % van de hoogte: minstens 28 % bij gestapeld');
-    const paneel = oefen.querySelector('.paneel');
+    const paneel = oefen.querySelector('.panel');
     if (layout === 'podium' && paneel && zichtbaar(paneel)) {
       const pr = paneel.getBoundingClientRect();
       const x = Math.min(sr.right, pr.right) - Math.max(sr.left, pr.left), y = Math.min(sr.bottom, pr.bottom) - Math.max(sr.top, pr.top);
       if (x > T && y > T) layoutFouten.push('het paneel overlapt het beeld (' + Math.round(x) + '×' + Math.round(y) + ' px): bij podium mag dat niet');
     }
   }
-  // Een groot leeg vlak in #oefen: de grootste rechthoek waar niets te zien is, zoals een lege wand boven de zwevende kaart
+  // Een groot leeg vlak in #practice: de grootste rechthoek waar niets te zien is, zoals een lege wand boven de zwevende kaart
   // in podium. Te zien is: tekst, een bediening, een afbeelding of canvas, de delen van een svg-tekening, en elk vlak met
   // een achtergrond, rand of schaduw (een kaart, een bak). Een lege witte kaart telt dus niet als leeg. De achtergrond van
-  // #oefen zelf is in podium de scène, en telt niet; in een andere lay-out is het een venster (--app-venster, of een eigen
-  // kaart rond #oefen), en dan is alles erin bedekt. Gemeten op een rooster van ongeveer 90 cellen op de korte zijde.
+  // #practice zelf is in podium de scène, en telt niet; in een andere lay-out is het een venster (--app-window, of een eigen
+  // kaart rond #practice), en dan is alles erin bedekt. Gemeten op een rooster van ongeveer 90 cellen op de korte zijde.
   const leegVlak = (() => {
-    const o = document.getElementById('oefen');
+    const o = document.getElementById('practice');
     if (!o || o.hidden || !zichtbaar(o)) return null;
     const R = o.getBoundingClientRect();
     const c = Math.max(4, Math.min(R.width, R.height) / 90), nx = Math.ceil(R.width / c), ny = Math.ceil(R.height / c);
@@ -222,18 +222,18 @@ const METING = `(() => {
     const maat = (b) => ({ deel: b.a / (nx * ny), breed: b.w / nx, hoog: b.h / ny, px: [Math.round(b.w * c), Math.round(b.h * c)], midden: [(b.x + b.w / 2) / nx, (b.y + b.h / 2) / ny] });
     return { ...maat(best), wand: wand.a ? maat(wand) : null };
   })();
-  // de tweede kans (data-fase tip; een oudere motor toonde eerst .feedback.is-tip)
-  function oefenFase() { const o = document.getElementById('oefen'); return o && !o.hidden ? o.dataset.fase || null : null; }
+  // de tweede kans (data-phase tip; een oudere motor toonde eerst .feedback.is-tip)
+  function oefenFase() { const o = document.getElementById('practice'); return o && !o.hidden ? o.dataset.phase || null : null; }
   // Een groot leeg vlak: een lege wand van minstens een kwart van de breedte en de helft van de hoogte, zoals de lege wand
-  // boven de kaart in podium, of een leeg vlak van minstens 40 % van #oefen (en een kwart breed en hoog), zoals kleine
+  // boven de kaart in podium, of een leeg vlak van minstens 40 % van #practice (en een kwart breed en hoog), zoals kleine
   // inhoud midden in een grote scène. De ruimte boven en onder een kaart in het midden, of een lage band boven en onder
-  // inhoud in het midden, telt niet. De korte bevestiging na een juist antwoord (data-fase juist) duurt maar even: die ook niet.
+  // inhoud in het midden, telt niet. De korte bevestiging na een juist antwoord (data-phase juist) duurt maar even: die ook niet.
   const groot = leegVlak && leegVlak.deel >= 0.4 && leegVlak.breed >= 0.25 && leegVlak.hoog >= 0.25 ? leegVlak : null;
   const w = leegVlak?.wand ?? groot;
   if (w && oefenFase() !== 'juist') {
     const [mx, my] = w.midden;
     const waar = (my < 0.34 ? 'boven' : my > 0.66 ? 'onder' : 'midden') + (mx < 0.34 ? ' links' : mx > 0.66 ? ' rechts' : '');
-    layoutFouten.push('groot leeg vlak in #oefen, ' + waar + ': ' + w.px[0] + '×' + w.px[1] + ' px (' + Math.round(100 * w.breed) + ' % van de breedte, ' + Math.round(100 * w.hoog) + ' % van de hoogte). Zet de vraag dichter bij het werk, of laat het beeld die plaats gebruiken');
+    layoutFouten.push('groot leeg vlak in #practice, ' + waar + ': ' + w.px[0] + '×' + w.px[1] + ' px (' + Math.round(100 * w.breed) + ' % van de breedte, ' + Math.round(100 * w.hoog) + ' % van de hoogte). Zet de vraag dichter bij het werk, of laat het beeld die plaats gebruiken');
   }
   const antwoord = (window.__swLog || []).find((x) => x.m === 'answer');
   return {
