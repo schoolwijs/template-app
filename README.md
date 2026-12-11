@@ -44,7 +44,8 @@ Pas ook aan:
 
 - het blok `sw-sleutels` in `index.html`: elke sleutel die je code gebruikt;
 - `app/schoolwijs.json`: dezelfde sleutels, met `id`, `title`, `summary`, de leerjaren, de vakken en de doelcodes van de onderwijsdoelen (zie https://www.schoolwijs.be/doelen/llms.txt);
-- `app/cover.svg`: de afbeelding op de kaart in de bibliotheek, 960 × 540, zonder tekst.
+- `app/cover.svg`: de afbeelding op de kaart in de bibliotheek, 960 × 540, zonder tekst;
+- de varianten, of haal ze weg (zie [Varianten](#varianten)).
 
 Begin een eigen naam in deel 3 niet met `sw`. Gebruik ook geen `$`, `html`, `ui`, `state`, `ms`, `rnd`, `ctx` of `log` als naam: die zijn van de motor.
 
@@ -69,6 +70,32 @@ Begin een eigen naam in deel 3 niet met `sw`. Gebruik ook geen `$`, `html`, `ui`
 | `juistAntwoord(item)`, `foutAntwoord(item)` | Voor de automatische test. Het foute antwoord is de fout die leerlingen het vaakst maken. |
 | `mijlpalen` | `[{ id, check(stats) }]`, 2 tot 5. Elke leerling kan de eerste halen. |
 | `eindeTekst(stats)`, `kiesSkill(…)` | Niet verplicht: tekst op het eindscherm, en een eigen keuze van de volgende vaardigheid |
+| `varianten` | Niet verplicht: per `id` van een variant in `schoolwijs.json` de velden van `OEFENING` die de variant vervangt (zie [Varianten](#varianten)) |
+
+### Varianten
+
+De demo is één bundle met twee varianten: getallen tot 100 en getallen tot 1000. Elke variant is een eigen app in de bibliotheek van Schoolwijs, met een eigen kaart, eigen vaardigheden en eigen resultaten. Lees in "Eén bundle, meer apps" in [llms.txt](https://www.schoolwijs.be/llms.txt) wanneer je varianten kiest.
+
+In `schoolwijs.json` staat elke variant in `variants`, met een eigen `id`. De demo toont de velden die een variant vervangt:
+
+- `title`, `summary` en `grades`: een eigen titel, samenvatting en leerjaar;
+- `skills`, `milestones` en `settings`: eigen vaardigheden, en daarom ook eigen mijlpalen en keuzes;
+- `cover`: getallen tot 1000 heeft `cover-1000.svg`. Getallen tot 100 neemt `cover.svg` van de bundle.
+
+`subjects`, `errorTypes` en de andere velden bovenaan gelden voor elke variant.
+
+In `index.html` staat in `OEFENING.varianten` per `id` wat de variant in de app vervangt. In de demo zijn dat `titel`, `intro`, `startBeeld`, `keuzes`, `standaard` en `skills`. Een eigen veld kan ook: de demo zet het grootste getal per niveau in `bereik`.
+
+- De motor kiest de variant die Schoolwijs geeft. Zonder Schoolwijs kiest `?variant=<id>` in de URL de variant. Zonder variant speelt de eerste.
+- Een `id` die niet in `OEFENING.varianten` staat, meldt de motor als fout.
+- Geef een variant in `OEFENING.varianten` dezelfde vaardigheden als in `schoolwijs.json`. Schoolwijs weigert een antwoord bij een andere vaardigheid. `check_app.mjs` meldt het verschil.
+- Zet in `sw-sleutels` de sleutels van alle varianten samen.
+
+Heeft je app geen varianten?
+
+- Zet in `schoolwijs.json` de velden van één variant bovenaan, en haal `variants` weg.
+- Haal `varianten` en de functie `variant` weg uit `index.html`. Dan gelden de velden van `OEFENING` zelf.
+- Haal `cover-1000.svg` weg.
 
 ### Componenten (`ui.`)
 
@@ -232,14 +259,15 @@ node tools/check_app.mjs app
 - het doet dat voor elke vaardigheid, elk niveau, het voorbeeld, de vraag, het scherm na een juist antwoord, de feedback en de uitleg. Heeft de vraag een tip, dan is de feedback na een eerste fout de tweede kans: de vraag opnieuw, met de tip en het vorige antwoord. De meldingen noemen dat scherm "tweede kans";
 - het beantwoordt de vraag bij feedback en uitleg zoals een leerling: de component toont het antwoord als `start`, en de test tikt op Controleer, of op de tegel. Zo test ook de omzetting naar tekst mee. Zonder `start` of Controleer gaat het antwoord rechtstreeks naar de motor;
 - het speelt een hele reeks en controleert dat de app `evidence.complete` één keer oproept. Die reeks antwoordt rechtstreeks, zonder de bediening;
+- het vergelijkt de vaardigheden die de app toont met die in het manifest. Een vaardigheid die niet in het manifest staat, is een fout: Schoolwijs weigert haar antwoorden. Een vaardigheid in het manifest die de app nooit toont, is een waarschuwing;
 - het zet schermafdrukken in `.check/` en een nieuwe `schermafdruk.png` in de hoofdmap.
 
-Heeft `schoolwijs.json` varianten (`variants`, zie "Eén bundle, meer apps" in [llms.txt](https://www.schoolwijs.be/llms.txt)), dan controleert `check_app.mjs` elke variant apart:
+Heeft `schoolwijs.json` varianten (zie [Varianten](#varianten)), dan controleert `check_app.mjs` elke variant apart:
 
 - het manifest van elke variant: de velden van de bundle, met de velden van de variant erover;
 - de cover van elke variant;
 - de sleutels in de code: samen met die van alle varianten;
-- de test in Chrome, met `?variant=<id>` in de URL. Lees in de app de variant dus ook uit `?variant=`. De schermafdrukken komen in `.check-<id>/`, en `schermafdruk.png` is die van de eerste variant. De test duurt per variant even lang.
+- de test in Chrome, met `?variant=<id>` in de URL, en de vaardigheden die de variant toont. De schermafdrukken komen in `.check-<id>/`, en `schermafdruk.png` is die van de eerste variant. De test duurt per variant even lang.
 
 Achter elk probleem staat de query om het na te spelen, zoals `[shot=feedback&skill=ordenen&niveau=3&item=o3-21-17-543-635-910]`. Maak er een schermafdruk mee (zie verder).
 
@@ -328,7 +356,7 @@ Pas je de motor, de componenten of de tools aan, test dan de tools:
 node --test 'tools/tests/*.test.mjs'
 ```
 
-De tests werken op een kopie van `app/`. Zonder Chrome slaan ze de twee tests in de browser over. Bij elke push draait `sjabloon.yml` ze in Chrome.
+De tests werken op een kopie van `app/`. Zonder Chrome slaan ze de tests in de browser over. Bij elke push draait `sjabloon.yml` ze in Chrome.
 
 Een wijziging die ook Schoolwijs of de gedeelde workflow raakt, zoals een veld in het manifest: lees eerst "Other repositories" in `AGENTS.md` van `schoolwijs/platform`. Daar staat waar elke regel staat en in welke volgorde de pull requests gaan.
 
