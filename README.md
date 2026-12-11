@@ -26,8 +26,9 @@ Open daarna `app/index.html` in de browser. De demo werkt ook zonder Schoolwijs.
 | - | - |
 | `app/` | De app. Deze map pak je in als zip voor Schoolwijs. |
 | `bibliotheken/` | three.js en interact.js. Kopieer naar `app/vendor/` wat je app nodig heeft, en zet de licentie in `app/vendor/LICENTIES.txt`. |
-| `tools/` | De controles en de upgrade van de motor |
+| `tools/` | De controles en de upgrade van de motor, met hun tests in `tools/tests/` |
 | `.github/workflows/schoolwijs.yml` | Controleert de app bij elke push, en maakt een release bij elke push naar main |
+| `.github/workflows/sjabloon.yml` | Test de tools, enkel in `schoolwijs/template-app` |
 
 ## Wat je aanpast
 
@@ -294,6 +295,7 @@ Pak de inhoud van `app/` in als zip, en laad die op bij "Mijn apps" in Schoolwij
 Staat de app op GitHub, dan doet de workflow dat voor jou. Hij roept de gedeelde workflow van `schoolwijs/.github` op:
 
 - Bij elke push controleert hij de app met `check.mjs` van Schoolwijs. De fouten staan bij de run in het tabblad Actions.
+- Daarna test hij elk scherm in Chrome met `tools/check_app.mjs`. Een scherm dat niet past, maakt de run rood, maar de release blijft.
 - Bij elke push naar `main` maakt hij een release `v<nummer>` met `<id>.zip`. Is de repository publiek, dan downloadt iedereen die zip zonder aanmelden, ook via `https://github.com/<eigenaar>/<repository>/releases/latest/download/<id>.zip`.
 - Is de repository een vertrouwde bron van Schoolwijs, dan staat elke release meteen live. Een beheerder voegt ze toe bij Beheer, "Vertrouwde bronnen". Een vertrouwde bron is publiek.
 
@@ -307,6 +309,18 @@ node tools/upgrade_motor.mjs ../template-app/app app
 ```
 
 Het script vervangt deel 4 en het blok `SJABLOON-COMPONENTEN`. De rest van je app blijft zoals ze was, ook de lay-out: zonder `OEFENING.layout` is dat `naast`. Een kopie van het origineel staat in `.check/index.voor-upgrade.html`. Controleer de app daarna opnieuw.
+
+## Het sjabloon zelf aanpassen
+
+Pas je de motor, de componenten of de tools aan, test dan de tools:
+
+```sh
+node --test 'tools/tests/*.test.mjs'
+```
+
+De tests werken op een kopie van `app/`. Zonder Chrome slaan ze de twee tests in de browser over. Bij elke push draait `sjabloon.yml` ze in Chrome.
+
+Een wijziging die ook Schoolwijs of de gedeelde workflow raakt, zoals een veld in het manifest: lees eerst `docs/samenhang-repos.md` in `schoolwijs/platform`. Daar staat waar elke regel staat en in welke volgorde de pull requests gaan.
 
 ## Licentie
 
