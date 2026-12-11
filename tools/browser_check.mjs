@@ -1,7 +1,7 @@
 // Browsertest voor één hero app via het Chrome DevTools-protocol (geen dependencies, Node ≥ 22).
 // Gebruik:
 //   node browser_check.mjs <pad/naar/index.html> <uitvoermap> [--items <bestand>]
-//     de volledige test (zo roept check_app.py het op); --items: per regel een item-id
+//     de volledige test (zo roept check_app.mjs het op); --items: per regel een item-id
 //   node browser_check.mjs --foto <pad/naar/index.html> "<query>" <formaat|BxH> <uit.png>
 //     bv. --foto app/index.html "shot=vraag&skill=getallenas&niveau=3" gsm /tmp/x.png
 //     klik=<css-selector> in de query (herhaalbaar) klikt daarna, in volgorde, op die elementen,
