@@ -26,8 +26,9 @@ Open daarna `app/index.html` in de browser. De demo werkt ook zonder Schoolwijs.
 | - | - |
 | `app/` | De app. Deze map pak je in als zip voor Schoolwijs. |
 | `bibliotheken/` | three.js en interact.js. Kopieer naar `app/vendor/` wat je app nodig heeft, en zet de licentie in `app/vendor/LICENTIES.txt`. |
-| `tools/` | De controles en de upgrade van de motor |
+| `tools/` | De controles en de upgrade van de motor, met hun tests in `tools/tests/` |
 | `.github/workflows/schoolwijs.yml` | Controleert de app bij elke push, en maakt een release bij elke push naar main |
+| `.github/workflows/sjabloon.yml` | Test de tools, enkel in `schoolwijs/template-app` |
 
 ## Wat je aanpast
 
@@ -214,23 +215,16 @@ Een extra dimensie voor alle apps, bijvoorbeeld een context, komt in de motor (`
 
 ## Controleren
 
-Controleer de app met het script van Schoolwijs. Het voert dezelfde controles uit als de upload, ook die van de doelcodes:
+Controleer de app met de checker van het sjabloon. Daarvoor heb je Node 22 of later en Google Chrome nodig:
 
 ```sh
-curl -fsSO https://www.schoolwijs.be/_sdk/check.mjs
-node check.mjs app
+node tools/check_app.mjs app
 ```
 
-Test daarna de app in Chrome op de 5 schermformaten. Daarvoor heb je Python 3, Node 22 of later en Google Chrome nodig:
+`check_app.mjs` doet het volgende:
 
-```sh
-python3 -I tools/check_app.py app
-```
-
-`check_app.py` doet het volgende:
-
-- het controleert het manifest, de sleutels, de functies die niet werken in Schoolwijs en de cover;
-- het meldt elke URL die de app laadt of opent: in `src=`, `href=`, `url(…)`, `fetch(`, `import`, `new URL(`, `XMLHttpRequest`, `location`, `<link>` of `<script>`. Een URL die de app enkel als tekst toont, meldt het niet. Meldt het toch zo'n URL, zet dan `sw-tekst-url` in commentaar op die regel;
+- het haalt `check.mjs` op van Schoolwijs en voert daarmee dezelfde controles uit als de upload, ook die van de doelcodes. Met `SW_CHECK_MJS=<pad>` gebruikt het een `check.mjs` op je computer;
+- het controleert de sleutels, de cover, de digibord-media query en of de app zonder Schoolwijs werkt;
 - het opent de app op 1920 × 870, 1366 × 550, 1024 × 610, 768 × 870 en 390 × 670 pixels. Het meldt alles wat niet past, wat afgeknipt is en elke fout in de console. Het meldt ook een kaart, bak, vak of knop die buiten haar container valt of een andere bedekt, zoals kaarten die over de bakken schuiven. Delen van een svg-tekening mogen tegen of over elkaar liggen;
 - het volgt de lay-out van elke vaardigheid. Bij `gestapeld` is het beeld minstens 28 % van de hoogte. Bij `podium` overlappen beeld en paneel niet;
 - het meldt een groot leeg vlak in `#oefen`, waar niets te zien is: een wand van minstens een kwart van de breedte en de helft van de hoogte, zoals een lege wand boven de kaart in `podium`, of een rechthoek van minstens 40 % van `#oefen`. Te zien is tekst, een bediening, een afbeelding of canvas, een svg-tekening, en elk vlak met een achtergrond, rand of schaduw: de lege onderkant van een witte kaart telt dus niet, en buiten `podium` ook niets in een `#oefen` met een eigen achtergrond (een venster). De ruimte boven en onder een kaart in het midden telt niet, een lage band boven en onder inhoud in het midden ook niet, en de korte bevestiging na een juist antwoord ook niet;
@@ -239,7 +233,7 @@ python3 -I tools/check_app.py app
 - het speelt een hele reeks en controleert dat de app `evidence.complete` één keer oproept. Die reeks antwoordt rechtstreeks, zonder de bediening;
 - het zet schermafdrukken in `.check/` en een nieuwe `schermafdruk.png` in de hoofdmap.
 
-Heeft `schoolwijs.json` varianten (`variants`, zie "Eén bundle, meer apps" in [llms.txt](https://www.schoolwijs.be/llms.txt)), dan controleert `check_app.py` elke variant apart:
+Heeft `schoolwijs.json` varianten (`variants`, zie "Eén bundle, meer apps" in [llms.txt](https://www.schoolwijs.be/llms.txt)), dan controleert `check_app.mjs` elke variant apart:
 
 - het manifest van elke variant: de velden van de bundle, met de velden van de variant erover;
 - de cover van elke variant;
@@ -308,6 +302,7 @@ Pak de inhoud van `app/` in als zip, en laad die op bij "Mijn apps" in Schoolwij
 Staat de app op GitHub, dan doet de workflow dat voor jou. Hij roept de gedeelde workflow van `schoolwijs/.github` op:
 
 - Bij elke push controleert hij de app met `check.mjs` van Schoolwijs. De fouten staan bij de run in het tabblad Actions.
+- Daarna test hij elk scherm in Chrome met `tools/check_app.mjs`. Een scherm dat niet past, maakt de run rood, maar de release blijft.
 - Bij elke push naar `main` maakt hij een release `v<nummer>` met `<id>.zip`. `<id>` is de `id` bovenaan in `schoolwijs.json`, ook als de app varianten heeft. Is de repository publiek, dan downloadt iedereen die zip zonder aanmelden, ook via `https://github.com/<eigenaar>/<repository>/releases/latest/download/<id>.zip`.
 - Is de repository een vertrouwde bron van Schoolwijs, dan staat elke release meteen live. Een beheerder voegt ze toe bij Beheer, "Vertrouwde bronnen". Een vertrouwde bron is publiek.
 
@@ -317,10 +312,22 @@ Haal de nieuwste versie op en zet de motor in je app:
 
 ```sh
 git clone https://github.com/schoolwijs/template-app ../template-app
-python3 -I tools/upgrade_motor.py ../template-app/app app
+node tools/upgrade_motor.mjs ../template-app/app app
 ```
 
 Het script vervangt deel 4 en het blok `SJABLOON-COMPONENTEN`. De rest van je app blijft zoals ze was, ook de lay-out: zonder `OEFENING.layout` is dat `naast`. Een kopie van het origineel staat in `.check/index.voor-upgrade.html`. Controleer de app daarna opnieuw.
+
+## Het sjabloon zelf aanpassen
+
+Pas je de motor, de componenten of de tools aan, test dan de tools:
+
+```sh
+node --test 'tools/tests/*.test.mjs'
+```
+
+De tests werken op een kopie van `app/`. Zonder Chrome slaan ze de twee tests in de browser over. Bij elke push draait `sjabloon.yml` ze in Chrome.
+
+Een wijziging die ook Schoolwijs of de gedeelde workflow raakt, zoals een veld in het manifest: lees eerst "Other repositories" in `AGENTS.md` van `schoolwijs/platform`. Daar staat waar elke regel staat en in welke volgorde de pull requests gaan.
 
 ## Licentie
 
