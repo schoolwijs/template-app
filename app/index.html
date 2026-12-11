@@ -244,38 +244,38 @@ html:not([data-sw-keyboard]) :focus-visible:not(.is-chosen) { outline: none; }
    "Ik snap het" (.next) below; all the rest (the controls and Check) at the bottom left, one under the other. */
 @media (min-width: 800px) {
   #practice:where([data-layout='gestapeld']) {
-    grid-template-columns: [ctrl] minmax(0, 1fr) [uitleg] minmax(0, auto) [knop] auto [eind];
-    grid-template-rows: [vraag] auto [sub] auto [tip] auto [beeld] minmax(0, 1fr) [onder] auto;
+    grid-template-columns: [ctrl] minmax(0, 1fr) [explanation] minmax(0, auto) [button] auto [end];
+    grid-template-rows: [question] auto [sub] auto [hint] auto [stage] minmax(0, 1fr) [bottom] auto;
     grid-auto-flow: row dense; gap: 0 .9rem;
   }
-  #practice:where([data-layout='gestapeld']):has(.panel > :is(.feedback, .example)) { grid-template-columns: [ctrl] minmax(0, 1fr) [uitleg] minmax(0, 1.3fr) [knop] auto [eind]; }
-  #practice:where([data-layout='gestapeld'])::before { content: ''; grid-row: vraag / onder; grid-column: ctrl / eind; pointer-events: none; }
+  #practice:where([data-layout='gestapeld']):has(.panel > :is(.feedback, .example)) { grid-template-columns: [ctrl] minmax(0, 1fr) [explanation] minmax(0, 1.3fr) [button] auto [end]; }
+  #practice:where([data-layout='gestapeld'])::before { content: ''; grid-row: question / bottom; grid-column: ctrl / end; pointer-events: none; }
   #practice:where([data-layout='gestapeld']) .panel { display: contents; overflow: visible; }
-  #practice:where([data-layout='gestapeld']) .stage { grid-row: beeld; grid-column: ctrl / eind; margin-top: .55rem; }
+  #practice:where([data-layout='gestapeld']) .stage { grid-row: stage; grid-column: ctrl / end; margin-top: .55rem; }
   #practice:where([data-layout='gestapeld']) .panel > * { grid-column: ctrl; margin: .55rem 0 0; }
-  #practice:where([data-layout='gestapeld']) .panel > .question { grid-row: vraag; grid-column: ctrl / eind; margin: 0; }
-  #practice:where([data-layout='gestapeld']) .panel > .question-sub { grid-row: sub; grid-column: ctrl / eind; margin-top: .15rem; }
-  #practice:where([data-layout='gestapeld']) .panel > .hint-box { grid-row: tip; grid-column: ctrl / eind; margin-top: .4rem; }
-  #practice:where([data-layout='gestapeld']) .panel > .feedback { grid-column: uitleg; grid-row-end: span 4; align-self: start; }
+  #practice:where([data-layout='gestapeld']) .panel > .question { grid-row: question; grid-column: ctrl / end; margin: 0; }
+  #practice:where([data-layout='gestapeld']) .panel > .question-sub { grid-row: sub; grid-column: ctrl / end; margin-top: .15rem; }
+  #practice:where([data-layout='gestapeld']) .panel > .hint-box { grid-row: hint; grid-column: ctrl / end; margin-top: .4rem; }
+  #practice:where([data-layout='gestapeld']) .panel > .feedback { grid-column: explanation; grid-row-end: span 4; align-self: start; }
   /* If the panel has no controls (they are on the stage), the left column is empty after the answer: then the
      feedback gets the full width, so it stays low and the stage keeps its height */
-  #practice:where([data-layout='gestapeld']):not(:has(.panel > :not(.question, .question-sub, .hint-box, .feedback, .example, .next, .check-row))) .panel > .feedback { grid-column: ctrl / eind; }
-  #practice:where([data-layout='gestapeld']) .panel > .example { grid-column: ctrl / knop; }
-  #practice:where([data-layout='gestapeld']) .panel > .next { grid-column: ctrl / knop; justify-self: start; }
+  #practice:where([data-layout='gestapeld']):not(:has(.panel > :not(.question, .question-sub, .hint-box, .feedback, .example, .next, .check-row))) .panel > .feedback { grid-column: ctrl / end; }
+  #practice:where([data-layout='gestapeld']) .panel > .example { grid-column: ctrl / button; }
+  #practice:where([data-layout='gestapeld']) .panel > .next { grid-column: ctrl / button; justify-self: start; }
 }
 @media (max-width: 799px) {
   #practice:where([data-layout='gestapeld'], [data-layout='naast'][data-question-on-top]) {
-    grid-template-columns: [ctrl uitleg knop] minmax(0, 1fr) [eind];
-    grid-template-rows: [vraag] auto [sub] auto [tip] auto [beeld] minmax(0, 1fr) [onder] auto;
+    grid-template-columns: [ctrl explanation button] minmax(0, 1fr) [end];
+    grid-template-rows: [question] auto [sub] auto [hint] auto [stage] minmax(0, 1fr) [bottom] auto;
     grid-auto-flow: row; gap: 0;
   }
-  #practice:where([data-layout='gestapeld'], [data-layout='naast'][data-question-on-top])::before { content: ''; grid-row: vraag / onder; grid-column: ctrl / eind; pointer-events: none; }
+  #practice:where([data-layout='gestapeld'], [data-layout='naast'][data-question-on-top])::before { content: ''; grid-row: question / bottom; grid-column: ctrl / end; pointer-events: none; }
   #practice:where([data-layout='gestapeld'], [data-layout='naast'][data-question-on-top]) .panel { display: contents; overflow: visible; }
-  #practice:where([data-layout='gestapeld'], [data-layout='naast'][data-question-on-top]) .stage { grid-row: beeld; grid-column: ctrl / eind; margin-top: .45rem; }
-  #practice:where([data-layout='gestapeld'], [data-layout='naast'][data-question-on-top]) .panel > * { grid-column: ctrl / eind; margin: .45rem 0 0; }
-  #practice:where([data-layout='gestapeld'], [data-layout='naast'][data-question-on-top]) .panel > .question { grid-row: vraag; margin: 0; }
+  #practice:where([data-layout='gestapeld'], [data-layout='naast'][data-question-on-top]) .stage { grid-row: stage; grid-column: ctrl / end; margin-top: .45rem; }
+  #practice:where([data-layout='gestapeld'], [data-layout='naast'][data-question-on-top]) .panel > * { grid-column: ctrl / end; margin: .45rem 0 0; }
+  #practice:where([data-layout='gestapeld'], [data-layout='naast'][data-question-on-top]) .panel > .question { grid-row: question; margin: 0; }
   #practice:where([data-layout='gestapeld'], [data-layout='naast'][data-question-on-top]) .panel > .question-sub { grid-row: sub; margin-top: .1rem; }
-  #practice:where([data-layout='gestapeld'], [data-layout='naast'][data-question-on-top]) .panel > .hint-box { grid-row: tip; margin-top: .35rem; }
+  #practice:where([data-layout='gestapeld'], [data-layout='naast'][data-question-on-top]) .panel > .hint-box { grid-row: hint; margin-top: .35rem; }
   #practice:where([data-layout='gestapeld'], [data-layout='naast'][data-question-on-top]) .panel > .next { justify-self: start; }
 }
 /* gestapeld: a window around the whole practice area, with --app-window (and --app-window-space) in block 2b */
