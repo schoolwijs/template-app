@@ -28,7 +28,7 @@ Open daarna `app/index.html` in de browser. De demo werkt ook zonder Schoolwijs.
 | `libraries/` | three.js en interact.js. Kopieer naar `app/vendor/` wat je app nodig heeft, en zet de licentie in `app/vendor/LICENTIES.txt`. |
 | `tools/` | De controles en de upgrade van de motor, met hun tests in `tools/tests/` |
 | `.github/workflows/schoolwijs.yml` | Controleert de app bij elke push, en maakt een release bij elke push naar main |
-| `.github/workflows/sjabloon.yml` | Test de tools, enkel in `schoolwijs/template-app` |
+| `.github/workflows/template.yml` | Test de tools, enkel in `schoolwijs/template-app` |
 | `AGENTS.md` | De regels voor AI-agents die aan het sjabloon zelf werken. Haal het weg in je app, of zet er de regels van je app in. |
 
 ## Wat je aanpast
@@ -356,7 +356,7 @@ Pas je de motor, de componenten of de tools aan, test dan de tools:
 node --test 'tools/tests/*.test.mjs'
 ```
 
-De tests werken op een kopie van `app/`. Zonder Chrome slaan ze de tests in de browser over. Bij elke push draait `sjabloon.yml` ze in Chrome.
+De tests werken op een kopie van `app/`. Zonder Chrome slaan ze de tests in de browser over. Bij elke push draait `template.yml` ze in Chrome.
 
 Een wijziging die ook Schoolwijs of de gedeelde workflow raakt, zoals een veld in het manifest: lees eerst "Other repositories" in `AGENTS.md` van `schoolwijs/platform`. Daar staat waar elke regel staat en in welke volgorde de pull requests gaan.
 
