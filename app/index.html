@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sjabloon hero app</title>
-<!-- Schoolwijs SDK en UI-kit: alleen aanwezig in de Schoolwijs-speler. Zonder werkt de app gewoon (standalone). -->
+<!-- Schoolwijs SDK and UI kit: only present in the Schoolwijs player (speler). Without it, the app runs standalone. -->
 <script src="/_sdk/v1.js"></script>
-<!-- Lokale bibliotheken (klassieke scripts, werken ook vanaf file://). Laat weg wat je niet gebruikt.
-     Beschikbaar in bibliotheken/: interact.min.js (slepen) en three.iife.min.js (3D, window.THREE). -->
+<!-- Local libraries (classic scripts, also work from file://). Remove what you do not use.
+     Available in libraries/: interact.min.js (dragging) and three.iife.min.js (3D, window.THREE). -->
 <script src="./vendor/interact.min.js"></script>
 <style>
 /* ============================================================================
-   1. Terugval voor de Schoolwijs UI-kit (zelfde tokens als /_sdk/v1/theme.css)
+   1. Fallback for the Schoolwijs UI kit (same tokens as /_sdk/v1/theme.css)
    ============================================================================ */
 :root {
   --sw-bg: #f7f9f7; --sw-surface: #ffffff; --sw-ink: #263c36; --sw-muted: #6e7d76;
@@ -21,7 +21,7 @@
   --sw-shadow: 0 8px 28px #263c3610;
   --sw-font-display: 'Nunito', system-ui, sans-serif;
   --sw-font-body: 'DM Sans', system-ui, sans-serif;
-  /* app-eigen tokens */
+  /* tokens of this app */
   --good: #2f7d4f; --good-soft: #e3f1e6; --wrong: #b4462b; --wrong-soft: #fde9e2; --blue: #9fd3ee;
   color-scheme: light;
 }
@@ -29,7 +29,7 @@
 [hidden] { display: none !important; }
 html, body { height: 100%; }
 body { margin: 0; background: var(--sw-bg); color: var(--sw-ink); font-family: var(--sw-font-body); line-height: 1.45; -webkit-font-smoothing: antialiased; }
-/* Leesvoorkeur 'groot': 1,25× (zoals theme.css). Digibord (≥1600×800): 1,5×, ook met 'groot'. Gebruik overal rem. */
+/* Reading preference 'large': 1.25× (as in theme.css). Classroom (digibord, ≥1600×800): 1.5×, also with 'large'. Use rem everywhere. */
 html[data-sw-reading='large'] { font-size: 125%; }
 @media (min-width: 1600px) and (min-height: 800px) { html, html[data-sw-reading='large'] { font-size: 150%; } }
 html[data-sw-reading='dyslexia'] { --sw-font-body: Verdana, 'DM Sans', system-ui, sans-serif; --sw-font-display: Verdana, 'Nunito', system-ui, sans-serif; letter-spacing: .04em; word-spacing: .12em; }
@@ -53,12 +53,12 @@ html[data-sw-reduced-motion='true'] *, html[data-sw-reduced-motion='true'] *::be
 .sw-input:focus { outline: none; border-color: var(--sw-green); }
 :where(.sw-button, .sw-tile, .sw-input, a, button, input, select, textarea, [tabindex]):focus-visible { outline: 3px solid var(--sw-gold); outline-offset: 2px; }
 </style>
-<!-- In de speler neemt de officiële UI-kit de sw-*-klassen over (fonts inbegrepen). -->
+<!-- In the player, the official UI kit takes over the sw-* classes (fonts included). -->
 <link rel="stylesheet" href="/_sdk/v1/theme.css">
 <style>
 /* ============================================================================
-   2. Layout. Past zonder scrollen op 1920×870, 1366×550, 1024×610, 768×870
-      en 390×670. Geen vaste hoogtes: alles krimpt mee. Gebruik rem.
+   2. Layout. Fits without scrolling at 1920×870, 1366×550, 1024×610, 768×870
+      and 390×670. No fixed heights: everything shrinks. Use rem.
    ============================================================================ */
 .app { height: 100%; max-width: 76rem; margin: 0 auto; padding: .6rem .9rem; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: .5rem; }
 .header { min-width: 0; }
@@ -69,7 +69,7 @@ html[data-sw-reduced-motion='true'] *, html[data-sw-reduced-motion='true'] *::be
 .header #progress { flex: none; }
 .screen { min-height: 0; }
 
-/* startscherm */
+/* start screen */
 #start { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 1rem; }
 #start .explanation { display: flex; flex-direction: column; gap: .6rem; min-height: 0; overflow: hidden; }
 #start .explanation p { margin: 0; }
@@ -80,7 +80,7 @@ html[data-sw-reduced-motion='true'] *, html[data-sw-reduced-motion='true'] *::be
 .picture { display: flex; align-items: center; justify-content: center; min-height: 0; overflow: hidden; }
 .picture > svg { width: 100%; height: 100%; max-height: 100%; }
 
-/* oefenscherm: beeld links, vraag rechts (smal: beeld boven, vraag onder) */
+/* practice screen: stage on the left, question on the right (narrow: stage on top, question below) */
 #practice { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .9rem; height: 100%; }
 #practice .stage { min-height: 0; display: flex; align-items: center; justify-content: center; padding: .75rem; overflow: hidden; position: relative; }
 #practice .stage > svg { width: 100%; height: 100%; }
@@ -97,7 +97,7 @@ html[data-sw-reduced-motion='true'] *, html[data-sw-reduced-motion='true'] *::be
 .mark-good { border-color: var(--good) !important; background: var(--good-soft) !important; }
 .mark-wrong { border-color: var(--wrong) !important; background: var(--wrong-soft) !important; }
 
-/* slepen (interact.js) met klik/toetsenbord-alternatief */
+/* dragging (interact.js) with a click and keyboard alternative */
 .draggable { touch-action: none; user-select: none; cursor: grab; }
 .draggable.is-chosen { outline: 3px solid var(--sw-gold); outline-offset: 2px; }
 .draggable.dragging { cursor: grabbing; z-index: 10; box-shadow: 0 10px 24px #263c3630; }
@@ -108,7 +108,7 @@ html[data-sw-reduced-motion='true'] *, html[data-sw-reduced-motion='true'] *::be
 .slot { min-width: 4rem; min-height: 3.4rem; padding: .2rem; border: 2px dashed var(--sw-line); border-radius: 16px; display: inline-flex; align-items: center; justify-content: center; background: #fbfcfb; cursor: pointer; }
 .slot .card { border-style: solid; }
 
-/* feedback: na elk antwoord, met uitleg bij een fout */
+/* feedback: after each answer, with an explanation after a wrong answer */
 .feedback { border-radius: var(--sw-radius-sm); padding: .7rem 1rem; display: flex; flex-direction: column; gap: .35rem; animation: in .2s ease-out; }
 .feedback.is-good { background: var(--good-soft); }
 .feedback.is-wrong { background: var(--sw-gold-soft); }
@@ -121,19 +121,19 @@ html[data-sw-reduced-motion='true'] *, html[data-sw-reduced-motion='true'] *::be
 .panel .next { margin-top: auto; align-self: flex-end; }
 @keyframes in { from { opacity: 0; transform: translateY(4px); } }
 
-/* uitgewerkt voorbeeld vóór nieuw materiaal */
+/* worked example before new material */
 .example { background: var(--sw-lavender); border-radius: var(--sw-radius-sm); padding: .8rem 1rem; }
 .example ol { margin: .3rem 0 0; padding-left: 1.2rem; }
 
-/* einde */
+/* end */
 #end { display: grid; place-items: center; text-align: center; }
 #end .score { font: 900 2.4rem/1 var(--sw-font-display); color: var(--sw-green); margin: .4rem 0; }
 .levels { display: flex; flex-wrap: wrap; gap: .4rem; justify-content: center; margin-top: .6rem; }
 
-/* klasmodus (digibord): groter, geen persoonlijke XP */
+/* classroom mode (digibord): larger, no personal XP */
 .is-classroom .question { font-size: 1.8rem; }
 
-/* smal (< 800px): één kolom */
+/* narrow (< 800px): one column */
 @media (max-width: 799px) {
   #start { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
   #start .picture { order: -1; max-height: 28vh; }
@@ -142,7 +142,7 @@ html[data-sw-reduced-motion='true'] *, html[data-sw-reduced-motion='true'] *::be
   .sw-card { padding: .8rem; }
   .question { font-size: 1.15rem; }
 }
-/* laag scherm (Chromebook): compacter */
+/* low screen (Chromebook): more compact */
 @media (max-height: 640px) {
   .sw-card { padding: .75rem 1rem; }
   .sw-title { font-size: 1.5rem; }
@@ -152,32 +152,31 @@ html[data-sw-reduced-motion='true'] *, html[data-sw-reduced-motion='true'] *::be
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* >>> TEMPLATE-COMPONENTS (updated by tools/upgrade_motor.mjs; app CSS outside this block) */
-/* ---------- Eigen gezicht. Zet deze variabelen op :root in blok 2b. Standaard is het de stijl van Schoolwijs.
-   Tekst staat op kaarten en tegels (--app-card): houd die licht, met donkere --app-ink (contrast 4,5:1). ---------- */
+/* ---------- Own look. Set these variables on :root in block 2b. By default, they give the Schoolwijs style.
+   Text sits on cards and tiles (--app-card): keep them light, with dark --app-ink (contrast 4.5:1). ---------- */
 :root {
-  --app-background: var(--sw-bg);   /* de pagina; mag een verloop zijn */
-  --app-scene: radial-gradient(ellipse at 20% 0%, #ffffffc0, transparent 60%), linear-gradient(165deg, var(--sw-sage), #d6e9dd); /* het beeld in de lay-out podium */
-  --app-window: none;               /* gestapeld: de achtergrond van het hele oefenvlak (#practice), ook onder de onderste rij */
-  --app-window-space: 0;           /* gestapeld: de ruimte binnen dat venster, bv. .6rem .8rem */
+  --app-background: var(--sw-bg);   /* the page; can be a gradient */
+  --app-scene: radial-gradient(ellipse at 20% 0%, #ffffffc0, transparent 60%), linear-gradient(165deg, var(--sw-sage), #d6e9dd); /* the stage in the podium layout */
+  --app-window: none;               /* stacked: the background of the whole practice area (#practice), also under the bottom row */
+  --app-window-space: 0;           /* stacked: the space inside that window, for example .6rem .8rem */
   --app-card: var(--sw-surface);
   --app-border: var(--sw-line);
   --app-corner: var(--sw-radius);
   --app-shadow: var(--sw-shadow);
-  --app-accent: var(--sw-deep);      /* knoppen, wat gekozen is, de focusring */
-  --app-accent-ink: #fff;           /* tekst op het accent */
+  --app-accent: var(--sw-deep);      /* buttons, what is chosen, the focus ring */
+  --app-accent-ink: #fff;           /* text on the accent */
   --app-ink: var(--sw-ink);
-  --app-muted: #5f6e67;            /* uitleg onder de vraag (--sw-muted haalt geen 4,5:1 op wit) */
-  --app-soft: var(--sw-sage);       /* pillen, een gekozen tegel */
+  --app-muted: #5f6e67;            /* explanation under the question (--sw-muted does not reach 4.5:1 on white) */
+  --app-soft: var(--sw-sage);       /* pills, a chosen tile */
   --app-font-header: var(--sw-font-display);
   --app-font: var(--sw-font-body);
 }
 html[data-sw-reading='dyslexia'] { --app-font: var(--sw-font-body); --app-font-header: var(--sw-font-display); }
 body { background: var(--app-background); color: var(--app-ink); font-family: var(--app-font); }
-/* De maten die bepalen of een scherm past, beslist de motor zelf. In Schoolwijs laadt de speler theme.css, met andere
-   maten dan de terugval in deel 1 die de checker ziet: een grotere titel, hogere tegels en knoppen, meer ruimte in een
-   kaart en ruimere regels. Daardoor paste een startscherm in de checker en niet in Schoolwijs. Hier zijn die maten voor
-   beide gelijk (die van deel 1); de kleuren en de letters blijven van theme.css. Een lager scherm (deel 2) blijft
-   compacter. */
+/* The engine decides the sizes that make a screen fit. In Schoolwijs, the player loads theme.css. Its sizes differ from
+   the fallback in part 1 that the checker sees: a larger title, taller tiles and buttons, more space in a card and looser
+   lines. So a start screen fitted in the checker and not in Schoolwijs. Here these sizes are the same for both (those of
+   part 1). The colors and the letters stay with theme.css. A lower screen (part 2) stays more compact. */
 body { line-height: 1.45; }
 .sw-title { margin: .15em 0 .25em; line-height: 1.1; }
 .sw-button { line-height: 1; }
@@ -190,7 +189,7 @@ body { line-height: 1.45; }
   .sw-tile { min-height: 3.5rem; padding: .6rem 1rem; font-size: 1.2rem; }
 }
 @media (min-width: 800px) and (min-height: 641px) { .sw-card { padding: 1.25rem; } }
-/* het digibord is 1,5×, ook met de leesvoorkeur groot (theme.css zet groot altijd op 1,25×) */
+/* the classroom screen (digibord) is 1.5×, also with the reading preference large (theme.css always sets large to 1.25×) */
 @media (min-width: 1600px) and (min-height: 800px) { html, html[data-sw-reading='large'] { font-size: 150%; } }
 .sw-card { background: var(--app-card); border-color: var(--app-border); border-radius: var(--app-corner); box-shadow: var(--app-shadow); }
 .sw-eyebrow { color: var(--app-accent); font-family: var(--app-font-header); }
@@ -202,8 +201,8 @@ body { line-height: 1.45; }
 .sw-button--secondary:hover { background: var(--app-soft); filter: none; }
 .sw-button:is(:disabled, [aria-disabled='true']):hover { filter: none; }
 .sw-pill { background: var(--app-soft); color: var(--app-accent); }
-/* de pillen in de kop knippen hun tekst af: ook de tekst voor een schermlezer (.sr-only staat absoluut), anders maakt een
-   lange naam van een vaardigheid de pagina op een gsm breder */
+/* the pills in the header clip their text, also the text for a screen reader (.sr-only is absolute). Otherwise a long
+   skill name (vaardigheid) makes the page wider on a phone */
 .header .sw-pill { position: relative; }
 .sw-tile { background: var(--app-card); border-color: var(--app-border); border-radius: min(18px, var(--app-corner)); color: var(--app-ink); }
 .sw-tile:hover { border-color: var(--app-accent); }
@@ -215,22 +214,22 @@ body { line-height: 1.45; }
 .card { background: var(--app-card); border-color: var(--app-border); border-radius: min(14px, var(--app-corner)); color: var(--app-ink); }
 .slot { background: var(--app-card); border-color: var(--app-border); }
 .target.is-over { background: var(--app-soft); border-color: var(--app-accent); }
-.feedback.is-good .title { color: #24693f; } /* --good haalt op --good-soft net geen 4,5:1 */
+.feedback.is-good .title { color: #24693f; } /* --good on --good-soft just misses 4.5:1 */
 .feedback .level, #end .score { color: var(--app-accent); }
-/* Focusring: dun, in de accentkleur, en enkel als de leerling het toetsenbord gebruikt (de motor zet dan data-sw-keyboard) */
+/* Focus ring: thin, in the accent color, and only when the learner (leerling) uses the keyboard (the engine then sets data-sw-keyboard) */
 :is(.sw-button, .sw-tile, .sw-input, a, button, input, select, textarea, [tabindex]):focus-visible:not(.is-chosen) { outline: 2px solid var(--app-accent); outline-offset: 2px; }
 html:not([data-sw-keyboard]) :focus-visible:not(.is-chosen) { outline: none; }
 
-/* ---------- Lay-out. De motor zet data-layout op main.app en #practice: naast (standaard), gestapeld, podium of eigen.
-   Vast voor elke lay-out: alles past zonder scrollen, en de vraag, het antwoord, de feedback en Volgende zijn samen
-   zichtbaar. De knoppen staan vlak bij het werk: Controleer onder de bediening (de status staat op zijn plaats tot het
-   antwoord volledig is), Volgende in de feedback, onder de tekst, en Ik snap het onder het voorbeeld. ---------- */
+/* ---------- Layout. The engine sets data-layout on main.app and #practice: naast (default), gestapeld, podium or eigen.
+   Fixed for every layout: everything fits without scrolling, and the question, the answer, the feedback and Next show together.
+   The buttons stay close to the work: Check under the controls (the status stays in its place until the answer is
+   complete), Next in the feedback, under the text, and "Ik snap het" under the example. ---------- */
 .panel .next { margin-top: 0; align-self: flex-start; }
 .feedback .next { margin-top: .35rem; }
 
-/* naast: beeld links, paneel rechts. Smal: beeld boven, paneel onder (met OEFENING.vraagBoven de vraag bovenaan).
-   Breed: antwoordt de leerling op het beeld, dan krijgt het beeld twee derde en het paneel een derde. Staat de bediening
-   in het paneel, of toont het een voorbeeld of feedback, dan elk de helft. Een eigen bediening krijgt .panel-wide. */
+/* naast: stage on the left, panel on the right. Narrow: stage on top, panel below (with EXERCISE.questionOnTop, the question is at the top).
+   Wide: if the learner answers on the stage, the stage gets two thirds and the panel one third. If the controls are
+   in the panel, or the panel shows an example or feedback, each gets half. Own controls get .panel-wide. */
 @media (max-width: 799px) {
   #practice:where([data-layout='naast']) { grid-template-rows: minmax(0, 1fr) minmax(0, auto); }
 }
@@ -239,10 +238,10 @@ html:not([data-sw-keyboard]) :focus-visible:not(.is-chosen) { outline: none; }
   #practice:where([data-layout='naast']):has(.panel :is(.choices-grid, .sw-tile, .answer, .tap, .connect, .sort, .slider, .stepper, .fill-in, input, textarea, select, .example, .feedback, .panel-wide)) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }
 
-/* gestapeld: de vraag over de hele breedte bovenaan, het beeld breed in het midden, en antwoord, feedback en knop
-   onderaan (breed naast elkaar). Het paneel krijgt display: contents: zijn kinderen komen in het rooster van #practice,
-   per klasse: .question, .question-sub en .hint-box boven; .feedback (met Volgende) en .example in het midden onderaan, met
-   Ik snap het (.next) eronder; al de rest (de bediening en Controleer) links onderaan, onder elkaar. */
+/* gestapeld: the question over the full width at the top, the stage wide in the middle, and answer, feedback and button
+   at the bottom (wide, side by side). The panel gets display: contents: its children join the grid of #practice,
+   by class: .question, .question-sub and .hint-box at the top; .feedback (with Next) and .example at the bottom middle, with
+   "Ik snap het" (.next) below; all the rest (the controls and Check) at the bottom left, one under the other. */
 @media (min-width: 800px) {
   #practice:where([data-layout='gestapeld']) {
     grid-template-columns: [ctrl] minmax(0, 1fr) [uitleg] minmax(0, auto) [knop] auto [eind];
@@ -258,8 +257,8 @@ html:not([data-sw-keyboard]) :focus-visible:not(.is-chosen) { outline: none; }
   #practice:where([data-layout='gestapeld']) .panel > .question-sub { grid-row: sub; grid-column: ctrl / eind; margin-top: .15rem; }
   #practice:where([data-layout='gestapeld']) .panel > .hint-box { grid-row: tip; grid-column: ctrl / eind; margin-top: .4rem; }
   #practice:where([data-layout='gestapeld']) .panel > .feedback { grid-column: uitleg; grid-row-end: span 4; align-self: start; }
-  /* staat er in het paneel geen bediening (ze staat op het beeld), dan is de linkerkolom na het antwoord leeg: dan krijgt
-     de feedback de hele breedte, zodat ze laag blijft en het beeld zijn hoogte houdt */
+  /* If the panel has no controls (they are on the stage), the left column is empty after the answer: then the
+     feedback gets the full width, so it stays low and the stage keeps its height */
   #practice:where([data-layout='gestapeld']):not(:has(.panel > :not(.question, .question-sub, .hint-box, .feedback, .example, .next, .check-row))) .panel > .feedback { grid-column: ctrl / eind; }
   #practice:where([data-layout='gestapeld']) .panel > .example { grid-column: ctrl / knop; }
   #practice:where([data-layout='gestapeld']) .panel > .next { grid-column: ctrl / knop; justify-self: start; }
@@ -279,12 +278,12 @@ html:not([data-sw-keyboard]) :focus-visible:not(.is-chosen) { outline: none; }
   #practice:where([data-layout='gestapeld'], [data-layout='naast'][data-question-on-top]) .panel > .hint-box { grid-row: tip; margin-top: .35rem; }
   #practice:where([data-layout='gestapeld'], [data-layout='naast'][data-question-on-top]) .panel > .next { justify-self: start; }
 }
-/* gestapeld: een venster rond het hele oefenvlak, met --app-window (en --app-window-space) in blok 2b */
+/* gestapeld: a window around the whole practice area, with --app-window (and --app-window-space) in block 2b */
 #practice:where([data-layout='gestapeld']) { background: var(--app-window); padding: var(--app-window-space); border-radius: var(--app-corner); }
 
-/* podium: het beeld is een scène over het hele vlak (--app-scene), zonder kaartrand. Het paneel is een zwevende kaart:
-   breed rechts, in het midden van de hoogte, naast de inhoud van het beeld (bovenaan of onderaan liet ze een lege wand);
-   smal onderaan, onder het werk. De inhoud van het beeld blijft naast of boven de kaart, zodat ze niets bedekt. */
+/* podium: the stage is a scene over the whole area (--app-scene), without a card border. The panel is a floating card:
+   wide: on the right, in the middle of the height, next to the content of the stage (at the top or bottom it left an empty wall);
+   narrow: at the bottom, under the work. The content of the stage stays next to or above the card, so the card covers nothing. */
 #practice:where([data-layout='podium']) { gap: .75rem; padding: .75rem; border-radius: var(--app-corner); background: var(--app-scene); box-shadow: var(--app-shadow); }
 #practice:where([data-layout='podium']) .stage { background: none; border: 0; border-radius: 0; box-shadow: none; padding: .25rem; }
 #practice:where([data-layout='podium']) .panel { align-self: center; max-height: 100%; box-shadow: 0 .7rem 2rem #0000002b, 0 .1rem .35rem #0000001a; }
@@ -298,28 +297,28 @@ main.app:where([data-layout='podium']) #start .picture { background: var(--app-s
   #practice:where([data-layout='podium']) { grid-template-rows: minmax(0, 1fr) minmax(0, auto); gap: .5rem; padding: .5rem; }
   #practice:where([data-layout='podium']) .panel { align-self: stretch; }
 }
-/* eigen: de app legt alles zelf neer in blok 2b. De motor heeft enkel #stage en #panel nodig. */
+/* eigen: the app places everything itself in block 2b. The engine needs only #stage and #panel. */
 
-/* ---------- Componenten ---------- */
-/* opdracht op het beeld: zegt hoe de leerling antwoordt (bv. "Verbind elk getal met zijn woord"). Geen pil: die leek een knop. */
+/* ---------- Components ---------- */
+/* task on the stage: tells how the learner answers (for example "Verbind elk getal met zijn woord"). Not a pill: that looked like a button. */
 #practice .stage:has(> .task) { flex-direction: column; justify-content: flex-start; gap: .6rem; }
 .task { margin: 0; display: flex; align-items: center; gap: .4rem; align-self: center; text-align: center; padding: .1rem .2rem; color: var(--app-ink); font: 700 1rem/1.25 var(--app-font-header); }
 .task svg { flex: none; width: 1.2em; height: 1.2em; color: var(--app-accent); }
 .stage .task + * { flex: 1 1 auto; min-height: 0; }
 
-/* Controleer met een status. Zolang het antwoord niet volledig is, is er geen knop (een dode knop leek "kapot"): op zijn
-   plaats staat de status, die zegt wat nog ontbreekt ("Nog 2 te verbinden"). Is het antwoord volledig, dan verschijnt de
-   knop daar, met de status (bv. "2 aangetikt") ernaast. De rij houdt de hoogte van de knop: niets verspringt. */
+/* Check with a status. While the answer is not complete, there is no button (a dead button looked "broken"): in its
+   place is the status, which says what is still missing ("Nog 2 te verbinden"). When the answer is complete, the
+   button appears there, with the status (for example "2 aangetikt") next to it. The row keeps the height of the button: nothing jumps. */
 .check-row { display: flex; flex-flow: row wrap; justify-content: flex-start; align-items: center; gap: .3rem .6rem; min-height: 3rem; }
 .check-row .sw-button { flex: none; }
 .check-row .sw-button:is(:disabled, [aria-disabled='true']) { display: none; }
 .check-row .status { flex: 0 1 auto; min-width: 0; margin: 0; text-align: left; color: var(--app-ink); font: 700 .92rem/1.25 var(--app-font); }
 
-/* verbinden: tik links en dan rechts, of sleep een lijn */
+/* connect: tap left and then right, or drag a line */
 .connect { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(2.5rem, .5fr) minmax(0, 1fr); width: 100%; align-content: center; }
 .connect .column { display: flex; flex-direction: column; justify-content: center; gap: .55rem; }
 .connect .node { position: relative; display: flex; align-items: center; justify-content: center; text-align: center; min-height: 2.9rem; padding: .4rem .8rem; border: 2px solid var(--app-border); border-radius: min(14px, var(--app-corner)); background: var(--app-card); font: 700 1.1rem/1.2 var(--app-font); color: var(--app-ink); cursor: pointer; touch-action: none; user-select: none; }
-/* het bolletje enkel in een kolom van ui.connect, niet bij een losse .node (bv. in een voorbeeld) */
+/* the dot only in a column of ui.connect, not in a loose .node (for example in an example) */
 .connect .column > .node::after { content: ''; position: absolute; top: 50%; width: .9rem; height: .9rem; margin-top: -.45rem; border-radius: 50%; background: var(--app-card); border: 3px solid var(--app-accent); }
 .connect .left > .node::after { right: -.6rem; }
 .connect .right > .node::after { left: -.6rem; }
@@ -327,22 +326,22 @@ main.app:where([data-layout='podium']) #start .picture { background: var(--app-s
 .connect .node.is-connected { border-color: #5b6f86; background: #eef2f7; }
 .connect .column > .node.is-connected::after { background: #5b6f86; border-color: #5b6f86; }
 .connect svg.lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
-.connect svg.lines line { stroke: #5b6f86; stroke-width: 4; stroke-linecap: round; } /* neutraal: groen en rood pas na Controleer */
+.connect svg.lines line { stroke: #5b6f86; stroke-width: 4; stroke-linecap: round; } /* neutral: green and red only after Check */
 .connect svg.lines line.temporary { stroke: var(--sw-gold); stroke-dasharray: 7 7; }
 .connect svg.lines line.is-good { stroke: var(--good); }
 .connect svg.lines line.is-wrong { stroke: var(--wrong); stroke-dasharray: 9 6; }
 
-/* sorteren in bakken */
+/* sort into bins */
 .sort { display: flex; flex-direction: column; gap: .7rem; width: 100%; }
 .sort .source-bin { flex: none; justify-content: center; padding: .3rem; border-radius: 14px; }
-.sort .bins { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: .6rem; flex: 1 1 auto; min-height: auto; } /* nooit lager dan de bakken: anders vallen ze eruit */
+.sort .bins { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: .6rem; flex: 1 1 auto; min-height: auto; } /* never lower than the bins: otherwise they fall out */
 .sort .bin { border: 2px dashed var(--app-border); border-radius: min(16px, var(--app-corner)); padding: .45rem; display: flex; flex-direction: column; gap: .4rem; background: var(--app-card); cursor: pointer; }
 .sort .bin-title { margin: 0; text-align: center; font: 800 1.2rem/1.2 var(--app-font-header); color: var(--app-accent); }
 .sort .bin-content { display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-start; gap: .35rem; min-height: 3rem; flex: 1 1 auto; }
 .sort .bin.is-over { background: var(--app-soft); border-color: var(--app-accent); }
-.sort .card.is-fixed { background: var(--app-soft); cursor: default; } /* een vaste kaart: schuift niet */
+.sort .card.is-fixed { background: var(--app-soft); cursor: default; } /* a fixed card: does not move */
 
-/* aantikken: woorden, getallen of stukken selecteren */
+/* tap: select words, numbers or pieces */
 .tap { display: flex; flex-wrap: wrap; gap: .45rem; align-items: center; justify-content: center; }
 .tap .piece { min-height: 2.8rem; padding: .35rem .75rem; border: 2px solid var(--app-border); border-radius: min(12px, var(--app-corner)); background: var(--app-card); font: 700 1.15rem/1.2 var(--app-font); color: var(--app-ink); cursor: pointer; }
 .tap .piece[aria-pressed='true'] { background: var(--sw-gold-soft); border-color: var(--sw-gold); }
@@ -351,12 +350,12 @@ main.app:where([data-layout='podium']) #start .picture { background: var(--app-s
 .stage .tap .piece { min-height: 3.4rem; padding: .45rem 1rem; font-size: 1.55rem; }
 .stage .card { font-size: 1.45rem; min-height: 3.2rem; }
 
-/* meerkeuze: de keuze van de eerste poging, bij de tweede kans */
+/* multiple choice: the choice of the first attempt, at the second chance */
 .choices-grid .sw-tile.is-previous, .choices-grid .sw-tile.is-previous:hover { border-style: dashed; border-color: var(--wrong); background: var(--wrong-soft); color: var(--app-muted); cursor: not-allowed; opacity: 1; }
 .choices-grid .sw-tile.is-previous .key { background: var(--wrong); color: #fff; }
 .choices-grid .sw-tile.is-previous .choice-text { text-decoration: line-through; text-decoration-thickness: 2px; }
 
-/* invullen: kaarten in de open vakken van een formule of zin */
+/* fill in: cards in the open slots of a formula or sentence */
 .fill-in { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .8rem; width: 100%; }
 .fill-sentence { margin: 0; text-align: center; font: 700 1.35rem/2.4 var(--app-font-header); color: var(--app-ink); }
 .fill-slot { display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; min-width: 3.6rem; min-height: 3rem; margin: .1rem .15rem; padding: .15rem; border: 2px dashed var(--app-border); border-radius: min(12px, var(--app-corner)); background: var(--app-card); line-height: 1.2; cursor: pointer; }
@@ -364,7 +363,7 @@ main.app:where([data-layout='podium']) #start .picture { background: var(--app-s
 .fill-slot .card { border-style: solid; }
 .fill-tray { justify-content: center; padding: .3rem; border-radius: 14px; }
 
-/* schuifregelaar: een grote knop om te slepen, ook met de pijltjestoetsen */
+/* slider: a big handle to drag, also with the arrow keys */
 .slider { display: flex; flex-direction: column; justify-content: center; gap: .25rem; width: 100%; max-width: 42rem; align-self: center; --from: 0%; --to: 0%; }
 .slider-readout { margin: 0; text-align: center; font: 800 1.5rem/1.2 var(--app-font-header); color: var(--app-ink); }
 .slider-track { position: relative; padding: 0 .2rem; }
@@ -384,45 +383,45 @@ main.app:where([data-layout='podium']) #start .picture { background: var(--app-s
 .slider.is-wrong input::-moz-range-thumb { background: var(--wrong); }
 .slider input:disabled { cursor: default; }
 
-/* stapper: − en + (en het getal typen) */
+/* stepper: − and + (and typing the number) */
 .stepper { display: flex; align-items: center; justify-content: center; gap: .5rem; }
 .stepper .step-button { flex: none; width: 3.2rem; height: 3.2rem; padding: 0; border-radius: 50%; font: 900 1.7rem/1 var(--app-font-header); }
 .stepper .step-number { width: 6.5rem; text-align: center; font-size: 1.6rem; }
 .stepper .step-unit { font: 800 1.2rem/1 var(--app-font-header); color: var(--app-ink); }
 
-/* na het laatste antwoord reageert het beeld niet meer, tot de volgende vraag (een canvas, bv. 3D, blijft draaibaar) */
+/* after the last answer, the stage no longer reacts, until the next question (a canvas, for example 3D, stays rotatable) */
 .stage.is-locked * { pointer-events: none; }
 .stage.is-locked canvas { pointer-events: auto; }
-/* een element met .sw-stays-active (bv. een knop om het geluid opnieuw af te spelen) blijft bruikbaar */
+/* an element with .sw-stays-active (for example a button to play the sound again) stays usable */
 .stage.is-locked :is(.sw-stays-active, .sw-stays-active *) { pointer-events: auto; }
-/* alleen lezen (een uitgewerkt voorbeeld): je ziet de bediening, maar ze reageert niet */
+/* read-only (a worked example): you see the controls, but they do not react */
 .is-read-only { pointer-events: none; }
 .is-read-only :is(.node, .card, .piece, .slot, .bin, .fill-slot) { cursor: default; }
 
-/* de tip na een eerste fout antwoord staat onder de vraag (.hint-box), bij de tweede kans; de feedback na het laatste
-   antwoord is .feedback.is-final */
-/* juist bij de eerste poging: een korte bevestiging (.feedback.is-short), en de motor gaat zelf verder */
+/* the hint after a first wrong answer is under the question (.hint-box), at the second chance; the feedback after the last
+   answer is .feedback.is-final */
+/* correct at the first attempt: a short confirmation (.feedback.is-short), and the engine continues by itself */
 .feedback.is-short { flex-flow: row wrap; align-items: center; gap: .2rem .6rem; padding: .55rem .9rem; }
 .feedback.is-short .title::before { content: '✓'; display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem; margin-right: .5rem; border-radius: 50%; background: var(--good); color: #fff; font-size: 1rem; vertical-align: .08em; }
 .feedback.is-short .level { flex-basis: 100%; }
-/* tijdens dat wachten vangt een onzichtbare laag elke klik of tik op: die gaat meteen verder (ook op een vergrendelde knop) */
+/* during that wait, an invisible layer catches every click or tap: it continues at once (also on a locked button) */
 .sw-advance-layer { position: fixed; inset: 0; z-index: 60; }
 .choices-grid .sw-tile.mark-good .key { background: var(--good); color: #fff; }
 .choices-grid .sw-tile.mark-wrong .key { background: var(--wrong); color: #fff; }
 .hint-box { margin: 0; padding: .5rem .85rem; border-radius: min(var(--sw-radius-sm), var(--app-corner)); background: var(--sw-lavender); color: var(--app-accent); }
 
-/* voorlezen en luisteren */
+/* read aloud and listen */
 .read-aloud { flex: none; display: inline-grid; place-items: center; width: 2.4rem; height: 2.4rem; margin-right: .4rem; vertical-align: middle; border: 2px solid var(--app-border); border-radius: 50%; background: var(--app-card); color: var(--app-accent); cursor: pointer; }
 .read-aloud svg { width: 1.2rem; height: 1.2rem; }
 .listen { display: inline-flex; align-items: center; gap: .6rem; }
 .listen .read-aloud { width: 3.6rem; height: 3.6rem; margin: 0; border-color: var(--app-accent); }
 .listen .read-aloud svg { width: 1.8rem; height: 1.8rem; }
 
-/* leesvoorkeur dyslexie: meer ruimte tussen letters, woorden en regels */
+/* reading preference dyslexia: more space between letters, words and lines */
 html[data-sw-reading='dyslexia'] body { letter-spacing: .03em; word-spacing: .14em; }
-/* na het antwoord is de opdracht niet meer nodig: meer plaats voor het resultaat */
+/* after the answer, the task is not needed any more: more room for the result */
 #practice:has(.feedback) .stage > .task, #practice:has(.feedback) .check-row, #practice:has(.feedback) .hint-box, #practice:has(.feedback) .source-bin:empty { display: none; }
-/* compacter op kleine schermen */
+/* more compact on small screens */
 @media (max-height: 640px) { .check-row { min-height: 2.75rem; } }
 @media (max-width: 799px), (max-height: 640px) {
   .connect .column { gap: .35rem; }
@@ -439,10 +438,10 @@ html[data-sw-reading='dyslexia'] body { letter-spacing: .03em; word-spacing: .14
   .stepper .step-button { width: 2.8rem; height: 2.8rem; }
 }
 html[data-sw-reading='dyslexia'] .question, html[data-sw-reading='dyslexia'] .feedback, html[data-sw-reading='dyslexia'] .example { line-height: 1.55; }
-/* Gsm: de titel (eyebrow) maakt plaats voor vaardigheid · niveau, die anders afgekapt wordt. Het startscherm is compacter
-   (twee keuzegroepen en Start passen, ook met grote letters), en na het antwoord en bij de tweede kans maakt de uitleg
-   onder de vraag plaats voor de feedback en de tip. Met ui.sort({ rijen: true }) staan de bakken onder elkaar: de naam
-   links, de kaarten rechts. */
+/* Phone: the title (eyebrow) makes room for skill · level, which is otherwise cut off. The start screen is more compact
+   (two choice groups and Start fit, also with large letters), and after the answer and at the second chance, the explanation
+   under the question makes room for the feedback and the hint. With ui.sort({ rows: true }), the bins are one under the other: the name
+   on the left, the cards on the right. */
 @media (max-width: 599px) {
   .header .sw-eyebrow { display: none; }
   .header .right { flex: 1 1 auto; justify-content: space-between; }
@@ -455,12 +454,12 @@ html[data-sw-reading='dyslexia'] .question, html[data-sw-reading='dyslexia'] .fe
   .sort.is-rows .bin-title { flex: 0 0 auto; min-width: 4.5rem; max-width: 40%; text-align: left; }
   .sort.is-rows .bin-content { justify-content: flex-start; align-content: center; }
 }
-/* Versie van de app: klein en grijs in de hoek van het startscherm, zoals het beheer van Schoolwijs ze toont */
+/* Version of the app: small and gray in the corner of the start screen, as the Schoolwijs management page shows it */
 .sw-version { position: fixed; right: .5rem; bottom: .25rem; margin: 0; font: 600 .7rem/1 var(--app-font); pointer-events: none; }
 /* <<< TEMPLATE-COMPONENTS */
 
-/* 2b. APP-SPECIFIEKE CSS: zet je eigen stijlen hieronder, met een app-prefix (bv. .bl-…) */
-/* Het eigen gezicht van de demo. Pas de kleuren aan, of laat dit blok weg voor de stijl van Schoolwijs (README.md). */
+/* 2b. APP-SPECIFIC CSS: put your own styles below, with an app prefix (for example .bl-…) */
+/* The own look of the demo. Change the colors, or remove this block for the Schoolwijs style (README.md). */
 :root {
   --app-background: linear-gradient(170deg, #f1efff, #fbf6ee);
   --app-scene: radial-gradient(circle at 96% 4%, #fff3c4 0 2.4rem, #fff3c400 2.5rem), linear-gradient(170deg, #dcefff, #e8e3ff 55%, #fde8d8);
@@ -475,8 +474,8 @@ html[data-sw-reading='dyslexia'] .question, html[data-sw-reading='dyslexia'] .fe
   --app-soft: #ebe8ff;
   --app-font-header: ui-rounded, 'Nunito', 'Trebuchet MS', system-ui, sans-serif;
 }
-/* In podium is het beeld een scène zonder kaart: de inhoud vult ze, zodat er geen grote lege vlakken zijn (de checker meldt
-   die). De getallen om aan te tikken zijn grote tegels in een rooster, de rijen om te verbinden ruimer. */
+/* In podium, the stage is a scene without a card: the content fills it, so there are no big empty areas (the checker reports
+   them). The numbers to tap are big tiles in a grid, and the rows to connect have more room. */
 #practice[data-layout='podium'] .stage .tap { display: grid; grid-template-columns: repeat(3, minmax(4.5rem, 1fr)); gap: 1rem 1.25rem; align-content: center; width: 100%; max-width: 34rem; align-self: center; }
 #practice[data-layout='podium'] .stage .tap .piece { min-height: 4.75rem; font-size: 2rem; border-radius: 1.1rem; }
 #practice[data-layout='podium'] .stage .connect .column { gap: .9rem; }
@@ -487,7 +486,7 @@ html[data-sw-reading='dyslexia'] .question, html[data-sw-reading='dyslexia'] .fe
   #practice[data-layout='podium'] .stage .connect .column { gap: .5rem; }
   #practice[data-layout='podium'] .stage .connect .node { min-height: 2.9rem; font-size: 1.1rem; }
 }
-/* de tekeningen in de kleuren van het gezicht */
+/* the drawings in the colors of the look */
 .dm-face { fill: var(--app-card); stroke: var(--app-border); stroke-width: 2; }
 .dm-face.is-correct { fill: var(--good-soft); }
 .dm-text { fill: var(--app-accent); font-weight: 800; }
@@ -503,7 +502,7 @@ html[data-sw-reading='dyslexia'] .question, html[data-sw-reading='dyslexia'] .fe
     <div class="right"><p class="sw-pill" id="levelPill" hidden></p><p class="sw-pill" id="progress" hidden></p></div>
   </header>
 
-  <!-- 1. Start (alleen bij vrij oefenen): korte uitleg + keuze -->
+  <!-- 1. Start (only for free practice): short explanation + choice -->
   <section class="screen" id="start" hidden aria-labelledby="startTitle">
     <div class="sw-card explanation">
       <h1 class="sw-title" id="startTitle">Titel</h1>
@@ -514,13 +513,13 @@ html[data-sw-reading='dyslexia'] .question, html[data-sw-reading='dyslexia'] .fe
     <div class="sw-card picture" id="startPicture" aria-hidden="true"></div>
   </section>
 
-  <!-- 2. Oefenen: beeld + vraag/antwoord/feedback -->
+  <!-- 2. Practice: stage + question/answer/feedback -->
   <section class="screen" id="practice" hidden aria-label="Oefenen">
     <div class="sw-card stage" id="stage"></div>
     <div class="sw-card panel" id="panel" aria-live="polite"></div>
   </section>
 
-  <!-- 3. Einde (de speler toont daarna zelf de resultaatkaart met 'Nog eens') -->
+  <!-- 3. End (the player then shows the result card itself, with 'Nog eens') -->
   <section class="screen" id="end" hidden aria-labelledby="endTitle">
     <div class="sw-card">
       <p class="sw-eyebrow">Reeks klaar</p>
@@ -532,7 +531,7 @@ html[data-sw-reading='dyslexia'] .question, html[data-sw-reading='dyslexia'] .fe
   </section>
 </main>
 
-<!-- Alle sleutels die de code gebruikt. Moet exact overeenkomen met schoolwijs.json (de checker controleert dit). -->
+<!-- All keys that the code uses. Must match schoolwijs.json exactly (the checker verifies this). -->
 <script type="application/json" id="sw-keys">
 {
   "skills": ["vergelijken", "ordenen", "koppelen", "sorteren", "aantikken"],
@@ -544,19 +543,19 @@ html[data-sw-reading='dyslexia'] .question, html[data-sw-reading='dyslexia'] .fe
 
 <script type="module">
 /* ============================================================================
-   3. APP-SPECIFIC: replace this block. De motor (deel 4) regelt adaptiviteit,
-   herhaling, feedback, evidence, mijlpalen, voortgang, klasmodus en testmodi.
-   Verplicht: titel, intro, skills, niveaus, maakItem, itemVanId, toon, beoordeel,
-   juistAntwoord, foutAntwoord. Optioneel: eyebrow, keuzes (+label per groep),
-   standaard, skillLabel, startBeeld, voorbeeld (→ {stage, html, na?(ctx)}),
-   naAntwoord(item, respons, oordeel, {stage, paneel, ui, juist, el, klas}) voor app-eigen
-   reacties na het antwoord (oplossing tonen, knoppen verbergen), naTip (idem op de tweede
-   kans, met de tip), naJuist ('lezen': ook na een juist antwoord de uitleg, met Volgende;
-   'eerst': enkel de eerste 2 keer per vaardigheid en niveau),
-   layout ('naast', 'gestapeld', 'podium', 'eigen'), vraagBoven, kop, mijlpalen,
-   eindeTekst, kiesSkill, varianten ({ '<id>': { velden } }: per variant de velden die ze vervangt).
-   Geef antwoord() altijd tekst. Zie README.md.
-   Gebruik voor eigen CSS-klassen een app-prefix (bv. .bl-…) tegen botsingen.
+   3. APP-SPECIFIC: replace this block. The engine (part 4) handles adaptivity,
+   repetition, feedback, evidence (leerbewijs), milestones (mijlpalen), progress, classroom mode and test modes.
+   Required: title, intro, skills, levels, makeItem, itemFromId, show, assess,
+   correctAnswer, wrongAnswer. Optional: eyebrow, choices (+label per group),
+   defaults, skillLabel, startPicture, example (→ {stage, html, after?(ctx)}),
+   afterAnswer(item, response, verdict, {stage, panel, ui, correct, el, classroom}) for app-specific
+   reactions after the answer (show the solution, hide buttons), afterHint (the same at the second
+   chance, with the hint), afterCorrect ('read': also after a correct answer the explanation, with Next;
+   'first': only the first 2 times per skill and level),
+   layout ('naast', 'gestapeld', 'podium', 'eigen'), questionOnTop, header, milestones,
+   endText, chooseSkill, variants ({ '<id>': { fields } }: per variant the fields that it replaces).
+   Always give answer() text. See README.md.
+   For your own CSS classes, use an app prefix (for example .bl-…) to avoid clashes.
    ============================================================================ */
 const SKILL_LABELS = { vergelijken: 'Vergelijken', ordenen: 'Ordenen', koppelen: 'Koppelen', sorteren: 'Sorteren', aantikken: 'Aantikken' };
 const number = (rnd, n) => 1 + Math.floor(rnd() * (EXERCISE.range[n] - 1));
@@ -566,7 +565,7 @@ const pairs = (text) => Object.fromEntries(text.split(' ').filter(Boolean).map((
 const asText = (obj) => Object.entries(obj).map(([k, v]) => `${k}=${v}`).sort().join(' ');
 const cardSvg = (a, b, mark) => `<svg viewBox="0 0 200 120" role="img" aria-label="${a} en ${b}"><rect class="dm-face${mark === a ? ' is-correct' : ''}" x="10" y="20" width="80" height="80" rx="16"/><text class="dm-text" x="50" y="70" font-size="${a > 99 ? 28 : 36}" text-anchor="middle">${a}</text><rect class="dm-face${mark === b ? ' is-correct' : ''}" x="110" y="20" width="80" height="80" rx="16"/><text class="dm-text" x="150" y="70" font-size="${b > 99 ? 28 : 36}" text-anchor="middle">${b}</text></svg>`;
 
-// Een variant: andere vaardigheden en getallen, met de titel, de intro, het startbeeld en de keuzes die erbij horen.
+// A variant: other skills and numbers, with the title, the intro, the start picture and the choices that belong to it.
 const variant = (skills, range, what, start) => ({
   title: `Sjabloon: getallen tot ${range[3]}`,
   intro: `<p>${what} met getallen tot ${range[3]}. Fout? Dan krijg je eerst een tip.</p>`,
@@ -581,29 +580,29 @@ const EXERCISE = {
   title: 'Sjabloon: getallen',
   eyebrow: 'Sjabloon',
   intro: '<p>Kiezen, slepen, verbinden, sorteren en aantikken. Fout? Dan krijg je eerst een tip.</p>',
-  // Varianten (README.md): per id uit "variants" in schoolwijs.json de velden die de variant vervangt. Zonder variant
-  // speelt de eerste. Zonder varianten gelden de velden van OEFENING zelf.
+  // Variants (README.md): per id from "variants" in schoolwijs.json, the fields that the variant replaces. Without a variant,
+  // the first one plays. Without variants, the fields of EXERCISE itself apply.
   variants: {
     'sjabloon-demo-tot-100': variant(['vergelijken', 'ordenen', 'koppelen'], [0, 20, 50, 100], 'Kiezen, slepen en verbinden', [48, 84]),
     'sjabloon-demo-tot-1000': variant(['vergelijken', 'ordenen', 'sorteren', 'aantikken'], [0, 100, 500, 1000], 'Kiezen, slepen, sorteren en aantikken', [480, 408]),
   },
-  // Keuzes op het startscherm bij vrij oefenen (sleutels = settings in het manifest). label = kopje van de groep.
+  // Choices on the start screen for free practice (keys = settings in the manifest). label = heading of the group.
   choices: [
     { setting: 'skills', label: 'Wat oefen je?', multiple: true, options: Object.entries(SKILL_LABELS).map(([value, label]) => ({ value, label })) },
   ],
   defaults: { skills: Object.keys(SKILL_LABELS), aantal: 10 },
-  // Vaardigheden in leerlijnvolgorde en het aantal niveaus per vaardigheid.
+  // Skills in learning-path order and the number of levels per skill.
   skills: Object.keys(SKILL_LABELS),
   levels: 3,
   skillLabel: (s) => SKILL_LABELS[s],
-  range: [0, 20, 100, 1000], // eigen veld van deze app: het grootste getal per niveau
-  // Lay-out (README.md): 'naast' (standaard), 'gestapeld', 'podium' of 'eigen'. Hier per vaardigheid: ordenen gestapeld
-  // (het beeld breed, de kaarten eronder), de rest podium (het beeld als scène met een zwevende kaart).
+  range: [0, 20, 100, 1000], // own field of this app: the biggest number per level
+  // Layout (README.md): 'naast' (default), 'gestapeld', 'podium' or 'eigen'. Here per skill: ordenen is gestapeld
+  // (the stage wide, the cards below it), the rest podium (the stage as a scene with a floating card).
   layout: (skill) => (skill === 'ordenen' ? 'gestapeld' : 'podium'),
-  // De kop: het niveau als sterren (een schermlezer hoort "niveau 2 van 3").
+  // The header: the level as stars (a screen reader says "niveau 2 van 3").
   header: { level: (n, max) => '★'.repeat(n) + '☆'.repeat(max - n) },
   startPicture: () => cardSvg(7, 12),
-  // Uitgewerkt voorbeeld bij nieuw materiaal. Toon ook HOE de bediening werkt.
+  // Worked example for new material. Also show HOW the controls work.
   example(skill, level) {
     const ex = {
       vergelijken: { stage: cardSvg(48, 84, 84), html: `<div class="example"><strong>Zo vergelijk je: 48 of 84?</strong><ol><li>Kijk eerst naar het hoogste rangcijfer: 4 T en 8 T.</li><li>8 T is meer dan 4 T, dus <strong>84 is groter</strong>. Tik dan op 84.</li></ol></div>` },
@@ -614,7 +613,7 @@ const EXERCISE = {
     };
     return ex[skill] ?? null;
   },
-  // Maak een nieuw item voor deze vaardigheid op dit niveau (gebruik rnd, nooit Math.random).
+  // Make a new item for this skill at this level (use rnd, never Math.random).
   makeItem(skill, n, rnd) {
     if (skill === 'vergelijken') { const a = number(rnd, n); let b = number(rnd, n); if (b === a) b = a + 1; return this.itemFromId(`v${n}-${a}-${b}`); }
     if (skill === 'ordenen') return this.itemFromId(`o${n}-${unique(rnd, n + 2, () => number(rnd, n)).join('-')}`);
@@ -625,7 +624,7 @@ const EXERCISE = {
     if (!rest.some((x) => x > limit)) rest[0] = limit + 1 + Math.floor(rnd() * 5);
     return this.itemFromId(`a${n}-${limit}-${[...rest, limit].sort((x, y) => (x * 7) % 11 - (y * 7) % 11).join('-')}`);
   },
-  // Een item opnieuw opbouwen uit zijn id (voor herhaling over sessies heen).
+  // Rebuild an item from its id (for repetition across sessions).
   itemFromId(id) {
     const [prefix, ...rest] = id.split('-'); const kind = prefix[0], level = Number(prefix.slice(1)); const g = rest.map(Number);
     if (!level || g.some(isNaN)) return null;
@@ -636,12 +635,12 @@ const EXERCISE = {
     if (kind === 'a') { const [limit, ...numbers] = g; return { id, skill: 'aantikken', level, limit, numbers, correct: numbers.filter((x) => x > limit).sort((x, y) => x - y).join(' ') }; }
     return null;
   },
-  // Toon de vraag. Vraag (wat) in het paneel; bij een bediening op het beeld ook een opdracht (hoe) op het beeld.
+  // Show the question. The question (what) goes in the panel; with controls on the stage, also a task (how) on the stage.
   show(item, { stage, panel, ui, answer, previous }) {
     if (item.skill === 'vergelijken') {
       stage.innerHTML = cardSvg(item.a, item.b);
       ui.question(panel, 'Welk getal is het grootst?');
-      ui.choices(panel, [String(item.a), String(item.b)], answer, { start: previous }); // tweede kans: de vorige keuze is aangeduid
+      ui.choices(panel, [String(item.a), String(item.b)], answer, { start: previous }); // second chance: the previous choice is marked
     } else if (item.skill === 'ordenen') {
       stage.innerHTML = '<svg viewBox="0 0 240 120" aria-hidden="true"><path class="dm-line" d="M20 90 L220 90" stroke-width="10" stroke-linecap="round"/><path class="dm-arrow" d="M200 70 l20 20 l-20 20" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><text class="dm-soft" x="20" y="60" font-size="22">klein</text><text class="dm-soft" x="220" y="60" font-size="22" text-anchor="end">groot</text></svg>';
       ui.question(panel, 'Sleep de getallen van klein naar groot.', 'Of tik een getal en dan een vak.');
@@ -661,10 +660,10 @@ const EXERCISE = {
       this._a = ui.tap(stage, { pieces: item.numbers.map((x) => ({ id: String(x), html: String(x) })), buttonIn: panel, start: previous?.split(' '), done: (ids) => answer(ids.map(Number).sort((x, y) => x - y).join(' ')) });
     }
   },
-  // Beoordeel (zuiver: geen DOM). Bij een fout ALTIJD uitleg; optioneel een tip voor de tweede kans (geen antwoord verklappen!).
+  // Assess (pure: no DOM). After a mistake, ALWAYS an explanation; optionally a hint for the second chance (do not give away the answer!).
   assess(item, response) {
     if (item.skill === 'vergelijken') {
-      // juist: de regel, de eerste 2 keer per niveau (lezen: 'eerst'), want bij twee getallen kan je ook gokken
+      // correct: the rule, the first 2 times per level ('first'), because with two numbers you can also guess
       if (response === item.correct) {
         const g = String(Math.max(item.a, item.b)), k = String(Math.min(item.a, item.b));
         const i = [...g].findIndex((c, j) => c !== k[j]), rank = ['E', 'T', 'H'][g.length - 1 - i];
@@ -692,14 +691,14 @@ const EXERCISE = {
     const limitIncluded = r.includes(String(item.limit));
     return { score: 0, errorType: limitIncluded ? 'grens-meegeteld' : 'andere', hint: limitIncluded ? `Is ${item.limit} groter dan ${item.limit}?` : `Vergelijk elk getal met ${item.limit}, één voor één.`, explanation: `<p>${limitIncluded ? `${item.limit} is niet groter dan zichzelf. ` : ''}Groter dan ${item.limit}: <strong>${item.correct.split(' ').join(', ')}</strong>.</p>` };
   },
-  // Na het antwoord (ook in de testmodi): kleur verbindingen, kaarten en stukken.
+  // After the answer (also in the test modes): color connections, cards and pieces.
   afterAnswer(item) {
     const j = pairs(item.correct);
     if (item.skill === 'koppelen') this._v?.mark((l, r) => j[l] === r);
     if (item.skill === 'sorteren') this._s?.mark((k, b) => j[k] === b);
     if (item.skill === 'aantikken') this._a?.mark((id) => Number(id) > item.limit);
   },
-  // Voor de automatische test (?scherm=…): een juist en een typisch fout antwoord (zelfde vorm als de respons).
+  // For the automatic test (?scherm=…): a correct and a typical wrong answer (same form as the response).
   correctAnswer: (item) => item.correct,
   wrongAnswer(item) {
     if (item.skill === 'vergelijken') return String(Math.min(item.a, item.b));
@@ -708,7 +707,7 @@ const EXERCISE = {
     if (item.skill === 'sorteren') return asText(Object.fromEntries(item.numbers.map((x) => [x, Number(String(x)[0]) % 2 ? 'oneven' : 'even'])));
     return item.numbers.filter((x) => x >= item.limit).sort((x, y) => x - y).join(' ');
   },
-  // Mijlpalen (2–5): wat de leerling nu kan. Nooit snelheid of aantal keer spelen.
+  // Milestones (2–5): what the learner can do now. Never speed or number of plays.
   milestones: [
     { id: 'vergelijken-niveau-3', check: (s) => s.model.vergelijken?.level >= 3 },
     { id: 'ordenen-beheerst', check: (s) => s.model.ordenen?.mastered },
@@ -717,36 +716,36 @@ const EXERCISE = {
 };
 
 /* ============================================================================
-   4. ENGINE. Niet aanpassen tenzij nodig (verbeteringen naar schoolwijs/template-app).
-   Adaptief leren:
-   - leerlingmodel per vaardigheid {niveau, reeks, foutReeks, juist, fout, beheerst, uitlegJuist},
-     bewaard via sw.storage ('model') over sessies heen (niet in klasmodus)
-   - 2× na elkaar juist (eerste poging) → niveau omhoog; 2× na elkaar fout → niveau omlaag
-   - snelle instap: een vaardigheid zonder voorgeschiedenis stijgt na 1× juist, tot de eerste fout
-   - nieuw niveau → eerst een uitgewerkt voorbeeld (tijdens de snelle instap enkel op niveau 1)
-   - eerste poging juist → kort ✓ Juist!, en na 1 s zelf verder (niet in de klas; OEFENING.naJuist/oordeel.lezen: de uitleg,
-     altijd ('lezen') of de eerste 2 keer per vaardigheid en niveau ('eerst'))
-   - eerste poging fout en de app heeft een tip → eerst de tip en een tweede kans, dan pas de uitleg
-   - fout item komt terug na 3 andere vragen (max 2×) en vooraan in de volgende sessie
-   - eerst apart, dan gemengd: een nieuwe vaardigheid krijgt een blok tot de leerling ze apart kan
-     (niveau 2); daarna mengen de vaardigheden, zwakste eerst, nooit 3× na elkaar dezelfde
-   - varianten: de velden van OEFENING.varianten[sw.context.variant] vervangen die van OEFENING (standalone:
-     ?variant=<id>; zonder variant de eerste)
-   - dekking: volstaan de resterende vragen net om elke gekozen vaardigheid ±2 vragen te geven, dan komen
-     de vaardigheden die er nog te weinig hadden aan de beurt, in de volgorde van de leerlijn
+   4. ENGINE. Do not change unless needed (send improvements to schoolwijs/template-app).
+   Adaptive learning:
+   - learner model per skill {level, streak, wrongStreak, correct, wrong, mastered, explainedCorrect},
+     saved through sw.storage ('model') across sessions (not in classroom mode)
+   - 2× in a row correct (first attempt) → level up; 2× in a row wrong → level down
+   - quick start: a skill without history rises after 1× correct, until the first mistake
+   - new level → first a worked example (during the quick start only at level 1)
+   - first attempt correct → short ✓ Juist!, and after 1 s it continues by itself (not in the classroom; EXERCISE.afterCorrect/verdict.read: the explanation,
+     always ('read') or the first 2 times per skill and level ('first'))
+   - first attempt wrong and the app has a hint → first the hint and a second chance, only then the explanation
+   - a wrong item comes back after 3 other questions (max 2×) and at the front of the next session
+   - first apart, then mixed: a new skill gets a block until the learner can do it apart
+     (level 2); then the skills mix, weakest first, never the same one 3× in a row
+   - variants: the fields of EXERCISE.variants[sw.context.variant] replace those of EXERCISE (standalone:
+     ?variant=<id>; without a variant the first one)
+   - coverage: if the remaining questions are just enough to give each chosen skill ±2 questions, then
+     the skills that had too few get their turn, in the order of the learning path
    ============================================================================ */
 const LEVEL_UP = 2, LEVEL_DOWN = 2, MASTERED = 3, RETRY_AFTER = 3, MAX_RETRY = 2;
-const SW_COVERAGE = 2; // elke gekozen vaardigheid krijgt ±2 vragen per reeks (zie kiesSkill)
+const SW_COVERAGE = 2; // each chosen skill gets ±2 questions per series (see chooseSkill)
 const $ = (id) => document.getElementById(id);
 const html = document.documentElement;
 const PARAMS = new URLSearchParams(location.search);
-const SHOT = PARAMS.get('scherm'); // start|voorbeeld|vraag|juist|feedback (= tweede: de tweede kans, of de feedback zonder tip)|uitleg|einde|automatisch
-const SHOT_SKILL = PARAMS.get('vaardigheid'); // testmodi: forceer een vaardigheid, bv. ?scherm=vraag&vaardigheid=ordenen
-const SHOT_LEVEL = Number(PARAMS.get('niveau')) || 0; // testmodi: forceer een niveau
-const SHOT_ITEM = PARAMS.get('opgave'); // testmodi: toon precies dit item (via OEFENING.itemVanId), bv. &opgave=o2-3-2-54-63
-// testmodi: overschrijf instellingen, bv. &instelling.stroom=b of &instelling.skills=["ordenen"] (JSON of tekst)
+const SHOT = PARAMS.get('scherm'); // start|voorbeeld|vraag|juist|feedback (= tweede: the second chance, or the feedback without a hint)|uitleg|einde|automatisch
+const SHOT_SKILL = PARAMS.get('vaardigheid'); // test modes: force a skill, for example ?scherm=vraag&vaardigheid=ordenen
+const SHOT_LEVEL = Number(PARAMS.get('niveau')) || 0; // test modes: force a level
+const SHOT_ITEM = PARAMS.get('opgave'); // test modes: show exactly this item (through EXERCISE.itemFromId), for example &opgave=o2-3-2-54-63
+// test modes: override settings, for example &instelling.stroom=b or &instelling.skills=["ordenen"] (JSON or text)
 const SHOT_SET = Object.fromEntries([...PARAMS].filter(([k]) => k.startsWith('instelling.')).map(([k, v]) => { try { return [k.slice(11), JSON.parse(v)]; } catch { return [k.slice(11), v]; } }));
-// testmodi: voorkeuren van de leerling, bv. &lees=large (of dyslexia) en &geluid=uit
+// test modes: preferences of the learner (leerling), for example &lees=large (or dyslexia) and &geluid=uit
 if (SHOT && PARAMS.get('lees')) html.dataset.swReading = PARAMS.get('lees');
 if (SHOT && PARAMS.get('geluid') === 'uit') html.dataset.swSound = 'false';
 const KEYS = JSON.parse($('sw-keys').textContent);
@@ -762,8 +761,8 @@ window.addEventListener('error', (e) => registerError(e.message));
 window.addEventListener('unhandledrejection', (e) => registerError(e.reason?.message ?? e.reason));
 html.dataset.swErrors = '0';
 
-// Lay-out: OEFENING.layout is 'naast' (standaard), 'gestapeld', 'podium' of 'eigen', of een functie (skill, item) die er
-// een kiest. ?indeling=… overschrijft ze, om te testen. De motor zet data-layout op main.app en #oefen.
+// Layout: EXERCISE.layout is 'naast' (default), 'gestapeld', 'podium' or 'eigen', or a function (skill, item) that
+// picks one. ?indeling=… overrides it, for tests. The engine sets data-layout on main.app and #practice.
 const SW_LAYOUTS = ['naast', 'gestapeld', 'podium', 'eigen'];
 function swLayout(skill = null, item = null) {
   let l = PARAMS.get('indeling');
@@ -777,26 +776,26 @@ function swSetLayout(skill = null, item = null) {
   (practice.closest('main') ?? document.querySelector('main'))?.setAttribute('data-layout', l);
   if (EXERCISE.questionOnTop) practice.dataset.questionOnTop = ''; else delete practice.dataset.questionOnTop;
 }
-// De focusring enkel bij het toetsenbord: een toets zet data-sw-toets op <html>, een klik of tik haalt het weg.
+// The focus ring only with the keyboard: a key sets data-sw-keyboard on <html>, a click or tap removes it.
 addEventListener('keydown', (e) => { if (!['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) html.dataset.swKeyboard = ''; }, true);
 addEventListener('pointerdown', () => { delete html.dataset.swKeyboard; }, true);
 
-// Leesvoorkeur groot (1,25×), dyslexie of het digibord (1,5×): past een scherm niet, dan worden de letters stap voor stap
-// kleiner, tot de gewone grootte (dyslexie: 0,9×; digibord: 1,35×). Zo zijn de letters groter waar het kan, en past alles
-// toch zonder scrollen.
+// Reading preference large (1.25×), dyslexia or the classroom screen (digibord, 1.5×): if a screen does not fit, the letters get
+// smaller step by step, down to the normal size (dyslexia: 0.9×; classroom: 1.35×). So the letters are larger where possible, and everything
+// still fits without scrolling.
 function swTooBig() {
   const W = innerWidth, H = innerHeight, T = 2;
   if (html.scrollHeight > H + T || html.scrollWidth > W + T) return true;
   const screen = document.querySelector('.screen:not([hidden])');
   if (!screen) return false;
-  // Op een smal scherm (en in de lay-out gestapeld) staan beeld en paneel onder elkaar. Grote letters mogen het beeld
-  // niet zo klein maken dat een grafiek of rooster onbruikbaar wordt: minder dan 28 % van de hoogte telt als "past niet".
+  // On a narrow screen (and in the layout gestapeld), stage and panel are one under the other. Large letters must not make the stage
+  // so small that a graph or grid is unusable: less than 28 % of the height counts as "does not fit".
   const stage = screen.querySelector('.stage');
   if (stage && (W < 800 || $('practice').dataset.layout === 'gestapeld') && stage.getBoundingClientRect().height < 0.28 * H) return true;
-  // Het startscherm: de inhoud van de kaart (tot en met Start) moet binnen haar binnenrand passen, niet tegen de rand.
+  // The start screen: the content of the card (up to and including Start) must fit inside its inner edge, not against the edge.
   const start = screen.querySelector('#start .explanation');
   if (start && start.scrollHeight > start.clientHeight + T) return true;
-  // Zoals de checker: valt een knop of tekst buiten het scherm, of buiten een deel dat afknipt?
+  // As in the checker: is a button or text outside the screen, or outside a part that clips?
   const clipCache = new Map();
   const clips = (a) => { if (!clipCache.has(a)) { const st = getComputedStyle(a); clipCache.set(a, st.display !== 'contents' && /hidden|clip|auto|scroll/.test(st.overflow + st.overflowX + st.overflowY)); } return clipCache.get(a); };
   const outside = (r, q) => r.bottom > q.bottom + T || r.right > q.right + T || r.top < q.top - T || r.left < q.left - T;
@@ -809,9 +808,9 @@ function swTooBig() {
     for (let a = el.parentElement; !problem && a && a !== html; a = a.parentElement) problem = clips(a) && outside(r, a.getBoundingClientRect());
     if (problem && isVisible(el)) return true;
   }
-  // Zoals de checker: een kaart, bak, vak of knop (iets om te slepen of aan te tikken, of een doel) dat buiten zijn dichtste
-  // blok-container valt, of over een ander ligt, past niet. Een element dat de leerling sleept (transform), dat absoluut
-  // staat of dat deel is van een svg-tekening, telt niet.
+  // As in the checker: a card, bin, slot or button (something to drag or tap, or a target) that falls outside its nearest
+  // block container, or lies over another one, does not fit. An element that the learner drags (transform), that is absolute
+  // or that is part of an svg drawing, does not count.
   const tappable = [];
   for (const el of screen.querySelectorAll(`${DRAGGABLE}, button, [role=button], .sw-tile, .piece, .node`)) {
     const r = el.getBoundingClientRect();
@@ -830,9 +829,9 @@ function swTooBig() {
   }
   return false;
 }
-// Met de leesvoorkeur groot gaat het van 1,25× tot de gewone grootte; met dyslexie (bredere letters en meer ruimte) van
-// de gewone grootte tot 0,9×; op het digibord (1,5×, met elke leesvoorkeur) tot 1,35×. opnieuw: begin terug bij het begin.
-// Anders enkel nog kleiner (na een tekening die later klaar is).
+// With the reading preference large, it goes from 1.25× to the normal size; with dyslexia (wider letters and more space) from
+// the normal size to 0.9×; on the classroom screen (1.5×, with any reading preference) to 1.35×. again: start from the beginning.
+// Otherwise only smaller (after a drawing that is ready later).
 const SW_LETTERS = { large: [125, 100], dyslexia: [100, 90] }, SW_CLASSROOM = [150, 135];
 function swFitLetters(restart = true) {
   const [from, to] = matchMedia('(min-width: 1600px) and (min-height: 800px)').matches ? SW_CLASSROOM : SW_LETTERS[html.dataset.swReading] ?? [];
@@ -840,9 +839,9 @@ function swFitLetters(restart = true) {
   if (restart) html.style.removeProperty('font-size');
   for (let p = (parseInt(html.style.fontSize, 10) || from) - 5; p >= to && swTooBig(); p -= 5) html.style.fontSize = `${p}%`;
 }
-// Eigen letters (bv. OFL-fonts in vendor/ of fonts/) laden pas als er tekst mee getoond wordt, dus soms na de eerste
-// meting. De motor laadt ze bij de start en wacht er hoogstens 1,5 s op (document.fonts.ready); komen er later nog
-// letters binnen (loadingdone), dan meet hij opnieuw.
+// Own fonts (for example OFL fonts in vendor/ or fonts/) load only when text uses them, so sometimes after the first
+// measurement. The engine loads them at the start and waits at most 1.5 s for them (document.fonts.ready). If more
+// fonts arrive later (loadingdone), it measures again.
 async function swWaitForFonts() {
   if (!document.fonts) return;
   const pending = [...document.fonts].slice(0, 40).map((f) => (f.status === 'unloaded' ? f.load() : f.loaded).catch(() => {}));
@@ -861,11 +860,11 @@ function measureOverflow() {
 addEventListener('resize', measureOverflow);
 
 function makeRnd(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
-// testmodi: altijd dezelfde vragen (12345), of andere met &toeval=<getal> (gemengd, zodat toeval 7 en 8 echt verschillen)
+// test modes: always the same questions (12345), or other ones with &toeval=<number> (mixed, so toeval 7 and 8 really differ)
 const SW_SEED = Number(PARAMS.get('toeval'));
 const rnd = makeRnd(SHOT ? (SW_SEED ? Math.imul(SW_SEED, 2654435761) : 12345) : Date.now());
 
-// Standalone-stub met dezelfde vorm als de SDK (als /_sdk/v1.js niet laadt, bv. vanaf file://).
+// Standalone stub with the same form as the SDK (if /_sdk/v1.js does not load, for example from file://).
 function stub() {
   const memory = new Map();
   const empty = { xp: 0, total: 0, capped: false };
@@ -890,10 +889,10 @@ async function connectToSchoolwijs() {
 
 const sw = await connectToSchoolwijs();
 const ctx = sw.context;
-// Varianten: de velden van de variant vervangen die van OEFENING, zoals in schoolwijs.json.
+// Variants: the fields of the variant replace those of EXERCISE, as in schoolwijs.json.
 const SW_VARIANT = swChooseVariant();
 if (SW_VARIANT) Object.assign(EXERCISE, EXERCISE.variants[SW_VARIANT]);
-const SW_QUICK_START = (EXERCISE.quickStart ?? true) && SHOT !== 'voorbeeld'; // scherm=voorbeeld toont elk niveau
+const SW_QUICK_START = (EXERCISE.quickStart ?? true) && SHOT !== 'voorbeeld'; // scherm=voorbeeld shows every level
 function swChooseVariant() {
   const ids = Object.keys(EXERCISE.variants ?? {});
   if (!ids.length) return null;
@@ -902,7 +901,7 @@ function swChooseVariant() {
   registerError(`Onbekende variant: ${id}`);
   return ids[0];
 }
-// Zonder Schoolwijs is er geen versie.
+// Without Schoolwijs, there is no version.
 if (ctx.mode !== 'standalone' && ctx.app?.version) {
   const versionEl = document.createElement('p'); versionEl.className = 'sw-version'; versionEl.textContent = `Versie ${ctx.app.version}`;
   $('start').append(versionEl);
@@ -911,10 +910,10 @@ const classroom = ctx.mode === 'classroom';
 const isAssignment = Boolean(ctx.assignment);
 const persist = !classroom && ctx.mode !== 'preview' && !SHOT;
 if (classroom) html.classList.add('is-classroom');
-const swCalm = () => !!SHOT || reducedMotionOn(); // geen animaties in testmodi of bij verminderde beweging
+const swCalm = () => !!SHOT || reducedMotionOn(); // no animations in test modes or with reduced motion
 const reducedMotionOn = () => html.dataset.swReducedMotion === 'true' || matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// ---------- Evidence (valideert sleutels tegen sw-sleutels) ----------
+// ---------- Evidence (leerbewijs; checks keys against sw-keys) ----------
 function checkKey(kind, k) { if (!KEYS[kind].includes(k)) registerError(`Onbekende ${kind}-sleutel: ${k}`); }
 const clip = (s) => String(s ?? '').replace(/<[^>]*>/g, '').slice(0, 200);
 async function reportAnswer(a) {
@@ -934,12 +933,12 @@ async function reportMilestone(id) {
 }
 let completed = false;
 async function reportDone(score, max) {
-  if (completed) return; // precies één keer
+  if (completed) return; // exactly once
   completed = true; html.dataset.swComplete = '1';
   try { return await sw.evidence.complete(classroom ? {} : { score, max }); } catch (e) { console.warn('evidence.complete', e); }
 }
 
-// ---------- Leerlingmodel (adaptief) ----------
+// ---------- Learner model (adaptive) ----------
 const N = EXERCISE.levels ?? 1;
 let model = {};
 async function loadModel() {
@@ -956,7 +955,7 @@ async function save() {
 function updateModel(item, correct, firstAttempt) {
   const m = skillModel(item.skill);
   const message = [];
-  if (!firstAttempt) return message; // herkansingen sturen het niveau niet
+  if (!firstAttempt) return message; // retries do not steer the level
   if (correct) {
     m.correct++; m.streak++; m.wrongStreak = 0;
     if ((m.streak >= LEVEL_UP || m.quick) && m.level < N) { m.level++; m.streak = 0; message.push(`Sterk! Je gaat naar niveau ${m.level}.`); }
@@ -972,26 +971,26 @@ function chosenSkills() {
   const list = (Array.isArray(s) && s.length ? s : EXERCISE.skills).filter((k) => EXERCISE.skills.includes(k));
   return list.length ? list : EXERCISE.skills;
 }
-// "Kan de leerling deze vaardigheid apart?" Pas dan mengen we ze met andere (llms.txt: wissel soorten vragen af zodra de leerling ze apart kan).
+// "Can the learner do this skill apart?" Only then do we mix it with others (llms.txt: alternate kinds of questions as soon as the learner can do them apart).
 function swCanSeparate(s) { const m = skillModel(s); return m.mastered || (N > 1 ? m.level >= 2 : m.correct >= LEVEL_UP); }
 function chooseSkill() {
   if (SHOT && SHOT_SKILL && EXERCISE.skills.includes(SHOT_SKILL) && SHOT !== 'automatisch' && SHOT !== 'einde') return SHOT_SKILL;
   if (EXERCISE.chooseSkill) return EXERCISE.chooseSkill({ model, skills: chosenSkills(), rnd, history: state.history });
   const list = chosenSkills();
-  // vrijgegeven: de eerste, of de vorige in de leerlijn staat op niveau ≥ 2 (of de leerkracht koos ze expliciet)
+  // released: the first one, or the previous one in the learning path is at level ≥ 2 (or the teacher (leerkracht) chose it explicitly)
   const explicit = Array.isArray(settings().skills) && isAssignment;
   const unlocked = list.filter((s, i) => explicit || i === 0 || swCanSeparate(list[i - 1]));
-  // dekking: volstaan de vragen die nog komen net om elke gekozen vaardigheid ±2 vragen te geven (1 als er te weinig
-  // vragen zijn)? Dan krijgt de eerste vaardigheid in de leerlijn die er nog te weinig had, deze vraag, ook als ze nog
-  // niet vrij was. Zo komen latere vaardigheden aan bod, in de volgorde van de leerlijn.
+  // coverage: are the questions that still come just enough to give each chosen skill ±2 questions (1 if there are too few
+  // questions)? Then the first skill in the learning path that had too few gets this question, even if it was not yet
+  // released. So later skills get their turn, in the order of the learning path.
   const per = Math.max(1, Math.min(SW_COVERAGE, Math.floor(questionCount() / list.length)));
   const gehad = (s) => state.history.filter((x) => x === s).length;
   const shortfall = list.filter((s) => gehad(s) < per);
   if (list.length > 1 && shortfall.length && questionCount() - state.newCount <= shortfall.reduce((t, s) => t + per - gehad(s), 0)) return shortfall[0];
-  // eerst apart: een vrijgegeven vaardigheid die de leerling nog niet apart kan, krijgt een blok (max. 6 na elkaar)
+  // first apart: a released skill that the learner cannot do apart yet gets a block (max. 6 in a row)
   const block = unlocked.find((s) => !swCanSeparate(s) && !(state.history.length >= 6 && state.history.slice(-6).every((x) => x === s)));
   if (block) return block;
-  // dan gemengd
+  // then mixed
   const last = state.history.slice(-2);
   let candidates = unlocked.filter((s) => !(last.length === 2 && last.every((x) => x === s)));
   if (!candidates.length) candidates = unlocked;
@@ -999,9 +998,9 @@ function chooseSkill() {
   return candidates.reduce((a, b) => (weight(b) < weight(a) ? b : a));
 }
 
-// ---------- Voorlezen (voorkeur readAloud of instelling 'voorlezen') en luisteren ----------
+// ---------- Read aloud (preference readAloud or setting 'voorlezen') and listen ----------
 const SW_SPEAKER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
-// Een stem voor de taal: nl-BE, anders een andere nl-stem (nl-NL). Zonder stem toont de app geen luidspreker.
+// A voice for the language: nl-BE, otherwise another nl voice (nl-NL). Without a voice, the app shows no speaker.
 function swVoice(language = EXERCISE.language ?? 'nl-BE') {
   if (!('speechSynthesis' in window)) return null;
   const t = language.replace('_', '-').toLowerCase(), voices = speechSynthesis.getVoices();
@@ -1009,7 +1008,7 @@ function swVoice(language = EXERCISE.language ?? 'nl-BE') {
 }
 const swCanSpeak = (language) => html.dataset.swSound !== 'false' && Boolean(swVoice(language));
 const swReadAloud = (language) => swCanSpeak(language) && (ctx.preferences?.readAloud === true || settings().voorlezen === true);
-// Sommige browsers laden de stemmen pas na even: wacht er bij de start hoogstens 1 s op.
+// Some browsers load the voices only after a moment: wait at most 1 s for them at the start.
 async function swWaitForVoices() {
   if (!('speechSynthesis' in window) || speechSynthesis.getVoices().length) return;
   await new Promise((done) => { speechSynthesis.addEventListener('voiceschanged', done, { once: true }); setTimeout(done, 1000); });
@@ -1026,33 +1025,33 @@ function swSpeak(text, language = EXERCISE.language ?? 'nl-BE') {
   } catch { return false; }
 }
 
-// ---------- UI-hulpjes voor OEFENING.toon ----------
+// ---------- UI helpers for EXERCISE.show ----------
 let keyChoice = null;
 const cleanups = [];
 const swStrip = (h) => swPlain(String(h)).replace(/"/g, '&quot;');
-// Een getal met een decimale komma (nl-BE), zonder punt voor de duizendtallen. teken: +3 en −3.
+// A number with a decimal comma (nl-BE), without a dot for the thousands. sign: +3 and −3.
 const swNumber = (x, dec = 2, sign = false) => new Intl.NumberFormat('nl-BE', { maximumFractionDigits: dec, useGrouping: false, signDisplay: sign ? 'exceptZero' : 'auto' }).format(x);
 const swDecimals = (x) => (String(x).split('.')[1] ?? '').length;
-// Alleen lezen (een uitgewerkt voorbeeld): de bediening is te zien, maar reageert niet en staat niet in de tabvolgorde.
+// Read-only (a worked example): the controls are visible, but do not react and are not in the tab order.
 function swReadOnly(w) { w.classList.add('is-read-only'); w.querySelectorAll('button, input, [tabindex]').forEach((x) => { x.tabIndex = -1; }); }
-// Controleer-knop met een status die zegt wat er nog ontbreekt ("Nog 2 te verbinden"). Zolang knop.disabled true is, is de
-// knop weg en staat de status op zijn plaats; is het antwoord volledig, zet dan knop.disabled = false en de status op ''
-// (of een neutrale telling, zoals "2 aangetikt"). knop.disabled werkt zoals bij een gewone knop.
+// Check button with a status that says what is still missing ("Nog 2 te verbinden"). While button.disabled is true, the
+// button is gone and the status is in its place. When the answer is complete, set button.disabled = false and the status to ''
+// (or a neutral count, such as "2 aangetikt"). button.disabled works as on a normal button.
 function swCheckButton(host, text = 'Controleer') {
   const row = document.createElement('div'); row.className = 'check-row';
   row.innerHTML = `<button class="sw-button" type="button" aria-disabled="true">${text}</button><p class="status" aria-live="polite"></p>`;
   host.append(row);
   const button = row.querySelector('button'), st = row.querySelector('.status');
   Object.defineProperty(button, 'disabled', { configurable: true, get: () => button.getAttribute('aria-disabled') === 'true', set: (v) => button.setAttribute('aria-disabled', String(Boolean(v))) });
-  // een klik op een knop die (nog) niet mag, telt niet (bv. knop.click() uit code)
+  // a click on a button that is not allowed (yet) does not count (for example button.click() from code)
   button.addEventListener('click', (e) => { if (button.disabled) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
   return { button, status: (t) => { st.textContent = t ?? ''; } };
 }
 const swNoButton = { button: null, status: () => {} };
 const ui = {
-  // Controleer-knop met status, voor eigen interacties: const { knop, status } = ui.controleerKnop(paneel)
+  // Check button with status, for own interactions: const { button, status } = ui.checkButton(panel)
   checkButton: swCheckButton,
-  // De vraag (wat). Met voorlezen aan staat er een luidspreker voor.
+  // The question (what). With read aloud on, a speaker comes before it.
   question(el, text, sub, { language } = {}) {
     const h = document.createElement('p'); h.className = 'question'; h.innerHTML = text; el.append(h);
     if (sub) { const s = document.createElement('p'); s.className = 'question-sub'; s.innerHTML = sub; el.append(s); }
@@ -1062,7 +1061,7 @@ const ui = {
       h.prepend(b);
     }
   },
-  // De opdracht op het beeld (hoe): een korte werkwoordzin waar de leerling iets doet, bv. "Sleep de vlag naar de juiste plek".
+  // The task on the stage (how): a short verb phrase where the learner does something, for example "Sleep de vlag naar de juiste plek".
   task(el, text) {
     const o = document.createElement('p'); o.className = 'task';
     o.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V10m0-1.5a1.5 1.5 0 0 1 3 0V11m0-1a1.5 1.5 0 0 1 3 0v4.5a6 6 0 0 1-6 6h-.6a6 6 0 0 1-4.8-2.4L4.4 15a1.5 1.5 0 0 1 2.3-1.9L9 15.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span></span>`;
@@ -1070,7 +1069,7 @@ const ui = {
     el.prepend(o);
     return o;
   },
-  // Luisteren als leerinhoud (bv. Frans: luister en kies). Zonder spraak toont het de tekst.
+  // Listening as learning content (for example French: listen and choose). Without speech, it shows the text.
   listen(el, text, { language = EXERCISE.language ?? 'nl-BE', label = 'Luister' } = {}) {
     const w = document.createElement('div'); w.className = 'listen';
     if (swCanSpeak(language)) {
@@ -1082,12 +1081,12 @@ const ui = {
     return w;
   },
   speak: swSpeak,
-  // Kan de app hier spreken? true als de browser een stem heeft voor de taal (standaard OEFENING.taal) en het geluid niet
-  // uit staat. Toon zo een eigen luidspreker of luisteroefening enkel als ze werkt.
+  // Can the app speak here? true if the browser has a voice for the language (default EXERCISE.language) and the sound is not
+  // off. Use it to show an own speaker or listening exercise only when it works.
   canSpeak: (language = EXERCISE.language ?? 'nl-BE') => swCanSpeak(language),
-  // Meerkeuze: tegels, kiesbaar met klik of toets 1–9. Een optie is tekst of {value, label} (label mag HTML zijn).
-  // start: de foute keuze van de eerste poging (geef vorige mee bij de tweede kans). Die tegel krijgt een ✗ en is niet
-  // meer te kiezen.
+  // Multiple choice: tiles, chosen with a click or key 1–9. An option is text or {value, label} (label may be HTML).
+  // start: the wrong choice of the first attempt (give previous at the second chance). That tile gets a ✗ and can no
+  // longer be chosen.
   choices(el, options, choose, { start } = {}) {
     const g = document.createElement('div'); g.className = 'choices-grid'; g.setAttribute('role', 'group');
     options.forEach((o, i) => {
@@ -1106,7 +1105,7 @@ const ui = {
     keyChoice = (n) => g.children[n]?.click();
     return g;
   },
-  // Open antwoord: invoerveld + Controleer (Enter).
+  // Open answer: input field + Check (Enter).
   input(el, { label = 'Jouw antwoord', inputmode = 'text', placeholder = '' } = {}, choose) {
     const f = document.createElement('form'); f.className = 'answer'; f.autocomplete = 'off';
     f.innerHTML = `<label class="sr-only" for="answer-input">${label}</label><div class="row"><input class="sw-input" id="answer-input" inputmode="${inputmode}" placeholder="${placeholder}" autocomplete="off" spellcheck="false"><button class="sw-button" type="submit">Controleer</button></div>`;
@@ -1115,8 +1114,8 @@ const ui = {
     f.querySelector('input').focus({ preventScroll: true });
     return f;
   },
-  // Slepen met interact.js + alternatief: tik/Enter op een sleepbaar element, dan op een doel.
-  // plaats(bronEl, doelEl) verplaatst het element in de DOM (of doet iets anders).
+  // Dragging with interact.js + alternative: tap/Enter on a draggable element, then on a target.
+  // place(sourceEl, targetEl) moves the element in the DOM (or does something else).
   drag(container, { source = '.draggable', target = '.target', place }) {
     let chosen = null;
     const choose = (el) => { container.querySelectorAll(source).forEach((x) => x.classList.toggle('is-chosen', x === el && el !== chosen)); chosen = el === chosen ? null : el; };
@@ -1137,7 +1136,7 @@ const ui = {
       const i1 = window.interact(source, { context: container }).draggable({
         listeners: {
           start: (e) => e.target.classList.add('dragging'),
-          move: (e) => { const t = e.target, z = t.currentCSSZoom || 1; const x = (+t.dataset.x || 0) + e.dx / z, y = (+t.dataset.y || 0) + e.dy / z; t.style.transform = `translate(${x}px, ${y}px)`; t.dataset.x = x; t.dataset.y = y; }, // z: in een element met zoom (ui.pasIn) volgt de kaart de vinger
+          move: (e) => { const t = e.target, z = t.currentCSSZoom || 1; const x = (+t.dataset.x || 0) + e.dx / z, y = (+t.dataset.y || 0) + e.dy / z; t.style.transform = `translate(${x}px, ${y}px)`; t.dataset.x = x; t.dataset.y = y; }, // z: in an element with zoom (ui.fitIn), the card follows the finger
           end: (e) => { e.target.classList.remove('dragging'); if (!e.relatedTarget) { e.target.style.transform = ''; e.target.dataset.x = e.target.dataset.y = 0; } },
         },
       });
@@ -1150,8 +1149,8 @@ const ui = {
       cleanups.push(() => { i1.unset(); i2.unset(); });
     }
   },
-  // Een volgorde leggen: sleep de kaarten in de vakken (of tik een kaart en dan een vak). klaar(volgorde) krijgt de teksten.
-  // start = een eerdere volgorde (tweede kans, voorbeeld). knopIn: waar Controleer komt (standaard onder de kaarten).
+  // Make an order: drag the cards into the slots (or tap a card and then a slot). done(order) gets the texts.
+  // start = an earlier order (second chance, example). buttonIn: where Check goes (default under the cards).
   order(el, cards, done, { start = [], buttonIn, buttonText = 'Controleer', readOnly = false } = {}) {
     const w = document.createElement('div'); w.className = 'answer';
     w.innerHTML = `<div class="slots">${cards.map((_, i) => `<div class="slot target" tabindex="0" aria-label="Plaats ${i + 1}"></div>`).join('')}</div><div class="cards target source-bin" tabindex="0" aria-label="Kaarten">${cards.map((k) => `<div class="card draggable" tabindex="0" role="button">${k}</div>`).join('')}</div>`;
@@ -1179,10 +1178,10 @@ const ui = {
     if (readOnly) swReadOnly(w);
     return w;
   },
-  // Verbinden: koppel elk element links aan één element rechts. Tik links en dan rechts (of omgekeerd),
-  // of sleep een lijn. Nog eens tikken op een verbonden element maakt het los. Toetsenbord: Tab + Enter.
-  // Een element is { id, html, label? }: label is wat een schermlezer zegt (standaard de tekst van html).
-  // klaar(paren) krijgt { linksId: rechtsId }. Geeft { markeer(isJuist(l, r)) } om lijnen te kleuren.
+  // Connect: link each element on the left to one element on the right. Tap left and then right (or the other way round),
+  // or drag a line. Tapping a connected element again unlinks it. Keyboard: Tab + Enter.
+  // An element is { id, html, label? }: label is what a screen reader says (default the text of html).
+  // done(pairs) gets { leftId: rightId }. Gives { mark(isCorrect(l, r)) } to color the lines.
   connect(el, { left, right, done, buttonIn = el, buttonText = 'Controleer', start = {}, readOnly = false }) {
     const w = document.createElement('div'); w.className = 'connect';
     const col = (list, side) => `<div class="column ${side}">${list.map((x) => `<button type="button" class="node" data-side="${side}" data-id="${x.id}" aria-label="${swStrip(x.label ?? x.html)}"><span>${x.html}</span></button>`).join('')}</div>`;
@@ -1193,12 +1192,12 @@ const ui = {
     let chosen = null, locked = readOnly, dragState = null, dragged = false, marking = null;
     const { button, status } = readOnly ? swNoButton : swCheckButton(buttonIn, buttonText);
     const node = (side, id) => w.querySelector(`.node[data-side="${side}"][data-id="${CSS.escape(id)}"]`);
-    const z = () => w.currentCSSZoom || 1; // met een zoom (ui.pasIn) rekent de svg in de maat van w zelf
+    const z = () => w.currentCSSZoom || 1; // with a zoom (ui.fitIn), the svg calculates in the size of w itself
     const point = (k) => { const r = k.getBoundingClientRect(), o = w.getBoundingClientRect(); return [((k.dataset.side === 'left' ? r.right : r.left) - o.left) / z(), (r.top + r.height / 2 - o.top) / z()]; };
     const line = (a, b, cls = '') => `<line class="${cls}" x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}"/>`;
     const draw = (extra = '') => {
       svg.innerHTML = [...pairs].map(([l, r]) => line(point(node('left', l)), point(node('right', r))).replace('<line', `<line data-l="${l}" data-r="${r}"`)).join('') + extra;
-      // de kleuren na het antwoord blijven, ook als de lijnen opnieuw getekend worden (andere maat van het scherm)
+      // the colors after the answer stay, also if the lines are drawn again (other size of the screen)
       if (marking) svg.querySelectorAll('line[data-l]').forEach((l) => l.classList.add(marking(l.dataset.l, l.dataset.r) ? 'is-good' : 'is-wrong'));
       const rightTaken = new Set(pairs.values());
       w.querySelectorAll('.node').forEach((k) => k.classList.toggle('is-connected', k.dataset.side === 'left' ? pairs.has(k.dataset.id) : rightTaken.has(k.dataset.id)));
@@ -1241,12 +1240,12 @@ const ui = {
     if (readOnly) swReadOnly(w);
     return { pairs, mark(isCorrect) { marking = isCorrect; draw(); } };
   },
-  // Sorteren: sleep elke kaart in de juiste bak (of tik een kaart en dan een bak). klaar(indeling) krijgt { kaartId: bakId }.
-  // rijen: op een gsm staan de bakken onder elkaar (de naam links, de kaarten rechts) in plaats van in smalle kolommen.
-  // Past het geheel niet (een gsm, grote letters), dan wordt het kleiner zoals met ui.pasIn (pas: false zet dat uit).
-  // opVerandering(stand) krijgt na elke zet de stand { kaartId: bakId } (bv. om het beeld mee te laten bewegen).
-  // Een kaart { id, html, vast: true } schuift niet: ze blijft waar start ze legt (of in de lade), bv. een voorbeeld, en
-  // telt niet mee als nog te sorteren.
+  // Sort: drag each card into the right bin (or tap a card and then a bin). done(placement) gets { cardId: binId }.
+  // rows: on a phone, the bins are one under the other (the name on the left, the cards on the right) instead of in narrow columns.
+  // If the whole does not fit (a phone, large letters), it gets smaller as with ui.fitIn (fit: false turns that off).
+  // onChange(state) gets the state { cardId: binId } after each move (for example to let the stage move with it).
+  // A card { id, html, fixed: true } does not move: it stays where start puts it (or in the tray), for example an example, and
+  // does not count as still to sort.
   sort(el, { cards, bins, done, onChange, buttonIn = el, buttonText = 'Controleer', start = {}, readOnly = false, rows = false, fit = true }) {
     const w = document.createElement('div'); w.className = `sort${rows ? ' is-rows' : ''}`;
     w.innerHTML = `<div class="cards target source-bin" tabindex="0" aria-label="Nog te sorteren">${cards.map((k) => (k.fixed ? `<div class="card is-fixed" data-id="${k.id}">${k.html}</div>` : `<div class="card draggable" tabindex="0" role="button" data-id="${k.id}">${k.html}</div>`)).join('')}</div>`
@@ -1270,8 +1269,8 @@ const ui = {
     if (readOnly) swReadOnly(w);
     return { placement, mark(isCorrect) { w.querySelectorAll('.bin .card').forEach((k) => k.classList.add(isCorrect(k.dataset.id, k.closest('.bin').dataset.id) ? 'mark-good' : 'mark-wrong')); } };
   },
-  // Aantikken: tik woorden, getallen of stukken aan (nog eens tikken = weg). klaar(ids) krijgt de gekozen id's.
-  // De status telt neutraal ("2 aangetikt"). Met aantal (hoeveel er te vinden zijn) zegt ze "Nog 1 te vinden".
+  // Tap: tap words, numbers or pieces (tap again = remove). done(ids) gets the chosen ids.
+  // The status counts neutrally ("2 aangetikt"). With count (how many there are to find), it says "Nog 1 te vinden".
   tap(el, { pieces, done, min = 1, count = null, multiple = true, buttonIn = el, buttonText = 'Controleer', start = [], readOnly = false }) {
     const w = document.createElement('div'); w.className = 'tap'; w.setAttribute('role', 'group');
     w.innerHTML = pieces.map((x) => `<button type="button" class="piece" aria-pressed="${(start ?? []).includes(x.id)}" data-id="${x.id}">${x.html}</button>`).join('');
@@ -1296,12 +1295,12 @@ const ui = {
     if (readOnly) swReadOnly(w);
     return { mark(isCorrect) { w.querySelectorAll('.piece').forEach((b) => { const isOn = b.getAttribute('aria-pressed') === 'true', expected = isCorrect(b.dataset.id); if (isOn) b.classList.add(expected ? 'mark-good' : 'mark-wrong'); else if (expected) b.classList.add('mark-missed'); }); } };
   },
-  // Invullen: sleep kaarten in de open vakken van een formule of zin (of tik een kaart en dan een vak; Tab + Enter).
-  // sjabloon is HTML met {naam} voor elk vak, bv. 'y = {a} · x + {b}'; vakLabels geeft elk vak een naam voor een
-  // schermlezer. Een kaart in een vol vak wisselt van plaats, en terug naar de kaarten kan ook.
-  // kaarten: [{ id, html, label?, meermaals? }] (meermaals: de kaart blijft liggen, je sleept een kopie, bv. een + of −).
-  // klaar(invulling) krijgt { vak: kaartId }. Geeft { invulling(), markeer(isJuist(vak, kaartId)) }.
-  // klasse: een eigen klasse voor elke kaart (bv. 'bl-woord'); een kaart kan ook een eigen klasse hebben.
+  // Fill in: drag cards into the open slots of a formula or sentence (or tap a card and then a slot; Tab + Enter).
+  // template is HTML with {name} for each slot, for example 'y = {a} · x + {b}'; slotLabels gives each slot a name for a
+  // screen reader. A card in a full slot swaps place, and going back to the cards is also possible.
+  // cards: [{ id, html, label?, repeatable? }] (repeatable: the card stays, you drag a copy, for example a + or −).
+  // done(filling) gets { slot: cardId }. Gives { filling(), mark(isCorrect(slot, cardId)) }.
+  // cssClass: an own class for each card (for example 'bl-word'); a card can also have its own class.
   fillIn(el, { template, cards, slotLabels = {}, done, cssClass = '', buttonIn = el, buttonText = 'Controleer', start = {}, readOnly = false }) {
     const w = document.createElement('div'); w.className = 'fill-in';
     let num = 0;
@@ -1335,9 +1334,9 @@ const ui = {
     if (readOnly) swReadOnly(w);
     return { filling, mark(isCorrect) { slots.forEach((v) => { const k = cardIn(v); v.classList.add(k && isCorrect(v.dataset.slot, k.dataset.id) ? 'mark-good' : 'mark-wrong'); }); } };
   },
-  // Schuifregelaar met een grote knop: slepen, tikken of de pijltjestoetsen (Home/End: begin/einde). klaar(waarde) krijgt
-  // een getal. nulInMidden: de balk kleurt vanaf 0 (voor waarden onder en boven nul). Controleer kan zodra de leerling
-  // de knop verschoof (met start meteen). Geeft { input, waarde(), markeer(isJuist(waarde), juist?) }.
+  // Slider with a big handle: drag, tap or the arrow keys (Home/End: start/end). done(value) gets
+  // a number. zeroInMiddle: the bar colors from 0 (for values below and above zero). Check works as soon as the learner
+  // moved the handle (with start at once). Gives { input, value(), mark(isCorrect(value), correct?) }.
   slider(el, { min = 0, max = 10, step = 1, value, zeroInMiddle = false, label = 'Kies een waarde', unit = '', done, buttonIn = el, buttonText = 'Controleer', start, readOnly = false } = {}) {
     const dec = swDecimals(step), text = (x) => `${swNumber(x, dec, zeroInMiddle)}${unit ? ` ${unit}` : ''}`;
     const zero = zeroInMiddle && min < 0 && max > 0;
@@ -1370,9 +1369,9 @@ const ui = {
       },
     };
   },
-  // Stapper: − en + om een getal te kiezen; met typen: true kan de leerling het getal ook typen (met een komma).
-  // Pijltjestoetsen op het getal: één stap (Page Up/Down: tien). klaar(waarde) krijgt een getal. Controleer kan zodra
-  // het getal veranderde (met start meteen). Geeft { input, waarde(), markeer(isJuist(waarde)) }.
+  // Stepper: − and + to choose a number; with typing: true the learner can also type the number (with a comma).
+  // Arrow keys on the number: one step (Page Up/Down: ten). done(value) gets a number. Check works as soon as
+  // the number changed (with start at once). Gives { input, value(), mark(isCorrect(value)) }.
   stepper(el, { value = 0, min = -Infinity, max = Infinity, step = 1, label = 'Getal', unit = '', typing = false, done, buttonIn = el, buttonText = 'Controleer', start, readOnly = false } = {}) {
     const dec = swDecimals(step), roundTo = (x) => Number(x.toFixed(Math.max(dec, 6)));
     let v = Number(start ?? value);
@@ -1405,15 +1404,15 @@ const ui = {
     if (readOnly) swReadOnly(w);
     return { input: inp, value: () => v, mark(isCorrect) { inp.classList.add(isCorrect(v) ? 'mark-good' : 'mark-wrong'); } };
   },
-  // Laat inhoud in het beeld passen: past el niet in zijn ouder (een gsm, grote letters, de feedback eronder), dan maakt
-  // de motor eerst de witruimte in el kleiner (gap en padding, tot 30 %), en pas dan el zelf (CSS zoom). Hij past opnieuw
-  // bij elke maatwijziging van de ouder en elke wijziging van de inhoud. Tekst wordt nooit kleiner dan minLetter rem (met
-  // letters, bv. '.kaart', telt enkel de lettergrootte van die elementen); enkel zichtbare tekst telt. Past het dan nog
-  // niet, dan maakt de motor bij grote letters alles samen kleiner. Geeft { pas() } om meteen opnieuw te passen.
+  // Make content fit on the stage: if el does not fit in its parent (a phone, large letters, the feedback below it), the
+  // engine first makes the white space in el smaller (gap and padding, down to 30 %), and only then el itself (CSS zoom). It fits again
+  // at each size change of the parent and each change of the content. Text never gets smaller than minLetter rem (with
+  // letters, for example '.card', only the font size of those elements counts); only visible text counts. If it still does not
+  // fit, the engine makes everything together smaller at large letters. Gives { fit() } to fit again at once.
   fitIn(el, { minLetter = 0.85, letters = null } = {}) {
     const outer = el.parentElement;
     const isVisible = (x) => !x.closest('.sr-only') && (x.checkVisibility ? x.checkVisibility({ opacityProperty: true, visibilityProperty: true }) : x.getClientRects().length > 0);
-    // De ruimte die nodig is (el op zijn natuurlijke maat) tegenover de ruimte die de ouder over heeft: de factor k.
+    // The space that is needed (el at its natural size) against the space that the parent has left: the factor k.
     const factor = () => {
       const old = el.getAttribute('style') ?? '', zoom = el.style.zoom;
       el.style.flex = 'none'; el.style.height = 'auto'; el.style.minHeight = '0'; el.style.maxHeight = 'none';
@@ -1427,7 +1426,7 @@ const ui = {
       const freeW = outer.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight) - (row ? occupied : 0);
       return { k: Math.min(1, freeH / Math.max(1, neededH), freeW / Math.max(1, neededW)), tall: neededH > freeH + 1, wide: neededW > freeW + 1 };
     };
-    // Witruimte: de oorspronkelijke gap en padding van el en zijn kinderen, om ze kleiner te maken en terug te zetten.
+    // White space: the original gap and padding of el and its children, to make them smaller and to restore them.
     let space = [];
     const restore = () => { for (const [x, k, , old, prio] of space) x.style.setProperty(k, old, prio); space = []; };
     const shrink = (f, { tall, wide }) => {
@@ -1445,12 +1444,12 @@ const ui = {
     const fit = () => {
       if (!el.isConnected || !outer || !outer.clientHeight || getComputedStyle(outer).display === 'contents') return;
       restore(); el.style.zoom = '';
-      const z0 = Number(getComputedStyle(el).zoom) || 1; // een zoom uit de CSS van de app blijft de basis
+      const z0 = Number(getComputedStyle(el).zoom) || 1; // a zoom from the CSS of the app stays the base
       let m = factor();
       if (m.k >= 0.995) return;
-      // 1. eerst de witruimte
+      // 1. first the white space
       for (const f of [0.6, 0.3]) { shrink(f, m); m = { ...factor(), tall: m.tall, wide: m.wide }; if (m.k >= 0.995) return; }
-      // 2. dan alles samen (zoom), met de kleinste zichtbare letter niet onder minLetter
+      // 2. then everything together (zoom), with the smallest visible letter not under minLetter
       let smallest = Infinity;
       if (letters) { for (const x of el.querySelectorAll(letters)) if (isVisible(x)) smallest = Math.min(smallest, parseFloat(getComputedStyle(x).fontSize) || Infinity); }
       else {
@@ -1465,21 +1464,21 @@ const ui = {
       if (Number.isFinite(smallest)) k = Math.max(k, Math.min(1, (minLetter * rem) / (smallest * z0)));
       if (k < 0.995) el.style.zoom = String(Math.floor(z0 * k * 100) / 100);
     };
-    // na een nieuwe zoom kijkt de motor opnieuw of de grote letters nog passen (enkel kleiner, dus dit stopt)
+    // after a new zoom, the engine checks again if the large letters still fit (only smaller, so this stops)
     const refit = () => { fit(); requestAnimationFrame(() => swFitLetters(false)); };
     let size = '', scheduled = 0;
     const later = () => { if (!scheduled) scheduled = requestAnimationFrame(() => { scheduled = 0; refit(); }); };
     const ro = new ResizeObserver(() => { const m = `${outer?.clientWidth}x${outer?.clientHeight}`; if (m !== size) { size = m; refit(); } });
     if (outer) ro.observe(outer);
-    // een andere inhoud (kaarten verplaatst, tekst gewijzigd, iets getoond of verborgen): opnieuw passen. pasIn zelf
-    // wijzigt enkel style, en dat volgt de observer niet: zo blijft het geen lus.
+    // other content (cards moved, text changed, something shown or hidden): fit again. fitIn itself
+    // changes only style, and the observer does not follow that: so it is not a loop.
     const mo = new MutationObserver(later);
     mo.observe(el, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'class'] });
     cleanups.push(() => { ro.disconnect(); mo.disconnect(); cancelAnimationFrame(scheduled); });
     fit();
     return { fit: refit };
   },
-  // 3D met three.js (laad ./vendor/three.iife.min.js). Geeft null zonder WebGL: toon dan een 2D-terugval.
+  // 3D with three.js (load ./vendor/three.iife.min.js). Gives null without WebGL: then show a 2D fallback.
   scene3d(el, { background = 0xffffff, rotate = true } = {}) {
     const T = window.THREE;
     if (!T) return null;
@@ -1502,13 +1501,13 @@ const ui = {
   },
 };
 
-// ---------- Reeks ----------
+// ---------- Series ----------
 const state = { step: 0, newCount: 0, retry: [], attempts: new Map(), firstTryCorrect: 0, newCorrect: 0, correctStreak: 0, wrongIds: [], history: [], current: null, shownAt: 0, awaiting: false, choice: null, repeat: [], hintFor: null, hint: null, phase: null, answers: 0 };
 const settings = () => ({ ...EXERCISE.defaults, ...(ctx.settings ?? {}), ...(state.choice ?? {}), ...SHOT_SET });
 const questionCount = () => Math.max(1, Number(settings().aantal) || 8);
 
-// De fase staat in data-fase op #oefen en main.app, zodat een app per fase iets anders kan tonen zonder :has()-ketens:
-// voorbeeld, vraag, tip (de tweede kans, met de tip) en feedback (na het laatste antwoord); op main.app ook start en einde.
+// The phase is in data-phase on #practice and main.app, so an app can show something different per phase without :has() chains:
+// voorbeeld, vraag, tip (the second chance, with the hint) and feedback (after the last answer); on main.app also start and einde.
 function swPhase(f) {
   state.phase = f;
   if (f !== 'start' && f !== 'einde') $('practice').dataset.phase = f;
@@ -1559,16 +1558,16 @@ async function startSeries() {
   model = await loadModel();
   state.repeat = persist ? ((await sw.storage.get('repeat').catch(() => null)) ?? []).slice(-3) : [];
   Object.assign(state, { step: 0, newCount: 0, retry: [], attempts: new Map(), firstTryCorrect: 0, newCorrect: 0, correctStreak: 0, wrongIds: [], history: [] });
-  if (SHOT && SHOT !== 'voorbeeld') for (const s of EXERCISE.skills) for (let n = 1; n <= N; n++) skillModel(s).seen.push(n); // testmodi: geen voorbeelden
+  if (SHOT && SHOT !== 'voorbeeld') for (const s of EXERCISE.skills) for (let n = 1; n <= N; n++) skillModel(s).seen.push(n); // test modes: no examples
   if (SHOT && SHOT_LEVEL) for (const s of EXERCISE.skills) skillModel(s).level = Math.min(N, SHOT_LEVEL);
   showScreen('practice');
   nextStep();
 }
 
-// Kies wat er nu komt: een herkansing die aan de beurt is, een herhaling uit de vorige sessie, of een nieuw item.
+// Choose what comes now: a retry that is due, a repetition from the previous session, or a new item.
 function nextStep() {
   cleanUp();
-  if (state.explore) return swExplore({ ...state.explore, screen: 'vraag', fresh: true }); // verkennen: een nieuwe vraag
+  if (state.explore) return swExplore({ ...state.explore, screen: 'vraag', fresh: true }); // explore (verkennen): a new question
   const dueIndex = state.retry.findIndex((t) => t.dueAt <= state.step);
   let item = null;
   if (dueIndex >= 0) item = state.retry.splice(dueIndex, 1)[0].item;
@@ -1602,15 +1601,15 @@ function showExample(skill, level) {
   $('stage').innerHTML = v.stage ?? '';
   const p = $('panel'); p.innerHTML = v.html;
   v.after?.({ stage: $('stage'), panel: p, ui, classroom, cleanup: (f) => cleanups.push(f), settings: settings(), shot: SHOT, calm: swCalm() });
-  // Ik snap het vlak onder het voorbeeld (ook onder wat na() in het paneel zette)
+  // "Ik snap het" button under the example (also under what after() put in the panel)
   const b = document.createElement('button'); b.className = 'sw-button next'; b.type = 'button'; b.textContent = 'Ik snap het';
   b.addEventListener('click', nextStep); p.append(b); b.focus({ preventScroll: true });
   measureOverflow();
 }
 
-// De kop: vaardigheid · niveau en de voortgang ("3 / 10"). Een schermlezer hoort "Vraag 3 van 10" en "niveau 2 van 3".
-// OEFENING.kop = { titel, vaardigheid, niveau, voortgang } verbergt een deel (false) of toont het anders (een functie
-// die tekst geeft: niveau(niveau, niveaus, skill), voortgang(nr, aantal)).
+// The header: skill · level and the progress ("3 / 10"). A screen reader says "Vraag 3 van 10" and "niveau 2 van 3".
+// EXERCISE.header = { title, skill, level, progress } hides a part (false) or shows it differently (a function
+// that gives text: level(level, levels, skill), progress(num, count)).
 const SW_HEADER = { title: true, skill: true, level: true, progress: true, ...(EXERCISE.header ?? {}) };
 function swSetPill(el, visible, full) {
   const a = document.createElement('span'); a.setAttribute('aria-hidden', 'true'); a.textContent = visible;
@@ -1645,12 +1644,12 @@ function showQuestion(item, hint = null, previous = hint ? state.previousRespons
     if (anchor) anchor.after(t); else panel.prepend(t);
   }
   state.shownAt = performance.now();
-  if ('swKeyboard' in html.dataset) swFocusControl(); // met het toetsenbord: meteen naar de bediening
+  if ('swKeyboard' in html.dataset) swFocusControl(); // with the keyboard: straight to the controls
   measureOverflow();
 }
 
-// De respons en het juiste antwoord gaan als tekst naar Schoolwijs: het overzicht van de leerkracht toont ze. Een object
-// (bv. wat ui.sorteer, ui.verbind of ui.invullen aan klaar geven) of niets is daar onleesbaar: dat meldt de motor als fout.
+// The response and the correct answer go as text to Schoolwijs: the overview of the teacher shows them. An object
+// (for example what ui.sort, ui.connect or ui.fillIn give to done) or nothing is unreadable there: the engine reports that as an error.
 function swIsText(what, x) {
   if ((typeof x === 'string' && x.trim()) || (typeof x === 'number' && Number.isFinite(x))) return true;
   const kind = x == null || x === '' ? 'niets' : Array.isArray(x) ? 'een lijst' : typeof x === 'object' ? 'een object' : `een ${typeof x}`;
@@ -1665,9 +1664,9 @@ async function handleAnswer(item, response, el) {
   const time = Math.round(performance.now() - state.shownAt);
   const assessment = EXERCISE.assess(item, response);
   const correct = assessment.correct ?? assessment.score === 1;
-  const withHint = state.hintFor === item.id; // tweede kans, met tip
+  const withHint = state.hintFor === item.id; // second chance, with hint
   state.hintFor = null;
-  const exploring = Boolean(state.explore); // de leerkracht verkent: niets naar Schoolwijs, het model blijft
+  const exploring = Boolean(state.explore); // the teacher explores: nothing to Schoolwijs, the model stays
   let attempt = exploring ? 1 : state.attempts.get(item.id) ?? 0, messages = [];
   if (!withHint && !exploring) {
     attempt++; state.attempts.set(item.id, attempt);
@@ -1679,16 +1678,16 @@ async function handleAnswer(item, response, el) {
     }
     messages = updateModel(item, correct, attempt === 1);
   }
-  // Eerst zelf, dan een tip, dan pas de uitleg: bij een eerste foute poging toont de app een tip (als ze er een heeft).
+  // First alone, then a hint, then the explanation: at a first wrong attempt, the app shows a hint (if it has one).
   let hint = null;
   if (!correct && !withHint && attempt === 1) { try { hint = assessment.hint ?? EXERCISE.hint?.(item, response, assessment) ?? null; } catch (e) { registerError(e.message); } }
   if (el?.classList) { el.classList.add(correct ? 'mark-good' : 'mark-wrong'); const t = el.querySelector?.(':scope > .key'); if (t && !hint) t.textContent = correct ? '✓' : '✗'; }
   $('panel').querySelectorAll('button, input').forEach((x) => { x.disabled = true; });
   if (hint) swSecondChance(item, response, hint, assessment);
   else {
-    // Juist zonder hulp: een korte bevestiging, en de motor gaat zelf verder (niet in de klas: daar kiest de leerkracht het
-    // tempo). De uitleg toont hij dan niet, tenzij de app dat vraagt (oordeel.lezen, OEFENING.naJuist): altijd ('lezen'),
-    // of de eerste 2 keer per vaardigheid en niveau ('eerst').
+    // Correct without help: a short confirmation, and the engine continues by itself (not in the classroom: there the teacher chooses the
+    // pace). It does not show the explanation then, unless the app asks for it (verdict.read, EXERCISE.afterCorrect): always ('read'),
+    // or the first 2 times per skill and level ('first').
     const canAuto = correct && !withHint && !classroom && !exploring;
     const read = canAuto && swReadExplanation(item, assessment);
     const advance = canAuto && !read;
@@ -1705,9 +1704,9 @@ async function handleAnswer(item, response, el) {
   save();
 }
 
-// lezen: 'eerst': na een juist antwoord de uitleg de eerste SW_EERST keer per vaardigheid en niveau, daarna niet meer. De
-// motor telt ze in het leerlingmodel (uitlegJuist: { niveau: aantal }), zodat het ook over sessies heen geldt. In preview
-// telt hij niet (de leerkracht ziet de uitleg telkens); in de klas en bij het verkennen toont hij altijd de uitleg.
+// read: 'first': after a correct answer, the explanation the first SW_FIRST times per skill and level, then no more. The
+// engine counts them in the learner model (explainedCorrect: { level: count }), so it also holds across sessions. In preview
+// it does not count (the teacher sees the explanation every time); in the classroom and when exploring, it always shows the explanation.
 const SW_FIRST = 2;
 function swReadExplanation(item, assessment) {
   const l = assessment.read ?? EXERCISE.afterCorrect ?? 'continue';
@@ -1723,9 +1722,9 @@ function stats() {
   return { done: state.newCount >= questionCount() && !state.retry.length, model, correctStreak: state.correctStreak, firstTryCorrect: state.firstTryCorrect, count: questionCount(), wrongIds: state.wrongIds, settings: settings() };
 }
 
-// Na het laatste antwoord reageert het beeld niet meer, tot de volgende vraag (niet bij de tip: de tweede kans komt nog).
-// Een <canvas> (3D, een grafiek) blijft wel draaibaar, en een element met de klasse sw-blijft-actief (bv. een knop om
-// opnieuw af te spelen) ook. Moet het hele beeld bruikbaar blijven, haal dan in naAntwoord de klasse weg:
+// After the last answer, the stage no longer reacts, until the next question (not at the hint: the second chance still comes).
+// A <canvas> (3D, a graph) stays rotatable, and an element with the class sw-stays-active (for example a button to
+// play again) too. If the whole stage must stay usable, remove the class in afterAnswer:
 // stage.classList.remove('is-locked').
 function swLock(stage) {
   stage.classList.add('is-locked');
@@ -1733,20 +1732,20 @@ function swLock(stage) {
   stage.querySelectorAll('button, input, select, textarea').forEach((x) => { if (!stays(x)) x.disabled = true; });
   stage.querySelectorAll('[tabindex]').forEach((x) => { if (!stays(x)) x.tabIndex = -1; });
 }
-// Een eerste fout met een tip: de vraag blijft staan, met de tip eronder en het vorige antwoord als start (de tweede kans).
-// De leerling antwoordt gewoon opnieuw, zonder klik op "Probeer opnieuw". naTip krijgt die nieuwe vraag, bv. om het foute
-// stuk op het beeld aan te duiden; het beeld blijft bruikbaar.
+// A first mistake with a hint: the question stays, with the hint below it and the previous answer as start (the second chance).
+// The learner just answers again, without a click on "Probeer opnieuw". afterHint gets that new question, for example to mark the wrong
+// piece on the stage; the stage stays usable.
 function swSecondChance(item, response, hint, assessment) {
   const withKeyboard = 'swKeyboard' in html.dataset;
   state.hintFor = item.id; state.hint = hint; state.previousResponse = response;
   showQuestion(item, hint, response);
   const stage = $('stage'), panel = $('panel');
   try { EXERCISE.afterHint?.(item, response, assessment, { stage, panel, ui, classroom, hint, previous: response }); } catch (e) { registerError(e.message); }
-  stage.classList.remove('is-locked'); // de tweede kans moet bruikbaar zijn
+  stage.classList.remove('is-locked'); // the second chance must be usable
   if (withKeyboard) swFocusControl();
   measureOverflow();
 }
-// Met het toetsenbord: de focus naar de eerste bediening van de vraag (staat ze daar nog niet).
+// With the keyboard: the focus goes to the first control of the question (if it is not there yet).
 function swFocusControl() {
   const practice = $('practice');
   if (practice.contains(document.activeElement)) return;
@@ -1755,12 +1754,12 @@ function swFocusControl() {
   el?.focus({ preventScroll: true });
 }
 
-// Juist bij de eerste poging: na ms gaat de motor zelf naar de volgende vraag. Een klik, tik of toets gaat meteen verder,
-// en doet verder niets (ze komt niet bij de volgende vraag terecht). In de testmodi wacht hij niet: de bevestiging blijft.
-const SW_WAIT_CORRECT = 1000, SW_WAIT_MESSAGE = 2200; // ms; met een melding (een nieuw niveau) wat langer, om te lezen
+// Correct at the first attempt: after ms, the engine goes to the next question by itself. A click, tap or key continues at once,
+// and does nothing else (it does not reach the next question). In the test modes, it does not wait: the confirmation stays.
+const SW_WAIT_CORRECT = 1000, SW_WAIT_MESSAGE = 2200; // ms; with a message (a new level) a bit longer, to read
 function swAdvance(ms) {
   let finished = false, down = false, t = 0, t2 = 0;
-  // een onzichtbare laag over alles: een klik op een vergrendelde knop komt anders nergens aan
+  // an invisible layer over everything: otherwise a click on a locked button arrives nowhere
   const layer = document.createElement('div'); layer.className = 'sw-advance-layer'; layer.setAttribute('aria-hidden', 'true');
   document.body.append(layer);
   const stop = () => { finished = true; clearTimeout(t); clearTimeout(t2); removeEventListener('keydown', onKey, true); layer.remove(); };
@@ -1768,12 +1767,12 @@ function swAdvance(ms) {
   const onKey = (e) => { if (e.repeat || ['Shift', 'Control', 'Alt', 'Meta', 'CapsLock'].includes(e.key)) return; e.preventDefault(); e.stopImmediatePropagation(); go(); };
   layer.addEventListener('pointerdown', (e) => { down = true; e.preventDefault(); });
   layer.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); if (down) go(); });
-  layer.addEventListener('pointerup', () => { if (down) t2 = setTimeout(go, 350); }); // geen klik (bv. een veeg): toch verder
+  layer.addEventListener('pointerup', () => { if (down) t2 = setTimeout(go, 350); }); // no click (for example a swipe): continue anyway
   addEventListener('keydown', onKey, true);
   if (!SHOT) t = setTimeout(go, ms);
   cleanups.push(stop);
 }
-// kort: juist bij de eerste poging, en de motor gaat zelf verder: enkel de titel ("Juist!") en een nieuw niveau, zonder knop.
+// short: correct at the first attempt, and the engine continues by itself: only the title ("Juist!") and a new level, without button.
 function showFeedback(assessment, correct, messages, short = false) {
   swPhase(short ? 'juist' : 'feedback');
   const p = $('panel');
@@ -1784,7 +1783,7 @@ function showFeedback(assessment, correct, messages, short = false) {
   if (short) { measureOverflow(); return; }
   const b = document.createElement('button'); b.className = 'sw-button next'; b.type = 'button';
   b.textContent = state.newCount >= questionCount() && !state.retry.length ? 'Afronden' : 'Volgende';
-  b.addEventListener('click', nextStep); f.append(b); // vlak onder de tekst van de feedback, niet ver weg rechtsonder
+  b.addEventListener('click', nextStep); f.append(b); // right under the text of the feedback, not far away at the bottom right
   b.focus({ preventScroll: true });
   measureOverflow();
 }
@@ -1805,18 +1804,18 @@ async function finish() {
   await reportDone(score, max);
 }
 
-// Toetsenbord: 1–9 kiest een tegel. Enter of spatie = Volgende (de focus staat al op de knop).
+// Keyboard: 1–9 chooses a tile. Enter or space = Next (the focus is already on the button).
 addEventListener('keydown', (e) => {
   if (e.target.matches?.('input, textarea')) return;
   const n = Number(e.key);
   if (keyChoice && n >= 1 && n <= 9) { e.preventDefault(); keyChoice(n - 1); }
 });
 
-// ---------- Schermafdruk- en testmodi (?scherm=…) ----------
-// Beantwoord de vraag zoals een leerling, via de bediening: de component toont het antwoord als start (vorige), en de
-// motor tikt op Controleer, of op de tegel met die waarde. Zo test ook de omzetting van de app (klaar → antwoord) mee.
-// Is er geen tegel en geen bruikbare Controleer (bv. een eigen bediening zonder start), dan gaat het antwoord
-// rechtstreeks naar de motor. Een element met data-waarde dat geen tegel is, krijgt dan enkel de markering.
+// ---------- Screenshot and test modes (?scherm=…) ----------
+// Answer the question like a learner, through the controls: the component shows the answer as start (previous), and the
+// engine taps Check, or the tile with that value. So this also tests the conversion of the app (done → answer).
+// If there is no tile and no usable Check (for example own controls without start), the answer goes
+// straight to the engine. An element with data-value that is not a tile then only gets the marking.
 async function swAnswer(item, r) {
   const practice = $('practice'), n = state.answers;
   if (state.phase === 'vraag' && typeof r === 'string' && !practice.querySelector('[data-value]')) showQuestion(item, null, r);
@@ -1828,7 +1827,7 @@ async function swAnswer(item, r) {
   else if (state.previousAnswer !== r) console.warn(`swAnswer: via de bediening werd ${JSON.stringify(r)} ${JSON.stringify(state.previousAnswer)}`);
 }
 async function playAuto() {
-  // Speelt de hele reeks: fout bij de eerste poging van elk derde item, anders juist.
+  // Plays the whole series: wrong at the first attempt of every third item, otherwise correct.
   let steps = 0;
   while (!$('practice').hidden && steps++ < 300) {
     if (!state.awaiting) { nextStep(); await new Promise((r) => setTimeout(r, 0)); continue; }
@@ -1840,15 +1839,15 @@ async function playAuto() {
   html.dataset.swAutoplay = JSON.stringify({ steps, answers: log.filter((x) => x.m === 'answer').length, hints: log.filter((x) => x.m === 'answer' && x.p?.hints).length, complete: log.filter((x) => x.m === 'complete').length, order: log.filter((x) => x.m === 'answer').map((x) => `${x.p.skills[0]}${x.p.correct === false || (x.p.score ?? 1) < 1 ? '✗' : '✓'}${x.p.hints ? '(tip)' : ''}`).join(' '), milestones: log.filter((x) => x.m === 'milestone').map((x) => x.p), model: Object.fromEntries(Object.entries(model).map(([k, v]) => [k, v.level])) });
 }
 
-// ---------- Verkennen: de leerkracht kiest in de balk van Schoolwijs een vaardigheid, niveau en scherm ----------
-// swVerken({ skill, niveau, toon, nieuw, item }) springt zonder herladen naar een vaardigheid en een niveau, en toont:
-// vraag, voorbeeld, tip (de tweede kans na een fout antwoord), uitleg (de feedback na twee fouten) of juist (het juiste
-// antwoord, met de feedback en Volgende). nieuw: true (standaard) maakt een nieuwe vraag, false toont dezelfde opnieuw;
-// item: het id van een bepaalde vraag. Tijdens het verkennen stuurt de motor niets naar Schoolwijs (geen antwoorden,
-// voortgang, mijlpalen of einde), verandert het leerlingmodel niet en gaat hij niet zelf verder; Volgende toont een
-// nieuwe vraag van dezelfde vaardigheid. swVerken(null) stopt en zet de leerling terug waar hij was.
-// Om te testen: ?verken=1 zet de functie op window.__swVerken. data-sw-matrix zegt welke vaardigheden (met hun naam),
-// niveaus, voorbeelden en schermen er zijn.
+// ---------- Explore (verkennen): the teacher chooses a skill, level and screen in the bar of Schoolwijs ----------
+// swExplore({ skill, level, screen, fresh, item }) jumps without reload to a skill and a level, and shows:
+// vraag, voorbeeld, tip (the second chance after a wrong answer), uitleg (the feedback after two mistakes) or juist (the correct
+// answer, with the feedback and Next). fresh: true (default) makes a new question, false shows the same one again;
+// item: the id of a specific question. While exploring, the engine sends nothing to Schoolwijs (no answers,
+// progress, milestones or end), does not change the learner model and does not continue by itself; Next shows a
+// new question of the same skill. swExplore(null) stops and puts the learner back where they were.
+// To test: ?verken=1 puts the function on window.__swExplore. data-sw-matrix says which skills (with their name),
+// levels, examples and screens there are.
 const SW_EXPLORE_SCREENS = ['vraag', 'voorbeeld', 'tip', 'uitleg', 'juist'];
 async function swExplore(o) {
   if (!o) {
@@ -1884,10 +1883,10 @@ async function swExplore(o) {
 }
 if (PARAMS.get('verken') === '1') window.__swExplore = swExplore;
 
-// De knop Verkennen in de balk van Schoolwijs. De motor biedt de vaardigheden, de niveaus en de schermen aan
-// (sw.explore.offer), met in value wat de leerling nu ziet, en springt bij het event explore. Schoolwijs toont de knop
-// enkel aan een leerkracht die de app probeert, toont zelf de keuze-instellingen, en negeert het leerbewijs na de
-// eerste keuze. Tijdens het verkennen biedt de motor niet opnieuw aan: de balk houdt de keuze van de leerkracht.
+// The Explore button in the bar of Schoolwijs. The engine offers the skills, the levels and the screens
+// (sw.explore.offer), with in value what the learner sees now, and jumps at the event explore. Schoolwijs shows the button
+// only to a teacher who tries the app, shows the choice settings itself, and ignores the evidence after the
+// first choice. While exploring, the engine does not offer again: the bar keeps the choice of the teacher.
 const SW_SCREENS = [['voorbeeld', 'Voorbeeld'], ['vraag', 'Vraag'], ['tip', 'Tip'], ['uitleg', 'Uitleg'], ['juist', 'Juist']];
 const swClip = (t) => { const x = String(t).replace(/<[^>]*>/g, '').trim(); return x.length > 40 ? `${x.slice(0, 39)}…` : x; };
 let swOffered = '';
@@ -1921,15 +1920,15 @@ await Promise.all([swWaitForVoices(), swWaitForFonts()]);
 if (SHOT === 'start') showStart();
 else if (SHOT === 'voorbeeld' || SHOT === 'vraag') await startSeries();
 else if (SHOT === 'juist') {
-  // juist bij de eerste poging: de korte bevestiging (in de testmodi gaat de motor niet zelf verder), of met lezen de feedback
+  // correct at the first attempt: the short confirmation (in the test modes the engine does not continue by itself), or with read the feedback
   await startSeries();
   await swAnswer(state.current, EXERCISE.correctAnswer(state.current));
 } else if (SHOT === 'feedback' || SHOT === 'tweede') {
-  // na een eerste fout antwoord: met een tip de tweede kans (de vraag opnieuw, met de tip en het vorige antwoord), anders de feedback
+  // after a first wrong answer: with a hint the second chance (the question again, with the hint and the previous answer), otherwise the feedback
   await startSeries();
   await swAnswer(state.current, EXERCISE.wrongAnswer(state.current));
 } else if (SHOT === 'uitleg') {
-  // volledige uitleg: fout, (tip,) opnieuw fout
+  // full explanation: wrong, (hint,) wrong again
   await startSeries();
   const item = state.current;
   await swAnswer(item, EXERCISE.wrongAnswer(item));
@@ -1938,8 +1937,8 @@ else if (SHOT === 'juist') {
 else if (SHOT === 'einde' || SHOT === 'automatisch') { await startSeries(); await playAuto(); }
 else if (isAssignment || classroom) await startSeries();
 else showStart();
-// Wat de app heeft, voor de checker en (later) de balk van de leerkracht: vaardigheden met hun naam, niveaus, de niveaus
-// met een voorbeeld, de lay-outs en de schermen die swVerken kan tonen.
+// What the app has, for the checker and (later) the bar of the teacher: skills with their name, levels, the levels
+// with an example, the layouts and the screens that swExplore can show.
 const swWithExample = (s) => { const result = []; for (let n = 1; n <= N; n++) { try { if (EXERCISE.example?.(s, n, settings())) result.push(n); } catch {} } return result; };
 html.dataset.swMatrix = JSON.stringify({ skills: EXERCISE.skills, labels: Object.fromEntries(EXERCISE.skills.map((s) => [s, EXERCISE.skillLabel?.(s) ?? s])), levels: N, example: Boolean(EXERCISE.example), examples: Object.fromEntries(EXERCISE.skills.map((s) => [s, swWithExample(s)])), layouts: Object.fromEntries(EXERCISE.skills.map((s) => [s, swLayout(s)])), explore: SW_EXPLORE_SCREENS });
 if (!swOffered) swOfferExplore(EXERCISE.skills[0], 1, 'vraag');
