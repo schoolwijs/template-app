@@ -214,23 +214,16 @@ Een extra dimensie voor alle apps, bijvoorbeeld een context, komt in de motor (`
 
 ## Controleren
 
-Controleer de app met het script van Schoolwijs. Het voert dezelfde controles uit als de upload, ook die van de doelcodes:
+Controleer de app met de checker van het sjabloon. Daarvoor heb je Node 22 of later en Google Chrome nodig:
 
 ```sh
-curl -fsSO https://www.schoolwijs.be/_sdk/check.mjs
-node check.mjs app
+node tools/check_app.mjs app
 ```
 
-Test daarna de app in Chrome op de 5 schermformaten. Daarvoor heb je Python 3, Node 22 of later en Google Chrome nodig:
+`check_app.mjs` doet het volgende:
 
-```sh
-python3 -I tools/check_app.py app
-```
-
-`check_app.py` doet het volgende:
-
-- het controleert het manifest, de sleutels, de functies die niet werken in Schoolwijs en de cover;
-- het meldt elke URL die de app laadt of opent: in `src=`, `href=`, `url(…)`, `fetch(`, `import`, `new URL(`, `XMLHttpRequest`, `location`, `<link>` of `<script>`. Een URL die de app enkel als tekst toont, meldt het niet. Meldt het toch zo'n URL, zet dan `sw-tekst-url` in commentaar op die regel;
+- het haalt `check.mjs` op van Schoolwijs en voert daarmee dezelfde controles uit als de upload, ook die van de doelcodes. Met `SW_CHECK_MJS=<pad>` gebruikt het een `check.mjs` op je computer;
+- het controleert de sleutels, de cover, de digibord-media query en of de app zonder Schoolwijs werkt;
 - het opent de app op 1920 × 870, 1366 × 550, 1024 × 610, 768 × 870 en 390 × 670 pixels. Het meldt alles wat niet past, wat afgeknipt is en elke fout in de console. Het meldt ook een kaart, bak, vak of knop die buiten haar container valt of een andere bedekt, zoals kaarten die over de bakken schuiven. Delen van een svg-tekening mogen tegen of over elkaar liggen;
 - het volgt de lay-out van elke vaardigheid. Bij `gestapeld` is het beeld minstens 28 % van de hoogte. Bij `podium` overlappen beeld en paneel niet;
 - het meldt een groot leeg vlak in `#oefen`, waar niets te zien is: een wand van minstens een kwart van de breedte en de helft van de hoogte, zoals een lege wand boven de kaart in `podium`, of een rechthoek van minstens 40 % van `#oefen`. Te zien is tekst, een bediening, een afbeelding of canvas, een svg-tekening, en elk vlak met een achtergrond, rand of schaduw: de lege onderkant van een witte kaart telt dus niet, en buiten `podium` ook niets in een `#oefen` met een eigen achtergrond (een venster). De ruimte boven en onder een kaart in het midden telt niet, een lage band boven en onder inhoud in het midden ook niet, en de korte bevestiging na een juist antwoord ook niet;
@@ -310,7 +303,7 @@ Haal de nieuwste versie op en zet de motor in je app:
 
 ```sh
 git clone https://github.com/schoolwijs/template-app ../template-app
-python3 -I tools/upgrade_motor.py ../template-app/app app
+node tools/upgrade_motor.mjs ../template-app/app app
 ```
 
 Het script vervangt deel 4 en het blok `SJABLOON-COMPONENTEN`. De rest van je app blijft zoals ze was, ook de lay-out: zonder `OEFENING.layout` is dat `naast`. Een kopie van het origineel staat in `.check/index.voor-upgrade.html`. Controleer de app daarna opnieuw.
