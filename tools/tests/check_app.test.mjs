@@ -319,6 +319,15 @@ describe('check_app.mjs in Chrome', { skip: existsSync(CHROME) ? false : `Chrome
     assert.match(uit, /JS-fouten .*Onbekende variant: weg/);
   });
 
+  test('vergelijkt de vaardigheden die elke variant toont met haar manifest', { timeout: 1200000 }, () => {
+    const app = kopie({ 'index.html': (t) => t.replace("variant(['vergelijken', 'ordenen', 'koppelen']", "variant(['vergelijken', 'ordenen', 'sorteren']") });
+    const { code, uit } = check([app, '--geen-schermafdruk']);
+    assert.equal(code, 1, uit);
+    assert.match(uit, /✗ variant sjabloon-demo-tot-100: de app toont vaardigheden die niet in het manifest staan: sorteren\. Schoolwijs weigert hun antwoorden\./);
+    assert.match(uit, /! variant sjabloon-demo-tot-100: vaardigheden in het manifest die de app nooit toont: koppelen/);
+    assert.doesNotMatch(uit, /variant sjabloon-demo-tot-1000: (de app toont|vaardigheden in het manifest)/);
+  });
+
   test('meldt een app die te breed is, met de query om het na te spelen', { timeout: 600000 }, () => {
     const app = kopie({ 'schoolwijs.json': eenApp, 'index.html': (t) => t.replace('</style>', 'main { min-width: 2500px }</style>') });
     const { code, uit } = check([app, '--geen-schermafdruk', '--layout', 'gestapeld']);

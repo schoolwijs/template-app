@@ -333,6 +333,15 @@ function controleerDynamisch(app, m, r, opties, variant = null, eerste = true) {
     if (probs.length > toon) r.fout(`${soort}: … en nog ${probs.length - toon} probleem/problemen (alle: --alle)`);
     return probs.length;
   };
+  // De app toont de vaardigheden van haar eigen manifest: Schoolwijs weigert een antwoord bij een andere vaardigheid.
+  const am = appManifesten(m).find((x) => x.id === (variant ?? m?.id));
+  if (am && Array.isArray(data.skills)) {
+    const inManifest = Object.keys(am.skills ?? {});
+    const teVeel = data.skills.filter((s) => !inManifest.includes(s));
+    const nooit = inManifest.filter((s) => !data.skills.includes(s));
+    if (teVeel.length) r.fout(`de app toont vaardigheden die niet in het manifest staan: ${teVeel.join(', ')}. Schoolwijs weigert hun antwoorden.`);
+    if (nooit.length) r.letOp(`vaardigheden in het manifest die de app nooit toont: ${nooit.join(', ')}`);
+  }
   const mx = data.matrix || {};
   if (mx.overgeslagen) r.letOp(`matrix: ${mx.overgeslagen}`);
   else {
