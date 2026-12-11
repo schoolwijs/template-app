@@ -185,6 +185,71 @@ describe('check_app.mjs zonder Chrome', () => {
   });
 });
 
+/** Maakt van het manifest een bundle met twee varianten, die de vaardigheden verdelen. De tweede heeft een eigen cover. */
+function metVarianten(pas = (v) => v) {
+  return (tekst) => {
+    const m = JSON.parse(tekst);
+    const kies = (...namen) => Object.fromEntries(namen.map((n) => [n, m.skills[n]]));
+    const variants = pas([
+      { id: 'getallen-klein', title: 'Getallen tot 100', skills: kies('vergelijken', 'ordenen') },
+      { id: 'getallen-groot', title: 'Getallen tot 1000', skills: kies('koppelen', 'sorteren', 'aantikken'), cover: 'cover-groot.svg' },
+    ]);
+    // Elke variant heeft eigen vaardigheden: de bundle zelf heeft er geen.
+    const { skills, ...rest } = m;
+    return JSON.stringify({ ...rest, schemaVersion: 2, variants }, null, 2);
+  };
+}
+
+/** Een app met varianten, met de cover van de tweede variant erbij. */
+function bundle(pas, map, naam) {
+  const app = kopie({ 'schoolwijs.json': metVarianten(pas) }, map, naam);
+  cpSync(join(app, 'cover.svg'), join(app, 'cover-groot.svg'));
+  return app;
+}
+
+describe('check_app.mjs met varianten', () => {
+  test('vergelijkt sw-sleutels met de sleutels van alle varianten samen', () => {
+    const { code, uit } = statisch(bundle());
+    assert.equal(code, 0, uit);
+    assert.doesNotMatch(uit, /sw-sleutels/);
+  });
+
+  test('waarschuwt voor een sleutel van een variant die niet in sw-sleutels staat', () => {
+    const app = bundle(([klein, groot]) => [klein, { ...groot, skills: { ...groot.skills, schatten: { label: 'Schatten' } } }]);
+    const { code, uit } = statisch(app);
+    assert.equal(code, 0, uit);
+    assert.match(uit, /! skills in het manifest maar niet in sw-sleutels: schatten/);
+  });
+
+  test('controleert de cover van elke variant', () => {
+    const app = bundle();
+    rmSync(join(app, 'cover-groot.svg'));
+    const { code, uit } = statisch(app);
+    assert.equal(code, 1, uit);
+    assert.match(uit, /✗ cover-groot\.svg ontbreekt/);
+    assert.doesNotMatch(uit, /✗ cover\.svg/);
+  });
+
+  test('meldt een id van een variant die al in een andere map staat', () => {
+    const map = nieuweMap();
+    bundle(undefined, map, 'a');
+    kopie({ 'schoolwijs.json': (t) => t.replace('"id": "sjabloon-demo"', '"id": "getallen-groot"') }, map, 'b');
+    const { code, uit } = statisch(map);
+    assert.equal(code, 1, uit);
+    assert.match(uit, /✗ id 'getallen-groot' wordt ook gebruikt door .*a/);
+  });
+
+  test('toont de apps van de bundle uit check.mjs, met hun vaardigheden', () => {
+    const lijst = checkMjs(
+      'Schoolwijs controleert app\n\nIn orde: "Sjabloon" (sjabloon-demo), 6 bestanden.\n- "Getallen tot 100" (getallen-klein)\n' +
+        '  - Getallen vergelijken: LO 4 · 2.1.7\n\nDeze controle leest enkel de bestanden.\n',
+    );
+    const { code, uit } = statisch(bundle(), { SW_CHECK_MJS: lijst });
+    assert.equal(code, 0, uit);
+    assert.match(uit, /· "Getallen tot 100" \(getallen-klein\)\n {3}· {3}Getallen vergelijken: LO 4 · 2\.1\.7/);
+  });
+});
+
 describe('check_app.mjs: de opties', () => {
   const fout = (args, melding) => {
     const { code, uit } = check(args);
@@ -220,6 +285,19 @@ describe('check_app.mjs in Chrome', { skip: existsSync(CHROME) ? false : `Chrome
     assert.match(uit, /· matrix: \d+ schermen .*, 0 probleem\/problemen/);
     assert.match(uit, /· autoplay: .*complete=1/);
     assert.ok(existsSync(join(dirname(app), '.check', 'feedback-gsm-390x670.png')), 'geen schermafdruk op de gsm');
+  });
+
+  test('test elke variant met ?variant=<id>, en maakt de schermafdruk van de eerste', { timeout: 600000 }, () => {
+    const app = bundle();
+    const { code, uit } = check([app]);
+    assert.equal(code, 0, uit);
+    assert.match(uit, /· variant getallen-klein: matrix: .*, 0 probleem\/problemen/);
+    assert.match(uit, /· variant getallen-groot: matrix: .*, 0 probleem\/problemen/);
+    assert.match(uit, /· variant getallen-klein: schermafdruk voor de notitie/);
+    assert.doesNotMatch(uit, /variant getallen-groot: schermafdruk voor de notitie/);
+    for (const map of ['.check-getallen-klein', '.check-getallen-groot', 'schermafdruk.png']) {
+      assert.ok(existsSync(join(dirname(app), map)), `${map} ontbreekt`);
+    }
   });
 
   test('meldt een app die te breed is, met de query om het na te spelen', { timeout: 600000 }, () => {

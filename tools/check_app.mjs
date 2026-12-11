@@ -14,6 +14,8 @@ Gebruik:
 Een app-map is een map met schoolwijs.json, zoals app/ in dit sjabloon.
 Geef je een hogere map op, dan worden alle schoolwijs.json eronder gecontroleerd.
 De schermafdrukken komen in .check/ naast de app-map.
+Heeft schoolwijs.json varianten (variants, schemaVersion 2), dan controleert het elke variant: de sleutels van alle
+varianten samen, de cover van elke variant en de browsertest met ?variant=<id> (schermafdrukken in .check-<id>/).
 
 Eerst de regels van de upload, met check.mjs van Schoolwijs: het manifest, de doelcodes, de bestanden en wat niet
 werkt in Schoolwijs. De checker haalt check.mjs bij elke start op van Schoolwijs. Met SW_CHECK_MJS=<pad> neemt hij
@@ -115,12 +117,24 @@ function controleerUpload(app, checkMjs, r) {
       lijst = r.info;
       r.info.push(regel);
     } else if (regel.startsWith('Fout: ')) r.fout(regel.slice('Fout: '.length));
-    else if (regel.startsWith('- ') && lijst) lijst.push(regel.slice(2));
+    else if (/^\s*- /.test(regel) && lijst) lijst.push(regel.replace(/^(\s*)- /, '$1'));
     else if (!regel.trim()) lijst = null;
   }
   if (res.status !== 0 && r.fouten.length === voor) {
     r.fout(`check.mjs: ${((res.stdout ?? '') + (res.stderr ?? '') || res.error?.message || '').trim().slice(-500)}`);
   }
+}
+
+/** De velden van een variant die de regels van het sjabloon gebruiken. Een variant vervangt een veld helemaal. */
+const VARIANT_VELDEN = ['cover', 'skills', 'errorTypes', 'milestones', 'settings'];
+
+const varianten = (m) => (Array.isArray(m?.variants) ? m.variants.filter((v) => v !== null && typeof v === 'object') : []);
+
+/** Het manifest van elke app: de bundle met de velden van een variant, of zonder varianten de bundle zelf. */
+function appManifesten(m) {
+  const { variants, ...bundle } = m ?? {};
+  if (!varianten(m).length) return [bundle];
+  return varianten(m).map((v) => ({ ...bundle, ...Object.fromEntries(VARIANT_VELDEN.filter((k) => k in v).map((k) => [k, v[k]])), id: v.id }));
 }
 
 /** Het manifest, voor de regels van het sjabloon. Een ongeldig manifest meldt check.mjs. */
@@ -177,9 +191,10 @@ function controleerHtml(app, m, r) {
     return;
   }
   if (!m) return;
+  // Eén index.html dient alle varianten: de code gebruikt de sleutels van alle varianten samen.
   for (const soort of ['skills', 'errorTypes', 'milestones', 'settings']) {
     const code = new Set(Array.isArray(s?.[soort]) ? s[soort] : []);
-    const mani = new Set(Object.keys(m[soort] ?? {}));
+    const mani = new Set(appManifesten(m).flatMap((am) => Object.keys(am[soort] ?? {})));
     const enkelCode = [...code].filter((k) => !mani.has(k)).sort();
     const enkelMani = [...mani].filter((k) => !code.has(k)).sort();
     if (enkelCode.length) r.fout(`${soort} in de code maar niet in het manifest: ${enkelCode.join(', ')}`);
@@ -187,23 +202,27 @@ function controleerHtml(app, m, r) {
   }
 }
 
+/** De cover van elke app. Elk bestand één keer, ook als meer varianten het gebruiken. */
 function controleerCover(app, m, r) {
-  const pad = join(app, m?.cover || 'cover.svg');
+  for (const naam of new Set(appManifesten(m).map((am) => am.cover || 'cover.svg'))) controleerSvg(join(app, naam), naam, r);
+}
+
+function controleerSvg(pad, naam, r) {
   if (!existsSync(pad)) {
-    r.fout('cover.svg ontbreekt');
+    r.fout(`${naam} ontbreekt`);
     return;
   }
   const t = readFileSync(pad, 'utf8');
   const svg = t.match(/<svg\b[^>]*>/)?.[0];
   if (!svg) {
-    r.fout('cover.svg heeft geen <svg>-element');
+    r.fout(`${naam} heeft geen <svg>-element`);
     return;
   }
-  if (!/viewBox\s*=\s*"0 0 960 540"/.test(svg)) r.fout('cover.svg: viewBox moet "0 0 960 540" zijn');
-  if (!/width\s*=\s*"960"/.test(svg) || !/height\s*=\s*"540"/.test(svg)) r.fout('cover.svg: width/height moeten 960 en 540 zijn');
-  if (/<text\b/.test(t)) r.letOp('cover.svg bevat <text>: geen titeltekst (Schoolwijs toont de titel al)');
+  if (!/viewBox\s*=\s*"0 0 960 540"/.test(svg)) r.fout(`${naam}: viewBox moet "0 0 960 540" zijn`);
+  if (!/width\s*=\s*"960"/.test(svg) || !/height\s*=\s*"540"/.test(svg)) r.fout(`${naam}: width/height moeten 960 en 540 zijn`);
+  if (/<text\b/.test(t)) r.letOp(`${naam} bevat <text>: geen titeltekst (Schoolwijs toont de titel al)`);
   if (/(href|src)\s*=\s*"(https?:)?\/\//.test(t) || t.includes('@import') || (t.includes('<image') && !t.includes('data:'))) {
-    r.fout('cover.svg verwijst naar externe bestanden of fonts');
+    r.fout(`${naam} verwijst naar externe bestanden of fonts`);
   }
 }
 
@@ -225,7 +244,7 @@ function naspelen(t) {
   return q;
 }
 
-function controleerDynamisch(app, m, r, opties) {
+function controleerDynamisch(app, m, r, opties, variant = null, eerste = true) {
   if (!existsSync(CHROME)) {
     r.letOp(`Chrome niet gevonden op ${CHROME}: dynamische controle overgeslagen (zet CHROME_BIN)`);
     return;
@@ -248,10 +267,14 @@ function controleerDynamisch(app, m, r, opties) {
     delen.push(process.env.SW_QUERY.replace(/^[?&]+/, ''));
     namen.push(slug(process.env.SW_QUERY));
   }
+  // De schermafdruk voor de notitie is die met de standaardvoorkeuren, bij varianten die van de eerste.
+  const schermafdruk = opties.schermafdruk && eerste && !delen.some(Boolean);
+  if (variant) {
+    delen.push(`variant=${codeer(variant)}`);
+    namen.push(slug(variant));
+  }
   const extra = delen.filter(Boolean).join('&');
   const uit = join(vakmap, `.check${namen.filter(Boolean).map((x) => `-${x}`).join('')}`);
-  // De schermafdruk voor de notitie is die met de standaardvoorkeuren.
-  const schermafdruk = opties.schermafdruk && !extra;
   rmSync(uit, { recursive: true, force: true });
   const cmd = [BROWSER_CHECK, resolve(app, entry), uit];
   let nItems = 0;
@@ -429,13 +452,28 @@ for (const app of apps) {
   const r = new Rapport(naam);
   controleerUpload(app, checkMjs, r);
   const m = leesManifest(app);
-  if (m?.id) {
-    if (ids.has(m.id)) r.fout(`id '${m.id}' wordt ook gebruikt door ${ids.get(m.id)}`);
-    ids.set(m.id, app);
+  // De id van de bundle en van elke variant: Schoolwijs weigert een id die al in een andere map staat.
+  for (const id of new Set([m?.id, ...appManifesten(m).map((am) => am.id)].filter(Boolean))) {
+    if (ids.has(id)) r.fout(`id '${id}' wordt ook gebruikt door ${ids.get(id)}`);
+    ids.set(id, app);
   }
   controleerHtml(app, m, r);
   controleerCover(app, m, r);
-  if (!opties.statisch) controleerDynamisch(app, m, r, opties);
+  if (!opties.statisch) {
+    // Een variant speelt met ?variant=<id>, zoals standalone. Elke melding noemt dan de variant.
+    const vids = varianten(m).map((v) => v.id);
+    for (const [n, vid] of (vids.length ? vids : [null]).entries()) {
+      if (!vid) {
+        controleerDynamisch(app, m, r, opties);
+        continue;
+      }
+      const sub = new Rapport(naam);
+      controleerDynamisch(app, m, sub, opties, vid, n === 0);
+      r.fouten.push(...sub.fouten.map((x) => `variant ${vid}: ${x}`));
+      r.waarschuwingen.push(...sub.waarschuwingen.map((x) => `variant ${vid}: ${x}`));
+      r.info.push(...sub.info.map((x) => `variant ${vid}: ${x}`));
+    }
+  }
   r.druk();
   if (r.fouten.length) rood++;
 }
