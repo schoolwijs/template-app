@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "id": "sjabloon-demo",
   "title": "Sjabloon: getallen",
   "summary": "Demo van het hero-app-sjabloon: adaptief oefenen met kiezen, slepen, verbinden, sorteren en aantikken.",
@@ -7,10 +7,6 @@
   "cover": "cover.svg",
   "languages": [
     "nl"
-  ],
-  "grades": [
-    "2",
-    "3"
   ],
   "subjects": [
     "wiskunde"
@@ -23,39 +19,6 @@
   "uses": [
     "storage"
   ],
-  "skills": {
-    "vergelijken": {
-      "label": "Getallen vergelijken",
-      "goals": [
-        "lo:l4-2-1-7"
-      ]
-    },
-    "ordenen": {
-      "label": "Getallen ordenen",
-      "goals": [
-        "lo:l4-2-1-7"
-      ]
-    },
-    "koppelen": {
-      "label": "Getal en getalwoord koppelen",
-      "goals": [
-        "lo:l4-2-1-3"
-      ]
-    },
-    "sorteren": {
-      "label": "Even en oneven sorteren",
-      "goals": [
-        "lo:l4-2-1-5",
-        "lo:l4-2-1-6"
-      ]
-    },
-    "aantikken": {
-      "label": "Getallen groter dan … aantikken",
-      "goals": [
-        "lo:l4-2-1-7"
-      ]
-    }
-  },
   "errorTypes": {
     "kleinste-gekozen": "Kleinste in plaats van grootste gekozen",
     "volgorde-omgekeerd": "Van groot naar klein geordend",
@@ -64,64 +27,175 @@
     "grens-meegeteld": "De grens zelf meegeteld als 'groter dan'",
     "andere": "Andere fout"
   },
-  "milestones": {
-    "vergelijken-niveau-3": "Vergelijkt getallen tot 1000",
-    "ordenen-beheerst": "Ordent vlot getallen tot 1000",
-    "foutloze-vijf": "Vijf keer na elkaar juist"
-  },
-  "settings": {
-    "skills": {
-      "type": "multi",
-      "label": "Wat oefenen?",
-      "options": [
-        {
-          "value": "vergelijken",
-          "label": "Vergelijken"
+  "variants": [
+    {
+      "id": "sjabloon-demo-tot-100",
+      "title": "Sjabloon: getallen tot 100",
+      "summary": "Getallen tot 100 vergelijken, ordenen en aan hun getalwoord koppelen.",
+      "grades": [
+        "2"
+      ],
+      "skills": {
+        "vergelijken": {
+          "label": "Getallen vergelijken",
+          "goals": [
+            "lo:l4-2-1-7"
+          ]
         },
-        {
-          "value": "ordenen",
-          "label": "Ordenen"
+        "ordenen": {
+          "label": "Getallen ordenen",
+          "goals": [
+            "lo:l4-2-1-7"
+          ]
         },
-        {
-          "value": "koppelen",
-          "label": "Koppelen"
-        },
-        {
-          "value": "sorteren",
-          "label": "Sorteren"
-        },
-        {
-          "value": "aantikken",
-          "label": "Aantikken"
+        "koppelen": {
+          "label": "Getal en getalwoord koppelen",
+          "goals": [
+            "lo:l4-2-1-3"
+          ]
         }
+      },
+      "milestones": {
+        "vergelijken-niveau-3": "Vergelijkt getallen tot 100",
+        "ordenen-beheerst": "Ordent vlot getallen tot 100",
+        "foutloze-vijf": "Vijf keer na elkaar juist"
+      },
+      "settings": {
+        "skills": {
+          "type": "multi",
+          "label": "Wat oefenen?",
+          "options": [
+            {
+              "value": "vergelijken",
+              "label": "Vergelijken"
+            },
+            {
+              "value": "ordenen",
+              "label": "Ordenen"
+            },
+            {
+              "value": "koppelen",
+              "label": "Koppelen"
+            }
+          ],
+          "default": [
+            "vergelijken",
+            "ordenen",
+            "koppelen"
+          ],
+          "minItems": 1
+        },
+        "aantal": {
+          "type": "integer",
+          "label": "Aantal nieuwe vragen",
+          "min": 5,
+          "max": 20,
+          "default": 10
+        },
+        "startNiveau": {
+          "type": "integer",
+          "label": "Startniveau (1 = makkelijk)",
+          "min": 1,
+          "max": 3,
+          "default": 1
+        },
+        "voorlezen": {
+          "type": "boolean",
+          "label": "Vragen voorlezen",
+          "default": false
+        }
+      }
+    },
+    {
+      "id": "sjabloon-demo-tot-1000",
+      "title": "Sjabloon: getallen tot 1000",
+      "summary": "Getallen tot 1000 vergelijken, ordenen, sorteren in even en oneven, en aantikken.",
+      "cover": "cover-1000.svg",
+      "grades": [
+        "3"
       ],
-      "default": [
-        "vergelijken",
-        "ordenen",
-        "koppelen",
-        "sorteren",
-        "aantikken"
-      ],
-      "minItems": 1
-    },
-    "aantal": {
-      "type": "integer",
-      "label": "Aantal nieuwe vragen",
-      "min": 5,
-      "max": 20,
-      "default": 10
-    },
-    "startNiveau": {
-      "type": "integer",
-      "label": "Startniveau (1 = makkelijk)",
-      "min": 1,
-      "max": 3,
-      "default": 1
-    },
-    "voorlezen": {
-      "type": "boolean",
-      "label": "Vragen voorlezen",
-      "default": false
+      "skills": {
+        "vergelijken": {
+          "label": "Getallen vergelijken",
+          "goals": [
+            "lo:l4-2-1-7"
+          ]
+        },
+        "ordenen": {
+          "label": "Getallen ordenen",
+          "goals": [
+            "lo:l4-2-1-7"
+          ]
+        },
+        "sorteren": {
+          "label": "Even en oneven sorteren",
+          "goals": [
+            "lo:l4-2-1-5",
+            "lo:l4-2-1-6"
+          ]
+        },
+        "aantikken": {
+          "label": "Getallen groter dan … aantikken",
+          "goals": [
+            "lo:l4-2-1-7"
+          ]
+        }
+      },
+      "milestones": {
+        "vergelijken-niveau-3": "Vergelijkt getallen tot 1000",
+        "ordenen-beheerst": "Ordent vlot getallen tot 1000",
+        "foutloze-vijf": "Vijf keer na elkaar juist"
+      },
+      "settings": {
+        "skills": {
+          "type": "multi",
+          "label": "Wat oefenen?",
+          "options": [
+            {
+              "value": "vergelijken",
+              "label": "Vergelijken"
+            },
+            {
+              "value": "ordenen",
+              "label": "Ordenen"
+            },
+            {
+              "value": "sorteren",
+              "label": "Sorteren"
+            },
+            {
+              "value": "aantikken",
+              "label": "Aantikken"
+            }
+          ],
+          "default": [
+            "vergelijken",
+            "ordenen",
+            "sorteren",
+            "aantikken"
+          ],
+          "minItems": 1
+        },
+        "aantal": {
+          "type": "integer",
+          "label": "Aantal nieuwe vragen",
+          "min": 5,
+          "max": 20,
+          "default": 10
+        },
+        "startNiveau": {
+          "type": "integer",
+          "label": "Startniveau (1 = makkelijk)",
+          "min": 1,
+          "max": 3,
+          "default": 1
+        },
+        "voorlezen": {
+          "type": "boolean",
+          "label": "Vragen voorlezen",
+          "default": false
+        }
+      }
     }
-  }
+  ]
 }

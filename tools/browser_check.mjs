@@ -578,7 +578,7 @@ async function volledigeTest(chrome, basis, outDir, itemIds) {
     if (r.afgebroken) doel.afgebroken = true;
   });
   const layout = resultaten.find((r) => r.shot === 'vraag' && r.formaat === 'chromebook')?.layout || null;
-  return { resultaten, autoplay: auto, fotos, matrix, ...(items ? { items } : {}), layout, layouts: info?.layouts || null, parallel: PARALLEL, duur: Math.round((Date.now() - START) / 1000) };
+  return { resultaten, autoplay: auto, fotos, matrix, ...(items ? { items } : {}), layout, layouts: info?.layouts || null, skills: info?.skills || null, parallel: PARALLEL, duur: Math.round((Date.now() - START) / 1000) };
 }
 
 // ------------------------------------------------------------------ main
