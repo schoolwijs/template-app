@@ -327,7 +327,7 @@ node --test 'tools/tests/*.test.mjs'
 
 De tests werken op een kopie van `app/`. Zonder Chrome slaan ze de twee tests in de browser over. Bij elke push draait `sjabloon.yml` ze in Chrome.
 
-Een wijziging die ook Schoolwijs of de gedeelde workflow raakt, zoals een veld in het manifest: lees eerst `docs/samenhang-repos.md` in `schoolwijs/platform`. Daar staat waar elke regel staat en in welke volgorde de pull requests gaan.
+Een wijziging die ook Schoolwijs of de gedeelde workflow raakt, zoals een veld in het manifest: lees eerst "Other repositories" in `AGENTS.md` van `schoolwijs/platform`. Daar staat waar elke regel staat en in welke volgorde de pull requests gaan.
 
 ## Licentie
 
