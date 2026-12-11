@@ -21,6 +21,21 @@ When you change the template:
 - Keep the demo an example of good work: clear Dutch texts, a good layout on each screen size, and no errors from `tools/check_app.mjs`.
 - Explain each feature in the README, and tell where the demo shows it.
 
+## Language
+
+- Code is English: identifiers, file and folder names, CSS classes, `localStorage` keys, comments, test names, commit messages and branch names.
+  - Comments and test names use the English name of a term in `docs/glossary.md` of `schoolwijs/platform`. The first time in each comment or test name, put the Dutch word after it between brackets: `a skill (vaardigheid)`. A search for the Dutch word then also finds the code. When both words are the same, such as `variant`, leave out the brackets.
+- What users see is Dutch: the texts of the demo, the messages of the tools, the README and all URLs. This includes the URL parameters of the demo, such as `?niveau=` and `?variant=`.
+- Dutch content stays Dutch: the content of the demo, the keys in `schoolwijs.json` and `sw-sleutels` of a Dutch app, and values that the app shows on screen.
+
+## Style
+
+These rules apply to all copy: code comments, the README and the texts of the demo and the tools.
+
+- Write English in [ASD-STE100 Simplified Technical English](https://www.asd-ste100.org/). For example: one topic per sentence, at most 20 words in an instruction and 25 in a description, active voice, the same word for the same thing.
+- Then use the `humanizer` skill (`.claude/skills/humanizer/SKILL.md` of `schoolwijs/platform`) and the patterns in [Wikipedia: Signs of AI writing](https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing) to remove signs of AI writing.
+- Write Dutch in *klare taal* (B1 level) with the same rules. Apply the humanizer patterns that also occur in Dutch.
+
 ## Other rules
 
-Follow `AGENTS.md` of `schoolwijs/platform` for commits, language and style. Its section "Other repositories" tells how a change of the platform reaches this repository.
+Follow `AGENTS.md` of `schoolwijs/platform` for commits. Its section "Other repositories" tells how a change of the platform reaches this repository.
