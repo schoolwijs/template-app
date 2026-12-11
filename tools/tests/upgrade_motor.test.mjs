@@ -1,5 +1,5 @@
-// Tests van tools/upgrade_motor.mjs: node --test 'tools/tests/*.test.mjs'
-// Een "oude" app is een kopie van app/ met een ander deel 4, andere componenten en eigen code in deel 3.
+// Tests of tools/upgrade_motor.mjs: node --test 'tools/tests/*.test.mjs'
+// An "old" app is a copy of app/ with another part 4, other components and own code in part 3.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -10,98 +10,98 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const UPGRADE = join(ROOT, 'tools', 'upgrade_motor.mjs');
-const SJABLOON = readFileSync(join(ROOT, 'app', 'index.html'), 'utf8');
+const TEMPLATE = readFileSync(join(ROOT, 'app', 'index.html'), 'utf8');
 
-const MOTOR = '   4. ENGINE';
+const ENGINE = '   4. ENGINE';
 const CSS_BEGIN = '/* >>> TEMPLATE-COMPONENTS';
-const CSS_EINDE = '/* <<< TEMPLATE-COMPONENTS */';
-const DEEL_3 = '   3. APP-SPECIFIC: replace this block.';
+const CSS_END = '/* <<< TEMPLATE-COMPONENTS */';
+const PART_3 = '   3. APP-SPECIFIC: replace this block.';
 
-const mappen = [];
-after(() => mappen.forEach((m) => rmSync(m, { recursive: true, force: true })));
+const dirs = [];
+after(() => dirs.forEach((m) => rmSync(m, { recursive: true, force: true })));
 
-/** Een app met deze index.html, in een eigen vakmap. Geeft de map van de app. */
+/** An app with this index.html, in its own folder. Gives the folder of the app. */
 function app(html) {
-  const map = mkdtempSync(join(tmpdir(), 'sw-upgrade-'));
-  mappen.push(map);
-  cpSync(join(ROOT, 'app'), join(map, 'app'), { recursive: true });
-  writeFileSync(join(map, 'app', 'index.html'), html);
-  return join(map, 'app');
+  const dir = mkdtempSync(join(tmpdir(), 'sw-upgrade-'));
+  dirs.push(dir);
+  cpSync(join(ROOT, 'app'), join(dir, 'app'), { recursive: true });
+  writeFileSync(join(dir, 'app', 'index.html'), html);
+  return join(dir, 'app');
 }
 
-const vervang = (tekst, oud, nieuw) => {
-  assert.equal(tekst.split(oud).length, 2, `'${oud}' staat niet precies één keer in de tekst`);
-  return tekst.replace(oud, () => nieuw);
+const replaceOnce = (text, old, fresh) => {
+  assert.equal(text.split(old).length, 2, `'${old}' is not in the text exactly once`);
+  return text.replace(old, () => fresh);
 };
 
-const componenten = (t) => t.slice(t.indexOf(CSS_BEGIN), t.indexOf(CSS_EINDE) + CSS_EINDE.length);
+const components = (t) => t.slice(t.indexOf(CSS_BEGIN), t.indexOf(CSS_END) + CSS_END.length);
 
-/** Het sjabloon met eigen code in deel 3: zo ziet een app eruit na een geslaagde upgrade. */
-const EIGEN = vervang(SJABLOON, DEEL_3, `${DEEL_3} EIGEN CODE`);
-/** Dezelfde app op een oudere versie van het sjabloon. */
-const OUD = vervang(vervang(EIGEN, MOTOR, `${MOTOR} (OLD ENGINE)`), CSS_BEGIN, `${CSS_BEGIN} (OUDE COMPONENTEN)`);
+/** The template with own code in part 3: this is how an app looks after a successful upgrade. */
+const OWN = replaceOnce(TEMPLATE, PART_3, `${PART_3} EIGEN CODE`);
+/** The same app on an older version of the template. */
+const OLD = replaceOnce(replaceOnce(OWN, ENGINE, `${ENGINE} (OLD ENGINE)`), CSS_BEGIN, `${CSS_BEGIN} (OUDE COMPONENTEN)`);
 
 function upgrade(...args) {
   const res = spawnSync(process.execPath, [UPGRADE, ...args], { encoding: 'utf8' });
-  return { code: res.status, uit: res.stdout + res.stderr };
+  return { code: res.status, out: res.stdout + res.stderr };
 }
 
 const index = (a) => readFileSync(join(a, 'index.html'), 'utf8');
 
 describe('upgrade_motor.mjs', () => {
-  test('zet deel 4 en de componenten van het sjabloon in de app, en laat de eigen code staan', () => {
-    const a = app(OUD);
-    const { code, uit } = upgrade(join(ROOT, 'app', 'index.html'), a);
-    assert.equal(code, 0, uit);
-    assert.match(uit, /✓ .*index\.html/);
-    assert.equal(index(a), EIGEN);
+  test('puts part 4 and the components of the template in the app, and keeps the own code', () => {
+    const a = app(OLD);
+    const { code, out } = upgrade(join(ROOT, 'app', 'index.html'), a);
+    assert.equal(code, 0, out);
+    assert.match(out, /✓ .*index\.html/);
+    assert.equal(index(a), OWN);
   });
 
-  test('bewaart het origineel in .check naast de app', () => {
-    const a = app(OUD);
+  test('keeps the original in .check next to the app', () => {
+    const a = app(OLD);
     upgrade(join(ROOT, 'app'), a);
-    assert.equal(readFileSync(join(dirname(a), '.check', 'index.voor-upgrade.html'), 'utf8'), OUD);
+    assert.equal(readFileSync(join(dirname(a), '.check', 'index.voor-upgrade.html'), 'utf8'), OLD);
   });
 
-  test('zet de componenten vóór </style> van de lay-out als de markeringen ontbreken', () => {
-    const a = app(vervang(OUD, componenten(OUD), ''));
-    const { code, uit } = upgrade(join(ROOT, 'app'), a);
-    assert.equal(code, 0, uit);
-    const na = index(a);
-    assert.equal(na.split(CSS_BEGIN).length, 2, 'de componenten staan er niet precies één keer');
-    const k = na.indexOf('</style>', na.indexOf('   2. Layout'));
-    assert.equal(na.slice(k - componenten(SJABLOON).length - 1, k), `${componenten(SJABLOON)}\n`);
-    assert.ok(na.includes(`${DEEL_3} EIGEN CODE`));
+  test('puts the components before the </style> of the layout when the markers are missing', () => {
+    const a = app(replaceOnce(OLD, components(OLD), ''));
+    const { code, out } = upgrade(join(ROOT, 'app'), a);
+    assert.equal(code, 0, out);
+    const upgraded = index(a);
+    assert.equal(upgraded.split(CSS_BEGIN).length, 2, 'the components are not there exactly once');
+    const k = upgraded.indexOf('</style>', upgraded.indexOf('   2. Layout'));
+    assert.equal(upgraded.slice(k - components(TEMPLATE).length - 1, k), `${components(TEMPLATE)}\n`);
+    assert.ok(upgraded.includes(`${PART_3} EIGEN CODE`));
   });
 
-  test('een tweede upgrade verandert niets', () => {
-    const a = app(OUD);
+  test('a second upgrade changes nothing', () => {
+    const a = app(OLD);
     upgrade(join(ROOT, 'app'), a);
     upgrade(join(ROOT, 'app'), a);
-    assert.equal(index(a), EIGEN);
+    assert.equal(index(a), OWN);
   });
 
-  test('laat een app zonder deel 4 ongemoeid', () => {
-    const zonder = vervang(OUD, MOTOR, '   4. IETS ANDERS');
-    const a = app(zonder);
-    const { code, uit } = upgrade(join(ROOT, 'app'), a);
-    assert.equal(code, 1, uit);
-    assert.match(uit, /✗ .*markering van deel 4 \(ENGINE\) niet \(precies één keer\) gevonden/);
-    assert.equal(index(a), zonder);
+  test('leaves an app without part 4 alone', () => {
+    const without = replaceOnce(OLD, ENGINE, '   4. IETS ANDERS');
+    const a = app(without);
+    const { code, out } = upgrade(join(ROOT, 'app'), a);
+    assert.equal(code, 1, out);
+    assert.match(out, /✗ .*markering van deel 4 \(ENGINE\) niet \(precies één keer\) gevonden/);
+    assert.equal(index(a), without);
   });
 
-  test('weigert een sjabloon zonder deel 4 of componenten', () => {
-    const a = app(OUD);
-    const { code, uit } = upgrade(join(ROOT, 'README.md'), a);
-    assert.equal(code, 2, uit);
-    assert.match(uit, /is dit index\.html van het sjabloon\?/);
-    assert.equal(index(a), OUD);
+  test('refuses a template without part 4 or components', () => {
+    const a = app(OLD);
+    const { code, out } = upgrade(join(ROOT, 'README.md'), a);
+    assert.equal(code, 2, out);
+    assert.match(out, /is dit index\.html van het sjabloon\?/);
+    assert.equal(index(a), OLD);
   });
 
-  test('toont de hulp zonder app, en met --help', () => {
+  test('shows the help without an app, and with --help', () => {
     assert.equal(upgrade(join(ROOT, 'app')).code, 2);
-    const { code, uit } = upgrade('--help');
-    assert.equal(code, 0, uit);
-    assert.match(uit, /Gebruik:\n {4}node tools\/upgrade_motor\.mjs/);
+    const { code, out } = upgrade('--help');
+    assert.equal(code, 0, out);
+    assert.match(out, /Gebruik:\n {4}node tools\/upgrade_motor\.mjs/);
   });
 });

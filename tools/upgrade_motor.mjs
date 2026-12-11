@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// Breng een app op de laatste versie van het sjabloon, zonder de app-eigen code te raken (geen dependencies, Node ≥ 22).
+// Bring an app to the latest version of the template (sjabloon), without touching the own code of the app (no dependencies, Node ≥ 22).
 import { copyFileSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
-const HULP = `Breng een app op de laatste versie van het sjabloon, zonder de app-eigen code te raken.
+const HELP = `Breng een app op de laatste versie van het sjabloon, zonder de app-eigen code te raken.
 
 Gebruik:
     node tools/upgrade_motor.mjs <index.html van het nieuwe sjabloon> <app-map> [meer app-mappen…]
@@ -19,55 +19,55 @@ Deel 1–3, de sleutels en het manifest blijven ongemoeid. Draai daarna de check
 
 const ENGINE = '/* ============================================================================\n   4. ENGINE';
 const CSS_BEGIN = '/* >>> TEMPLATE-COMPONENTS';
-const CSS_EINDE = '/* <<< TEMPLATE-COMPONENTS */';
+const CSS_END = '/* <<< TEMPLATE-COMPONENTS */';
 
-/** Het CSS-blok van de componenten, of null als de markeringen ontbreken. */
-function cssBlok(s) {
+/** The CSS block of the components, or null if the markers are missing. */
+function cssBlock(s) {
   const i = s.indexOf(CSS_BEGIN);
-  const j = i < 0 ? -1 : s.indexOf(CSS_EINDE, i);
-  return j < 0 ? null : s.slice(i, j + CSS_EINDE.length);
+  const j = i < 0 ? -1 : s.indexOf(CSS_END, i);
+  return j < 0 ? null : s.slice(i, j + CSS_END.length);
 }
 
-function upgrade(bron, app) {
+function upgrade(source, app) {
   const f = join(app, 'index.html');
   let s = readFileSync(f, 'utf8');
   if (s.split(ENGINE).length !== 2) return `✗ ${f}: markering van deel 4 (ENGINE) niet (precies één keer) gevonden`;
-  const uit = join(dirname(app), '.check');
-  mkdirSync(uit, { recursive: true });
-  copyFileSync(f, join(uit, 'index.voor-upgrade.html'));
-  s = s.slice(0, s.indexOf(ENGINE)) + bron.slice(bron.indexOf(ENGINE));
-  const nieuweCss = cssBlok(bron);
-  const oud = cssBlok(s);
-  if (oud) s = s.replace(oud, () => nieuweCss);
+  const out = join(dirname(app), '.check');
+  mkdirSync(out, { recursive: true });
+  copyFileSync(f, join(out, 'index.voor-upgrade.html'));
+  s = s.slice(0, s.indexOf(ENGINE)) + source.slice(source.indexOf(ENGINE));
+  const newCss = cssBlock(source);
+  const old = cssBlock(s);
+  if (old) s = s.replace(old, () => newCss);
   else {
-    // Zonder markeringen: aan het einde van deel 2 (lay-out), vóór de app-eigen CSS.
+    // Without markers: at the end of part 2 (layout), before the own CSS of the app.
     const LAYOUT = '   2. Layout';
     const k = s.includes(LAYOUT) ? s.indexOf('</style>', s.indexOf(LAYOUT)) : s.indexOf('</style>');
-    s = `${s.slice(0, k)}${nieuweCss}\n${s.slice(k)}`;
+    s = `${s.slice(0, k)}${newCss}\n${s.slice(k)}`;
   }
   writeFileSync(f, s);
   return `✓ ${f}`;
 }
 
-const [sjabloonArg, ...apps] = process.argv.slice(2);
-if (sjabloonArg === '-h' || sjabloonArg === '--help') {
-  console.log(HULP);
+const [templateArg, ...apps] = process.argv.slice(2);
+if (templateArg === '-h' || templateArg === '--help') {
+  console.log(HELP);
   process.exit(0);
 }
-if (!sjabloonArg || !apps.length) {
-  console.log(HULP);
+if (!templateArg || !apps.length) {
+  console.log(HELP);
   process.exit(2);
 }
-let sjabloon = resolve(sjabloonArg);
-if (statSync(sjabloon).isDirectory()) sjabloon = join(sjabloon, 'index.html');
-const bron = readFileSync(sjabloon, 'utf8');
-if (!bron.includes(ENGINE) || !cssBlok(bron)) {
-  console.log(`✗ ${sjabloon}: geen deel 4 (ENGINE) of geen blok TEMPLATE-COMPONENTS: is dit index.html van het sjabloon?`);
+let template = resolve(templateArg);
+if (statSync(template).isDirectory()) template = join(template, 'index.html');
+const source = readFileSync(template, 'utf8');
+if (!source.includes(ENGINE) || !cssBlock(source)) {
+  console.log(`✗ ${template}: geen deel 4 (ENGINE) of geen blok TEMPLATE-COMPONENTS: is dit index.html van het sjabloon?`);
   process.exit(2);
 }
 let ok = true;
 for (const app of apps) {
-  const r = upgrade(bron, resolve(app));
+  const r = upgrade(source, resolve(app));
   ok &&= r.startsWith('✓');
   console.log(r);
 }
