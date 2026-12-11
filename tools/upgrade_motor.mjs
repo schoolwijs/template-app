@@ -14,7 +14,7 @@ Wat het doet in index.html:
   - deel 4 (ENGINE, tot het einde van het bestand) wordt dat van het nieuwe sjabloon;
   - het CSS-blok tussen /* >>> TEMPLATE-COMPONENTS */ en /* <<< TEMPLATE-COMPONENTS */ wordt dat van
     het sjabloon (ontbreekt het, dan wordt het vlak voor </style> ingevoegd);
-  - een kopie van het origineel komt in <vakmap>/.check/index.voor-upgrade.html.
+  - een kopie van het origineel komt in <vakmap>/.check/index.before-upgrade.html.
 Deel 1–3, de sleutels en het manifest blijven ongemoeid. Draai daarna de checker.`;
 
 const ENGINE = '/* ============================================================================\n   4. ENGINE';
@@ -34,7 +34,7 @@ function upgrade(source, app) {
   if (s.split(ENGINE).length !== 2) return `✗ ${f}: markering van deel 4 (ENGINE) niet (precies één keer) gevonden`;
   const out = join(dirname(app), '.check');
   mkdirSync(out, { recursive: true });
-  copyFileSync(f, join(out, 'index.voor-upgrade.html'));
+  copyFileSync(f, join(out, 'index.before-upgrade.html'));
   s = s.slice(0, s.indexOf(ENGINE)) + source.slice(source.indexOf(ENGINE));
   const newCss = cssBlock(source);
   const old = cssBlock(s);

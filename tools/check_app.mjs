@@ -32,20 +32,20 @@ Dynamisch (headless Chrome, uit te schakelen met --statisch):
     van de breedte en ≥ 50 % van de hoogte, of ≥ 40 % van het vlak)
   - ?scherm=automatisch: de hele reeks automatisch spelen; complete precies één keer
   - schermafdrukken van ?scherm=feedback op alle formaten in <vakmap>/.check/
-  - <vakmap>/schermafdruk.png = feedback op 1366×550 (voor de notitie)
+  - <vakmap>/screenshot.png = feedback op 1366×550 (voor de notitie)
   Elk probleem eindigt met de query om het na te spelen: [scherm=…&vaardigheid=…&niveau=…&opgave=…], te gebruiken met
   node tools/browser_check.mjs --foto app/index.html "<query>" <formaat> uit.png
 
 Opties:
   --statisch               alleen statische controles (geen Chrome)
-  --geen-schermafdruk      schermafdruk.png niet (over)schrijven
+  --geen-schermafdruk      screenshot.png niet (over)schrijven
   --lees large|dyslexia    test met de leesvoorkeur van de leerling (uitvoer in .check-<lees>/)
   --geluid-uit             test zonder geluid, zoals de voorkeur sound: false
   --set K=V                instelling voor elke meting, als &instelling.K=V (herhaalbaar), bv. --set stroom=b
   --layout <naam>          lay-out voor elke meting, als &indeling=<naam>: naast, gestapeld, podium of eigen
   --items <bestand>        per regel een item-id: test die items ook als vraag, juist, feedback en uitleg op de 5 formaten
   --alle                   toon alle problemen van de matrix, niet enkel de eerste 12
-  Met --lees, --geluid-uit, --set en --layout komt de uitvoer in .check-…/ en blijft schermafdruk.png ongemoeid.
+  Met --lees, --geluid-uit, --set en --layout komt de uitvoer in .check-…/ en blijft screenshot.png ongemoeid.
 
 Exitcode 0 = alles groen, 1 = minstens één fout, 2 = een onbekende optie of een pad dat niet bestaat (de checker
 test dan niets). Waarschuwingen laten de exitcode ongemoeid.`;
@@ -365,8 +365,8 @@ function checkDynamic(app, m, r, options, variant = null, first = true) {
   if (screenshot) {
     const source = join(out, 'feedback-chromebook-1366x550.png');
     if (existsSync(source)) {
-      copyFileSync(source, join(subjectDir, 'schermafdruk.png'));
-      r.info.push(`schermafdruk voor de notitie: ${join(subjectDir, 'schermafdruk.png')}`);
+      copyFileSync(source, join(subjectDir, 'screenshot.png'));
+      r.info.push(`schermafdruk voor de notitie: ${join(subjectDir, 'screenshot.png')}`);
     }
   }
 }

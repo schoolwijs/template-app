@@ -60,7 +60,7 @@ describe('upgrade_motor.mjs', () => {
   test('keeps the original in .check next to the app', () => {
     const a = app(OLD);
     upgrade(join(ROOT, 'app'), a);
-    assert.equal(readFileSync(join(dirname(a), '.check', 'index.voor-upgrade.html'), 'utf8'), OLD);
+    assert.equal(readFileSync(join(dirname(a), '.check', 'index.before-upgrade.html'), 'utf8'), OLD);
   });
 
   test('puts the components before the </style> of the layout when the markers are missing', () => {

@@ -2,7 +2,7 @@
 
 Met dit sjabloon maak je een oefenapp voor [Schoolwijs](https://www.schoolwijs.be). De motor in het sjabloon regelt het adaptieve oefenen, de feedback, de herhaling en wat de app aan Schoolwijs meldt. Jij schrijft enkel de leerstof en de vragen.
 
-![De demo van het sjabloon op een Chromebook](schermafdruk.png)
+![De demo van het sjabloon op een Chromebook](screenshot.png)
 
 De regels voor een Schoolwijs-app staan in https://www.schoolwijs.be/llms.txt. Geef die tekst ook aan een AI-assistent die je helpt.
 
@@ -25,7 +25,7 @@ Open daarna `app/index.html` in de browser. De demo werkt ook zonder Schoolwijs.
 | Map of bestand | Inhoud |
 | - | - |
 | `app/` | De app. Deze map pak je in als zip voor Schoolwijs. |
-| `bibliotheken/` | three.js en interact.js. Kopieer naar `app/vendor/` wat je app nodig heeft, en zet de licentie in `app/vendor/LICENTIES.txt`. |
+| `libraries/` | three.js en interact.js. Kopieer naar `app/vendor/` wat je app nodig heeft, en zet de licentie in `app/vendor/LICENTIES.txt`. |
 | `tools/` | De controles en de upgrade van de motor, met hun tests in `tools/tests/` |
 | `.github/workflows/schoolwijs.yml` | Controleert de app bij elke push, en maakt een release bij elke push naar main |
 | `.github/workflows/sjabloon.yml` | Test de tools, enkel in `schoolwijs/template-app` |
@@ -260,14 +260,14 @@ node tools/check_app.mjs app
 - het beantwoordt de vraag bij feedback en uitleg zoals een leerling: de component toont het antwoord als `start`, en de test tikt op Controleer, of op de tegel. Zo test ook de omzetting naar tekst mee. Zonder `start` of Controleer gaat het antwoord rechtstreeks naar de motor;
 - het speelt een hele reeks en controleert dat de app `evidence.complete` één keer oproept. Die reeks antwoordt rechtstreeks, zonder de bediening;
 - het vergelijkt de vaardigheden die de app toont met die in het manifest. Een vaardigheid die niet in het manifest staat, is een fout: Schoolwijs weigert haar antwoorden. Een vaardigheid in het manifest die de app nooit toont, is een waarschuwing;
-- het zet schermafdrukken in `.check/` en een nieuwe `schermafdruk.png` in de hoofdmap.
+- het zet schermafdrukken in `.check/` en een nieuwe `screenshot.png` in de hoofdmap.
 
 Heeft `schoolwijs.json` varianten (zie [Varianten](#varianten)), dan controleert `check_app.mjs` elke variant apart:
 
 - het manifest van elke variant: de velden van de bundle, met de velden van de variant erover;
 - de cover van elke variant;
 - de sleutels in de code: samen met die van alle varianten;
-- de test in Chrome, met `?variant=<id>` in de URL, en de vaardigheden die de variant toont. De schermafdrukken komen in `.check-<id>/`, en `schermafdruk.png` is die van de eerste variant. De test duurt per variant even lang.
+- de test in Chrome, met `?variant=<id>` in de URL, en de vaardigheden die de variant toont. De schermafdrukken komen in `.check-<id>/`, en `screenshot.png` is die van de eerste variant. De test duurt per variant even lang.
 
 Achter elk probleem staat de query om het na te spelen, zoals `[shot=feedback&skill=ordenen&niveau=3&item=o3-21-17-543-635-910]`. Maak er een schermafdruk mee (zie verder).
 
@@ -283,7 +283,7 @@ Achter elk probleem staat de query om het na te spelen, zoals `[shot=feedback&sk
 
 Een onbekende optie, een map die niet bestaat of een map zonder `schoolwijs.json` geeft een fout, en de checker stopt (exitcode 2). Schrijf een optie en haar waarde als twee woorden: in zsh geeft `"--lees large"` uit een variabele één woord door.
 
-Met `--lees`, `--geluid-uit`, `--set` of `--layout` komen de schermafdrukken in een eigen map, zoals `.check-large/`, en blijft `schermafdruk.png` zoals hij was.
+Met `--lees`, `--geluid-uit`, `--set` of `--layout` komen de schermafdrukken in een eigen map, zoals `.check-large/`, en blijft `screenshot.png` zoals hij was.
 
 Met de omgevingsvariabele `SW_QUERY` komt een parameter bij elke meting, bv. `SW_QUERY=seed=7` voor andere vragen.
 
@@ -344,7 +344,7 @@ git clone https://github.com/schoolwijs/template-app ../template-app
 node tools/upgrade_motor.mjs ../template-app/app app
 ```
 
-Het script vervangt deel 4 en het blok `SJABLOON-COMPONENTEN`. De rest van je app blijft zoals ze was, ook de lay-out: zonder `OEFENING.layout` is dat `naast`. Een kopie van het origineel staat in `.check/index.voor-upgrade.html`. Controleer de app daarna opnieuw.
+Het script vervangt deel 4 en het blok `SJABLOON-COMPONENTEN`. De rest van je app blijft zoals ze was, ook de lay-out: zonder `OEFENING.layout` is dat `naast`. Een kopie van het origineel staat in `.check/index.before-upgrade.html`. Controleer de app daarna opnieuw.
 
 ## Het sjabloon zelf aanpassen
 
@@ -362,4 +362,4 @@ Een wijziging die ook Schoolwijs of de gedeelde workflow raakt, zoals een veld i
 
 ## Licentie
 
-Het sjabloon valt onder [CC BY-NC 4.0](LICENSE). three.js en interact.js hebben de MIT-licentie: zie `bibliotheken/LICENTIES.txt`.
+Het sjabloon valt onder [CC BY-NC 4.0](LICENSE). three.js en interact.js hebben de MIT-licentie: zie `libraries/LICENTIES.txt`.

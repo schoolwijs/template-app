@@ -307,7 +307,7 @@ describe('check_app.mjs in Chrome', { skip: existsSync(CHROME) ? false : `Chrome
     assert.match(out, /· variant sjabloon-demo-tot-1000: autoplay: .*complete=1/);
     assert.match(out, /· variant sjabloon-demo-tot-100: schermafdruk voor de notitie/);
     assert.doesNotMatch(out, /variant sjabloon-demo-tot-1000: schermafdruk voor de notitie/);
-    for (const path of ['.check-sjabloon-demo-tot-100/feedback-gsm-390x670.png', '.check-sjabloon-demo-tot-1000/feedback-gsm-390x670.png', 'schermafdruk.png']) {
+    for (const path of ['.check-sjabloon-demo-tot-100/feedback-gsm-390x670.png', '.check-sjabloon-demo-tot-1000/feedback-gsm-390x670.png', 'screenshot.png']) {
       assert.ok(existsSync(join(dirname(app), path)), `${path} is missing`);
     }
   });
