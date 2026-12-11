@@ -7,6 +7,8 @@ Gebruik:
 Een app-map is een map met schoolwijs.json, zoals app/ in dit sjabloon.
 Geef je een hogere map op, dan worden alle schoolwijs.json eronder gecontroleerd.
 De schermafdrukken komen in .check/ naast de app-map.
+Heeft schoolwijs.json varianten (variants, schemaVersion 2), dan controleert het elke variant: het manifest met de
+velden van de variant, de cover en de browsertest met ?variant=<id> (schermafdrukken in .check-<id>/).
 
 Statisch: manifest, sleutels (sw-sleutels-blok == manifest), verboden API's, externe bronnen,
 URL's die geladen of geopend worden (een regel met sw-tekst-url slaat die over), cover.svg,
@@ -62,6 +64,11 @@ EXTENSIES = {"html", "htm", "css", "js", "mjs", "json", "txt", "md", "csv", "xml
 SETTING_TYPES = {"integer", "boolean", "choice", "multi", "text", "app"}
 # Het langste tekstveld dat de upload aanvaardt; label geldt voor vaardigheden, fouttypes en mijlpalen.
 LIMIETEN = {"title": 60, "summary": 160, "description": 4000, "label": 80}
+# De velden die een variant mag vervangen; de andere velden horen bij de bundle (docs/sdk-v1.md §5 van Schoolwijs).
+VARIANT_VELDEN = ("title", "summary", "description", "icon", "cover", "languages", "grades", "subjects", "duration",
+                  "modes", "skills", "errorTypes", "milestones", "settings", "xp")
+MAX_VARIANTEN = 30
+APP_ID = re.compile(r"[a-z0-9-]{2,40}")
 # Een doelcode: de doelenset en het block-ID, zoals lo:l4-2-2-17 (https://www.schoolwijs.be/doelen/llms.txt).
 DOELCODE = re.compile(r"(lo|so[123]):[a-z0-9-]{1,60}")
 VERBODEN = [
@@ -107,6 +114,44 @@ class Rapport:
 # ------------------------------------------------------------------ statisch
 
 
+def varianten(m: dict | None) -> list[dict]:
+    """De varianten van de bundle; leeg zonder varianten."""
+    v = (m or {}).get("variants")
+    return [x for x in v if isinstance(x, dict)] if isinstance(v, list) else []
+
+
+def app_manifesten(m: dict | None) -> list[dict]:
+    """Het manifest van elke app: de bundle met de velden van een variant, of de bundle zelf zonder varianten."""
+    bundle = {k: v for k, v in (m or {}).items() if k != "variants"}
+    if not varianten(m):
+        return [bundle]
+    return [{**bundle, **{k: v for k, v in x.items() if k in VARIANT_VELDEN}, "id": x.get("id")} for x in varianten(m)]
+
+
+def controleer_varianten(m: dict, r: Rapport):
+    """De lijst variants: schemaVersion 2, 1 tot 30 varianten, elk met een eigen id en enkel velden die ze mag vervangen."""
+    v = m["variants"]
+    if m.get("schemaVersion") != 2:
+        r.fout("variants: enkel bij schemaVersion 2")
+    if not isinstance(v, list) or not 1 <= len(v) <= MAX_VARIANTEN:
+        r.fout(f"variants: een lijst van 1 tot {MAX_VARIANTEN} varianten")
+        return
+    gezien = {m.get("id")}
+    for i, x in enumerate(v):
+        if not isinstance(x, dict):
+            r.fout(f"variants[{i}] is geen object")
+            continue
+        vid = x.get("id")
+        if not APP_ID.fullmatch(str(vid or "")):
+            r.fout(f"variants[{i}].id '{vid}' voldoet niet aan [a-z0-9-]{{2,40}}")
+        elif vid in gezien:
+            r.fout(f"variants[{i}].id '{vid}' staat al in de bundle")
+        gezien.add(vid)
+        for k in x:
+            if k != "id" and k not in VARIANT_VELDEN:
+                r.fout(f"variants[{i}].{k}: een variant kan dit veld niet vervangen")
+
+
 def controleer_manifest(app: pathlib.Path, r: Rapport) -> dict | None:
     p = app / "schoolwijs.json"
     try:
@@ -114,16 +159,54 @@ def controleer_manifest(app: pathlib.Path, r: Rapport) -> dict | None:
     except Exception as e:  # noqa: BLE001
         r.fout(f"schoolwijs.json is geen geldige JSON: {e}")
         return None
-    if m.get("schemaVersion") != 1:
-        r.fout("schemaVersion moet 1 zijn")
-    if not re.fullmatch(r"[a-z0-9-]{2,40}", str(m.get("id", ""))):
+    if m.get("schemaVersion") not in (1, 2):
+        r.fout("schemaVersion moet 1 of 2 zijn")
+    if not APP_ID.fullmatch(str(m.get("id", ""))):
         r.fout(f"id '{m.get('id')}' voldoet niet aan [a-z0-9-]{{2,40}}")
+    if "variants" in m:
+        controleer_varianten(m, r)
+        controleer_teksten(m, r)
+        for am in app_manifesten(m):
+            controleer_app(app, am, Voorvoegsel(r, f"variant {am.get('id')}: "))
+    else:
+        controleer_app(app, m, r)
+    for u in m.get("uses", []):
+        if u != "storage":
+            r.fout(f"onbekende capability '{u}' (enkel 'storage' bestaat)")
+    entry = m.get("entry", "index.html")
+    if not (app / entry).exists():
+        r.fout(f"entry '{entry}' bestaat niet")
+    for veld in ("license", "source"):
+        if veld in m:
+            r.let_op(f"'{veld}' staat in het manifest: alleen invullen als het klopt")
+    return m
+
+
+class Voorvoegsel:
+    """Een rapport dat elke melding begint met `voor`, zoals de naam van een variant."""
+
+    def __init__(self, r: Rapport, voor: str):
+        self.r, self.voor = r, voor
+
+    def fout(self, m: str):
+        self.r.fout(self.voor + m)
+
+    def let_op(self, m: str):
+        self.r.let_op(self.voor + m)
+
+
+def controleer_teksten(m: dict, r: Rapport):
     for veld in ("title", "summary"):
         if not str(m.get(veld, "")).strip():
             r.fout(f"'{veld}' ontbreekt")
     for veld in ("title", "summary", "description"):
         if len(str(m.get(veld) or "")) > LIMIETEN[veld]:
             r.fout(f"'{veld}' is langer dan {LIMIETEN[veld]} tekens")
+
+
+def controleer_app(app: pathlib.Path, m: dict, r: Rapport | Voorvoegsel):
+    """De velden van één app: zonder varianten de bundle, met varianten de bundle met de velden van de variant."""
+    controleer_teksten(m, r)
     for g in m.get("grades", []):
         if g not in GRADES:
             r.fout(f"onbekende grade '{g}' (toegelaten: 1–6, s1–s6)")
@@ -136,9 +219,6 @@ def controleer_manifest(app: pathlib.Path, r: Rapport) -> dict | None:
             r.let_op(f"subject '{s}' staat niet in de afgesproken lijst ({', '.join(sorted(VAKKEN))})")
     if not m.get("subjects"):
         r.fout("geen subjects opgegeven")
-    for u in m.get("uses", []):
-        if u != "storage":
-            r.fout(f"onbekende capability '{u}' (enkel 'storage' bestaat)")
     for mo in m.get("modes", []):
         if mo not in ("learner", "classroom"):
             r.fout(f"onbekende mode '{mo}' in modes (enkel learner/classroom)")
@@ -189,13 +269,6 @@ def controleer_manifest(app: pathlib.Path, r: Rapport) -> dict | None:
         r.let_op("geen cover in het manifest")
     elif not (app / cover).exists():
         r.fout(f"cover '{cover}' bestaat niet")
-    entry = m.get("entry", "index.html")
-    if not (app / entry).exists():
-        r.fout(f"entry '{entry}' bestaat niet")
-    for veld in ("license", "source"):
-        if veld in m:
-            r.let_op(f"'{veld}' staat in het manifest: alleen invullen als het klopt")
-    return m
 
 
 class _Scripts(html.parser.HTMLParser):
@@ -312,9 +385,10 @@ def controleer_html(app: pathlib.Path, m: dict | None, r: Rapport):
         r.fout(f"sw-sleutels is geen geldige JSON: {e}")
         return
     if m is not None:
+        # Eén index.html dient alle varianten: de code gebruikt de sleutels van alle varianten samen.
         for soort in ("skills", "errorTypes", "milestones", "settings"):
             code = set(s.get(soort, []))
-            mani = set((m.get(soort) or {}).keys())
+            mani = set().union(*((am.get(soort) or {}).keys() for am in app_manifesten(m)))
             if code - mani:
                 r.fout(f"{soort} in de code maar niet in het manifest: {sorted(code - mani)}")
             if mani - code:
@@ -325,24 +399,29 @@ def controleer_html(app: pathlib.Path, m: dict | None, r: Rapport):
 
 
 def controleer_cover(app: pathlib.Path, m: dict | None, r: Rapport):
-    pad = app / ((m or {}).get("cover") or "cover.svg")
+    # Elke variant kan een eigen cover hebben: controleer elk bestand één keer.
+    for naam in dict.fromkeys(am.get("cover") or "cover.svg" for am in app_manifesten(m)):
+        controleer_svg(app / naam, naam, r)
+
+
+def controleer_svg(pad: pathlib.Path, naam: str, r: Rapport):
     if not pad.exists():
-        r.fout("cover.svg ontbreekt")
+        r.fout(f"{naam} ontbreekt")
         return
     t = pad.read_text(encoding="utf-8")
     root = re.search(r"<svg\b[^>]*>", t)
     if not root:
-        r.fout("cover.svg heeft geen <svg>-element")
+        r.fout(f"{naam} heeft geen <svg>-element")
         return
     a = root.group(0)
     if not re.search(r'viewBox\s*=\s*"0 0 960 540"', a):
-        r.fout('cover.svg: viewBox moet "0 0 960 540" zijn')
+        r.fout(f'{naam}: viewBox moet "0 0 960 540" zijn')
     if not re.search(r'width\s*=\s*"960"', a) or not re.search(r'height\s*=\s*"540"', a):
-        r.fout("cover.svg: width/height moeten 960 en 540 zijn")
+        r.fout(f"{naam}: width/height moeten 960 en 540 zijn")
     if re.search(r"<text\b", t):
-        r.let_op("cover.svg bevat <text>: geen titeltekst (Schoolwijs toont de titel al)")
+        r.let_op(f"{naam} bevat <text>: geen titeltekst (Schoolwijs toont de titel al)")
     if re.search(r'(href|src)\s*=\s*"(https?:)?//', t) or "@import" in t or "<image" in t and "data:" not in t:
-        r.fout("cover.svg verwijst naar externe bestanden of fonts")
+        r.fout(f"{naam} verwijst naar externe bestanden of fonts")
 
 
 def controleer_bestanden(app: pathlib.Path, r: Rapport):
@@ -383,7 +462,8 @@ def _naspelen(t: dict) -> str:
 
 def controleer_dynamisch(app: pathlib.Path, m: dict | None, r: Rapport, schermafdruk: bool,
                          lees: str | None = None, geluid_uit: bool = False, sets: list[str] | None = None,
-                         layout: str | None = None, items: pathlib.Path | None = None, alle: bool = False):
+                         layout: str | None = None, items: pathlib.Path | None = None, alle: bool = False,
+                         variant: str | None = None):
     if not pathlib.Path(CHROME).exists():
         r.let_op(f"Chrome niet gevonden op {CHROME}: dynamische controle overgeslagen (zet CHROME_BIN)")
         return
@@ -406,9 +486,13 @@ def controleer_dynamisch(app: pathlib.Path, m: dict | None, r: Rapport, schermaf
     if os.environ.get("SW_QUERY"):
         delen.append(os.environ["SW_QUERY"].lstrip("?&"))
         namen.append(_slug(os.environ["SW_QUERY"]))
+    # De schermafdruk voor de notitie is die met de standaardvoorkeuren, bij varianten die van de eerste.
+    schermafdruk = schermafdruk and not any(delen)
+    if variant:
+        delen.append(f"variant={variant}")
+        namen.append(variant)
     extra = "&".join(x for x in delen if x)
     uit = vakmap / (".check" + "".join(f"-{x}" for x in namen if x))
-    schermafdruk = schermafdruk and not extra  # de schermafdruk voor de notitie is die met de standaardvoorkeuren
     if uit.exists():
         shutil.rmtree(uit)
     script = pathlib.Path(__file__).with_name("browser_check.mjs")
@@ -565,16 +649,24 @@ def main() -> int:
             naam = str(app)
         r = Rapport(naam)
         m = controleer_manifest(app, r)
-        if m and m.get("id"):
-            if m["id"] in ids:
-                r.fout(f"id '{m['id']}' wordt ook gebruikt door {ids[m['id']]}")
-            ids[m["id"]] = app
+        # De id van de bundle en van elke variant: Schoolwijs weigert een id die al in een andere map staat.
+        for i in dict.fromkeys(x for x in [(m or {}).get("id"), *(am.get("id") for am in app_manifesten(m))] if x):
+            if i in ids:
+                r.fout(f"id '{i}' wordt ook gebruikt door {ids[i]}")
+            ids[i] = app
         controleer_html(app, m, r)
         controleer_cover(app, m, r)
         controleer_bestanden(app, r)
         if not args.statisch:
-            controleer_dynamisch(app, m, r, not args.geen_schermafdruk, args.lees, args.geluid_uit,
-                                 args.set, args.layout, args.items, args.alle)
+            # Een variant speelt met ?variant=<id>, zoals standalone. Elke melding noemt dan de variant.
+            for n, vid in enumerate([x.get("id") for x in varianten(m)] or [None]):
+                sub = Rapport(naam) if vid else r
+                controleer_dynamisch(app, m, sub, not args.geen_schermafdruk and n == 0, args.lees, args.geluid_uit,
+                                     args.set, args.layout, args.items, args.alle, vid)
+                if vid:
+                    r.fouten += [f"variant {vid}: {x}" for x in sub.fouten]
+                    r.waarschuwingen += [f"variant {vid}: {x}" for x in sub.waarschuwingen]
+                    r.info += [f"variant {vid}: {x}" for x in sub.info]
         r.druk()
         rood += bool(r.fouten)
     print(f"\n{len(apps) - rood}/{len(apps)} apps groen")
