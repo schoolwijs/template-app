@@ -554,22 +554,38 @@ html[data-sw-reading='dyslexia'] .vraag, html[data-sw-reading='dyslexia'] .feedb
    kans, met de tip), naJuist ('lezen': ook na een juist antwoord de uitleg, met Volgende;
    'eerst': enkel de eerste 2 keer per vaardigheid en niveau),
    layout ('naast', 'gestapeld', 'podium', 'eigen'), vraagBoven, kop, mijlpalen,
-   eindeTekst, kiesSkill. Geef antwoord() altijd tekst. Zie README.md.
+   eindeTekst, kiesSkill, varianten ({ '<id>': { velden } }: per variant de velden die ze vervangt).
+   Geef antwoord() altijd tekst. Zie README.md.
    Gebruik voor eigen CSS-klassen een app-prefix (bv. .bl-…) tegen botsingen.
    ============================================================================ */
 const VAARDIGHEID = { vergelijken: 'Vergelijken', ordenen: 'Ordenen', koppelen: 'Koppelen', sorteren: 'Sorteren', aantikken: 'Aantikken' };
-const MAX = [0, 20, 100, 1000]; // bereik per niveau
-const getal = (rnd, n) => 1 + Math.floor(rnd() * (MAX[n] - 1));
+const getal = (rnd, n) => 1 + Math.floor(rnd() * (OEFENING.bereik[n] - 1));
 const WOORD = ['nul', 'een', 'twee', 'drie', 'vier', 'vijf', 'zes', 'zeven', 'acht', 'negen', 'tien', 'elf', 'twaalf', 'dertien', 'veertien', 'vijftien', 'zestien', 'zeventien', 'achttien', 'negentien', 'twintig'];
 const uniek = (rnd, n, maak) => { const s = new Set(); let i = 0; while (s.size < n && i++ < 500) s.add(maak()); return [...s]; };
 const paren = (tekst) => Object.fromEntries(tekst.split(' ').filter(Boolean).map((x) => x.split('=')));
 const alsTekst = (obj) => Object.entries(obj).map(([k, v]) => `${k}=${v}`).sort().join(' ');
 const kaartSvg = (a, b, markeer) => `<svg viewBox="0 0 200 120" role="img" aria-label="${a} en ${b}"><rect class="dm-vlak${markeer === a ? ' is-juist' : ''}" x="10" y="20" width="80" height="80" rx="16"/><text class="dm-tekst" x="50" y="70" font-size="${a > 99 ? 28 : 36}" text-anchor="middle">${a}</text><rect class="dm-vlak${markeer === b ? ' is-juist' : ''}" x="110" y="20" width="80" height="80" rx="16"/><text class="dm-tekst" x="150" y="70" font-size="${b > 99 ? 28 : 36}" text-anchor="middle">${b}</text></svg>`;
 
+// Een variant: andere vaardigheden en getallen, met de titel, de intro en de keuzes die erbij horen.
+const variant = (skills, bereik, wat) => ({
+  titel: `Sjabloon: getallen tot ${bereik[3]}`,
+  intro: `<p>${wat} met getallen tot ${bereik[3]}. Fout? Dan krijg je eerst een tip.</p>`,
+  keuzes: [{ setting: 'skills', label: 'Wat oefen je?', meervoud: true, opties: skills.map((value) => ({ value, label: VAARDIGHEID[value] })) }],
+  standaard: { skills, aantal: 10 },
+  skills,
+  bereik,
+});
+
 const OEFENING = {
   titel: 'Sjabloon: getallen',
   eyebrow: 'Sjabloon',
   intro: '<p>Kiezen, slepen, verbinden, sorteren en aantikken. Fout? Dan krijg je eerst een tip.</p>',
+  // Varianten (README.md): per id uit "variants" in schoolwijs.json de velden die de variant vervangt. Zonder variant
+  // speelt de eerste. Zonder varianten gelden de velden van OEFENING zelf.
+  varianten: {
+    'sjabloon-demo-tot-100': variant(['vergelijken', 'ordenen', 'koppelen'], [0, 20, 50, 100], 'Kiezen, slepen en verbinden'),
+    'sjabloon-demo-tot-1000': variant(['vergelijken', 'ordenen', 'sorteren', 'aantikken'], [0, 100, 500, 1000], 'Kiezen, slepen, sorteren en aantikken'),
+  },
   // Keuzes op het startscherm bij vrij oefenen (sleutels = settings in het manifest). label = kopje van de groep.
   keuzes: [
     { setting: 'skills', label: 'Wat oefen je?', meervoud: true, opties: Object.entries(VAARDIGHEID).map(([value, label]) => ({ value, label })) },
@@ -579,6 +595,7 @@ const OEFENING = {
   skills: Object.keys(VAARDIGHEID),
   niveaus: 3,
   skillLabel: (s) => VAARDIGHEID[s],
+  bereik: [0, 20, 100, 1000], // eigen veld van deze app: het grootste getal per niveau
   // Lay-out (README.md): 'naast' (standaard), 'gestapeld', 'podium' of 'eigen'. Hier per vaardigheid: ordenen gestapeld
   // (het beeld breed, de kaarten eronder), de rest podium (het beeld als scène met een zwevende kaart).
   layout: (skill) => (skill === 'ordenen' ? 'gestapeld' : 'podium'),
@@ -602,7 +619,7 @@ const OEFENING = {
     if (skill === 'ordenen') return this.itemVanId(`o${n}-${uniek(rnd, n + 2, () => getal(rnd, n)).join('-')}`);
     if (skill === 'koppelen') return this.itemVanId(`k${n}-${uniek(rnd, n + 2, () => 1 + Math.floor(rnd() * (n === 1 ? 10 : 20))).join('-')}`);
     if (skill === 'sorteren') return this.itemVanId(`s${n}-${uniek(rnd, n + 3, () => getal(rnd, n)).join('-')}`);
-    const grens = [0, 10, 50, 500][n];
+    const grens = this.bereik[n] / 2;
     const rest = uniek(rnd, 5, () => getal(rnd, n)).filter((x) => x !== grens).slice(0, 4);
     if (!rest.some((x) => x > grens)) rest[0] = grens + 1 + Math.floor(rnd() * 5);
     return this.itemVanId(`a${n}-${grens}-${[...rest, grens].sort((x, y) => (x * 7) % 11 - (y * 7) % 11).join('-')}`);
@@ -712,6 +729,8 @@ const OEFENING = {
    - fout item komt terug na 3 andere vragen (max 2×) en vooraan in de volgende sessie
    - eerst apart, dan gemengd: een nieuwe vaardigheid krijgt een blok tot de leerling ze apart kan
      (niveau 2); daarna mengen de vaardigheden, zwakste eerst, nooit 3× na elkaar dezelfde
+   - varianten: de velden van OEFENING.varianten[sw.context.variant] vervangen die van OEFENING (standalone:
+     ?variant=<id>; zonder variant de eerste)
    - dekking: volstaan de resterende vragen net om elke gekozen vaardigheid ±2 vragen te geven, dan komen
      de vaardigheden die er nog te weinig hadden aan de beurt, in de volgorde van de leerlijn
    ============================================================================ */
@@ -723,7 +742,6 @@ const PARAMS = new URLSearchParams(location.search);
 const SHOT = PARAMS.get('shot'); // start|voorbeeld|vraag|juist|feedback (= tweede: de tweede kans, of de feedback zonder tip)|uitleg|einde|autoplay
 const SHOT_SKILL = PARAMS.get('skill'); // testmodi: forceer een vaardigheid, bv. ?shot=vraag&skill=ordenen
 const SHOT_NIVEAU = Number(PARAMS.get('niveau')) || 0; // testmodi: forceer een niveau
-const SW_SNELLE_INSTAP = (OEFENING.snelleInstap ?? true) && SHOT !== 'voorbeeld'; // shot=voorbeeld toont elk niveau
 const SHOT_ITEM = PARAMS.get('item'); // testmodi: toon precies dit item (via OEFENING.itemVanId), bv. &item=o2-3-2-54-63
 // testmodi: overschrijf instellingen, bv. &set.stroom=b of &set.skills=["ordenen"] (JSON of tekst)
 const SHOT_SET = Object.fromEntries([...PARAMS].filter(([k]) => k.startsWith('set.')).map(([k, v]) => { try { return [k.slice(4), JSON.parse(v)]; } catch { return [k.slice(4), v]; } }));
@@ -853,7 +871,7 @@ function stub() {
   const meld = (m, p) => { log.push({ m, p }); console.info('[standalone]', m, p ?? ''); };
   let n = 0, juist = 0;
   return {
-    context: { protocol: 1, app: { id: 'standalone', version: '0', title: document.title }, mode: 'standalone', locale: 'nl-BE', learner: null, assignment: null, subject: null, settings: {}, preferences: { sound: true, reducedMotion: false, reading: 'default', readAloud: false } },
+    context: { protocol: 1, app: { id: 'standalone', version: '0', title: document.title }, mode: 'standalone', variant: PARAMS.get('variant'), locale: 'nl-BE', learner: null, assignment: null, subject: null, settings: {}, preferences: { sound: true, reducedMotion: false, reading: 'default', readAloud: false } },
     ready: () => meld('ready'), progress: (d, t) => meld('progress', { d, t }), exit: () => meld('exit'),
     choose: async () => null, on: () => () => {},
     evidence: {
@@ -871,6 +889,18 @@ async function verbind() {
 
 const sw = await verbind();
 const ctx = sw.context;
+// Varianten: de velden van de variant vervangen die van OEFENING, zoals in schoolwijs.json.
+const SW_VARIANT = swKiesVariant();
+if (SW_VARIANT) Object.assign(OEFENING, OEFENING.varianten[SW_VARIANT]);
+const SW_SNELLE_INSTAP = (OEFENING.snelleInstap ?? true) && SHOT !== 'voorbeeld'; // shot=voorbeeld toont elk niveau
+function swKiesVariant() {
+  const ids = Object.keys(OEFENING.varianten ?? {});
+  if (!ids.length) return null;
+  const id = ctx.variant ?? ids[0];
+  if (ids.includes(id)) return id;
+  registreerFout(`Onbekende variant: ${id}`);
+  return ids[0];
+}
 // Zonder Schoolwijs is er geen versie.
 if (ctx.mode !== 'standalone' && ctx.app?.version) {
   const versie = document.createElement('p'); versie.className = 'sw-versie'; versie.textContent = `Versie ${ctx.app.version}`;

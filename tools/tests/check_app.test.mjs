@@ -48,7 +48,7 @@ const IN_ORDE = checkMjs('Schoolwijs controleert app\n\nIn orde: "Sjabloon: geta
 function check(args, env = {}) {
   const res = spawnSync(process.execPath, [CHECKER, ...args], {
     encoding: 'utf8',
-    timeout: 600000,
+    timeout: 1200000,
     env: { ...process.env, SW_CHECK_MJS: IN_ORDE, ...env },
   });
   return { code: res.status, uit: res.stdout + res.stderr };
@@ -65,6 +65,7 @@ describe('check_app.mjs zonder Chrome', () => {
     assert.match(uit, /· In orde: "Sjabloon: getallen" \(sjabloon-demo\), 5 bestanden\./);
     assert.match(uit, /· Getallen vergelijken: LO 4 · 2\.1\.7/);
     assert.match(uit, /1\/1 apps groen/);
+    assert.doesNotMatch(uit, /sw-sleutels/);
   });
 
   test('toont de fouten en de waarschuwingen van check.mjs', () => {
@@ -185,68 +186,60 @@ describe('check_app.mjs zonder Chrome', () => {
   });
 });
 
-/** Maakt van het manifest een bundle met twee varianten, die de vaardigheden verdelen. De tweede heeft een eigen cover. */
-function metVarianten(pas = (v) => v) {
-  return (tekst) => {
-    const m = JSON.parse(tekst);
-    const kies = (...namen) => Object.fromEntries(namen.map((n) => [n, m.skills[n]]));
-    const variants = pas([
-      { id: 'getallen-klein', title: 'Getallen tot 100', skills: kies('vergelijken', 'ordenen') },
-      { id: 'getallen-groot', title: 'Getallen tot 1000', skills: kies('koppelen', 'sorteren', 'aantikken'), cover: 'cover-groot.svg' },
-    ]);
-    // Elke variant heeft eigen vaardigheden: de bundle zelf heeft er geen.
-    const { skills, ...rest } = m;
-    return JSON.stringify({ ...rest, schemaVersion: 2, variants }, null, 2);
-  };
+/** Maakt van de bundle één app met de sleutels van alle varianten samen, zoals een app zonder varianten. */
+function eenApp(tekst) {
+  const { variants, ...m } = JSON.parse(tekst);
+  const samen = (veld) => Object.assign({}, ...variants.map((v) => v[veld]));
+  return JSON.stringify({ ...m, skills: samen('skills'), milestones: samen('milestones'), settings: samen('settings') }, null, 2);
 }
 
-/** Een app met varianten, met de cover van de tweede variant erbij. */
-function bundle(pas, map, naam) {
-  const app = kopie({ 'schoolwijs.json': metVarianten(pas) }, map, naam);
-  cpSync(join(app, 'cover.svg'), join(app, 'cover-groot.svg'));
-  return app;
-}
+/** Past de variant met deze index aan in het manifest. */
+const pasVariant = (i, pas) => (tekst) => {
+  const m = JSON.parse(tekst);
+  m.variants[i] = pas(m.variants[i]);
+  return JSON.stringify(m, null, 2);
+};
 
 describe('check_app.mjs met varianten', () => {
-  test('vergelijkt sw-sleutels met de sleutels van alle varianten samen', () => {
-    const { code, uit } = statisch(bundle());
+  test('controleert ook een app zonder varianten', () => {
+    const { code, uit } = statisch(kopie({ 'schoolwijs.json': eenApp }));
     assert.equal(code, 0, uit);
     assert.doesNotMatch(uit, /sw-sleutels/);
   });
 
   test('waarschuwt voor een sleutel van een variant die niet in sw-sleutels staat', () => {
-    const app = bundle(([klein, groot]) => [klein, { ...groot, skills: { ...groot.skills, schatten: { label: 'Schatten' } } }]);
+    const app = kopie({ 'schoolwijs.json': pasVariant(1, (v) => ({ ...v, skills: { ...v.skills, schatten: { label: 'Schatten' } } })) });
     const { code, uit } = statisch(app);
     assert.equal(code, 0, uit);
     assert.match(uit, /! skills in het manifest maar niet in sw-sleutels: schatten/);
   });
 
   test('controleert de cover van elke variant', () => {
-    const app = bundle();
-    rmSync(join(app, 'cover-groot.svg'));
+    const app = kopie();
+    rmSync(join(app, 'cover-1000.svg'));
     const { code, uit } = statisch(app);
     assert.equal(code, 1, uit);
-    assert.match(uit, /✗ cover-groot\.svg ontbreekt/);
+    assert.match(uit, /✗ cover-1000\.svg ontbreekt/);
     assert.doesNotMatch(uit, /✗ cover\.svg/);
   });
 
   test('meldt een id van een variant die al in een andere map staat', () => {
     const map = nieuweMap();
-    bundle(undefined, map, 'a');
-    kopie({ 'schoolwijs.json': (t) => t.replace('"id": "sjabloon-demo"', '"id": "getallen-groot"') }, map, 'b');
+    kopie({}, map, 'a');
+    kopie({ 'schoolwijs.json': (t) => eenApp(t).replace('"id": "sjabloon-demo"', '"id": "sjabloon-demo-tot-1000"') }, map, 'b');
     const { code, uit } = statisch(map);
     assert.equal(code, 1, uit);
-    assert.match(uit, /✗ id 'getallen-groot' wordt ook gebruikt door .*a/);
+    assert.match(uit, /✗ id 'sjabloon-demo-tot-1000' wordt ook gebruikt door .*a/);
   });
 
   test('toont de apps van de bundle uit check.mjs, met hun vaardigheden', () => {
     const lijst = checkMjs(
-      'Schoolwijs controleert app\n\nIn orde: "Sjabloon" (sjabloon-demo), 6 bestanden.\n- "Getallen tot 100" (getallen-klein)\n' +
+      'Schoolwijs controleert app\n\nIn orde: "Sjabloon: getallen" (sjabloon-demo), 6 bestanden.\n- "Sjabloon: getallen tot 100" (sjabloon-demo-tot-100)\n' +
         '  - Getallen vergelijken: LO 4 · 2.1.7\n\nDeze controle leest enkel de bestanden.\n',
     );
-    const { code, uit } = statisch(bundle(), { SW_CHECK_MJS: lijst });
+    const { code, uit } = statisch(kopie(), { SW_CHECK_MJS: lijst });
     assert.equal(code, 0, uit);
-    assert.match(uit, /· "Getallen tot 100" \(getallen-klein\)\n {3}· {3}Getallen vergelijken: LO 4 · 2\.1\.7/);
+    assert.match(uit, /· "Sjabloon: getallen tot 100" \(sjabloon-demo-tot-100\)\n {3}· {3}Getallen vergelijken: LO 4 · 2\.1\.7/);
   });
 });
 
@@ -287,7 +280,7 @@ function nepChrome(...regels) {
 describe('check_app.mjs met een Chrome die moeilijk start', () => {
   test('meldt meteen een Chrome die bij de start stopt', { timeout: 60000 }, () => {
     const t0 = Date.now();
-    const { code, uit } = check([kopie(), '--geen-schermafdruk'], { CHROME_BIN: nepChrome('exit 3') });
+    const { code, uit } = check([kopie({ 'schoolwijs.json': eenApp }), '--geen-schermafdruk'], { CHROME_BIN: nepChrome('exit 3') });
     assert.equal(code, 1, uit);
     assert.match(uit, /✗ browsertest mislukt: Chrome stopte bij de start \(code 3\)/);
     assert.ok(Date.now() - t0 < 8000, `duurde ${Date.now() - t0} ms`);
@@ -296,37 +289,38 @@ describe('check_app.mjs met een Chrome die moeilijk start', () => {
   // Op een nieuwe runner van GitHub start Chrome de eerste keer soms pas na meer dan 10 s.
   test('wacht op een Chrome die traag start', { skip: !existsSync(CHROME) && 'Chrome niet gevonden', timeout: 600000 }, () => {
     const traag = nepChrome('sleep 12', `exec "${CHROME}" "$@"`);
-    const { code, uit } = check([kopie(), '--geen-schermafdruk'], { CHROME_BIN: traag });
+    const { code, uit } = check([kopie({ 'schoolwijs.json': eenApp }), '--geen-schermafdruk'], { CHROME_BIN: traag });
     assert.equal(code, 0, uit);
     assert.match(uit, /· matrix: \d+ schermen .*, 0 probleem\/problemen/);
   });
 });
 
 describe('check_app.mjs in Chrome', { skip: existsSync(CHROME) ? false : `Chrome niet gevonden op ${CHROME} (zet CHROME_BIN)` }, () => {
-  test('het sjabloon past op elk formaat', { timeout: 600000 }, () => {
+  test('het sjabloon past op elk formaat, in elke variant', { timeout: 1200000 }, () => {
     const app = kopie();
-    const { code, uit } = check([app, '--geen-schermafdruk']);
-    assert.equal(code, 0, uit);
-    assert.match(uit, /· matrix: \d+ schermen .*, 0 probleem\/problemen/);
-    assert.match(uit, /· autoplay: .*complete=1/);
-    assert.ok(existsSync(join(dirname(app), '.check', 'feedback-gsm-390x670.png')), 'geen schermafdruk op de gsm');
-  });
-
-  test('test elke variant met ?variant=<id>, en maakt de schermafdruk van de eerste', { timeout: 600000 }, () => {
-    const app = bundle();
     const { code, uit } = check([app]);
     assert.equal(code, 0, uit);
-    assert.match(uit, /· variant getallen-klein: matrix: .*, 0 probleem\/problemen/);
-    assert.match(uit, /· variant getallen-groot: matrix: .*, 0 probleem\/problemen/);
-    assert.match(uit, /· variant getallen-klein: schermafdruk voor de notitie/);
-    assert.doesNotMatch(uit, /variant getallen-groot: schermafdruk voor de notitie/);
-    for (const map of ['.check-getallen-klein', '.check-getallen-groot', 'schermafdruk.png']) {
-      assert.ok(existsSync(join(dirname(app), map)), `${map} ontbreekt`);
+    // Elke variant toont haar eigen vaardigheden: 3 en 4, elk met 3 niveaus en 5 schermen.
+    assert.match(uit, /· variant sjabloon-demo-tot-100: matrix: 45 schermen .*, 0 probleem\/problemen/);
+    assert.match(uit, /· variant sjabloon-demo-tot-1000: matrix: 60 schermen .*, 0 probleem\/problemen/);
+    assert.match(uit, /· variant sjabloon-demo-tot-100: autoplay: .*complete=1/);
+    assert.match(uit, /· variant sjabloon-demo-tot-1000: autoplay: .*complete=1/);
+    assert.match(uit, /· variant sjabloon-demo-tot-100: schermafdruk voor de notitie/);
+    assert.doesNotMatch(uit, /variant sjabloon-demo-tot-1000: schermafdruk voor de notitie/);
+    for (const pad of ['.check-sjabloon-demo-tot-100/feedback-gsm-390x670.png', '.check-sjabloon-demo-tot-1000/feedback-gsm-390x670.png', 'schermafdruk.png']) {
+      assert.ok(existsSync(join(dirname(app), pad)), `${pad} ontbreekt`);
     }
   });
 
+  test('meldt een variant die niet in OEFENING.varianten staat', { timeout: 600000 }, () => {
+    const app = kopie({ 'schoolwijs.json': eenApp });
+    const { code, uit } = check([app, '--geen-schermafdruk'], { SW_QUERY: 'variant=weg' });
+    assert.equal(code, 1, uit);
+    assert.match(uit, /JS-fouten .*Onbekende variant: weg/);
+  });
+
   test('meldt een app die te breed is, met de query om het na te spelen', { timeout: 600000 }, () => {
-    const app = kopie({ 'index.html': (t) => t.replace('</style>', 'main { min-width: 2500px }</style>') });
+    const app = kopie({ 'schoolwijs.json': eenApp, 'index.html': (t) => t.replace('</style>', 'main { min-width: 2500px }</style>') });
     const { code, uit } = check([app, '--geen-schermafdruk', '--layout', 'gestapeld']);
     assert.equal(code, 1, uit);
     assert.match(uit, /✗ vraag @ digibord 1920×870: past niet zonder scrollen .*\[shot=vraag&layout=gestapeld\]/);
