@@ -563,8 +563,8 @@ async function volledigeTest(chrome, basis, outDir, itemIds) {
   const groepen = [];
   if (!info) matrix.overgeslagen = 'geen data-sw-matrix (motor ouder dan het sjabloon)';
   else {
-    const shots = info.voorbeeld ? ['voorbeeld', 'vraag', 'juist', 'feedback', 'uitleg'] : ['vraag', 'juist', 'feedback', 'uitleg'];
-    for (const skill of info.skills) for (let n = 1; n <= info.niveaus; n++) {
+    const shots = info.example ? ['voorbeeld', 'vraag', 'juist', 'feedback', 'uitleg'] : ['vraag', 'juist', 'feedback', 'uitleg'];
+    for (const skill of info.skills) for (let n = 1; n <= info.levels; n++) {
       groepen.push({ doel: matrix, label: `${skill} niveau ${n}`, params: `skill=${encodeURIComponent(skill)}&niveau=${n}`, shots });
     }
   }

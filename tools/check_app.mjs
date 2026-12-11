@@ -322,9 +322,9 @@ function controleerDynamisch(app, m, r, opties, variant = null, eerste = true) {
   else {
     if (auto.complete !== 1) r.fout(`autoplay: evidence.complete werd ${tekst(auto.complete)} keer opgeroepen (moet 1 zijn)`);
     if (a.fouten || a.consoleFouten?.length) r.fout(`autoplay: fouten ${tekst(a.foutLijst)} ${tekst(a.consoleFouten)}`);
-    r.info.push(`autoplay: ${tekst(auto.antwoorden)} antwoorden (${auto.tips ?? 0} na een tip) in ${tekst(auto.stappen)} stappen, complete=${tekst(auto.complete)}, ` +
-      `mijlpalen=${tekst(auto.mijlpalen)}, eindniveaus=${tekst(auto.model)}`);
-    if (auto.volgorde) r.info.push(`volgorde: ${tekst(auto.volgorde)}`);
+    r.info.push(`autoplay: ${tekst(auto.answers)} antwoorden (${auto.hints ?? 0} na een tip) in ${tekst(auto.steps)} stappen, complete=${tekst(auto.complete)}, ` +
+      `mijlpalen=${tekst(auto.milestones)}, eindniveaus=${tekst(auto.model)}`);
+    if (auto.order) r.info.push(`volgorde: ${tekst(auto.order)}`);
   }
   const toon = opties.alle ? Infinity : 12;
   const problemen = (soort, x) => {
