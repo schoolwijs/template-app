@@ -262,13 +262,17 @@ class Chrome {
       '--disable-sync', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows',
       '--disable-features=BackForwardCache', '--mute-audio', `--user-data-dir=${this.profiel}`, '--remote-debugging-port=0', 'about:blank',
     ], { stdio: ['ignore', 'ignore', 'ignore'] });
+    // Een eerste start op een nieuwe runner duurt soms meer dan 10 s. Stopt Chrome, dan wacht dit niet langer.
+    let gestopt = '';
+    this.proc.once('exit', (code, signaal) => { gestopt = signaal || `code ${code}`; });
     const f = join(this.profiel, 'DevToolsActivePort');
     let poort = '', pad = '';
-    for (let i = 0; i < 400 && !pad; i++) {
+    for (let t0 = Date.now(); !pad && !gestopt && Date.now() - t0 < 30000;) {
       if (existsSync(f)) [poort, pad = ''] = readFileSync(f, 'utf8').split('\n');
       if (!pad) await sleep(25);
     }
-    if (!pad) throw new Error('Chrome startte niet (geen DevToolsActivePort)');
+    if (gestopt) throw new Error(`Chrome stopte bij de start (${gestopt})`);
+    if (!pad) throw new Error('Chrome startte niet binnen 30 s (geen DevToolsActivePort)');
     this.ws = new WebSocket(`ws://127.0.0.1:${poort}${pad}`);
     this.ws.onmessage = (e) => {
       const m = JSON.parse(e.data);

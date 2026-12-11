@@ -277,6 +277,31 @@ describe('check_app.mjs: de opties', () => {
   });
 });
 
+/** Een programma in de plaats van Chrome: een shellscript met deze regels. */
+function nepChrome(...regels) {
+  const pad = join(nieuweMap(), 'chrome');
+  writeFileSync(pad, `#!/bin/sh\n${regels.join('\n')}\n`, { mode: 0o755 });
+  return pad;
+}
+
+describe('check_app.mjs met een Chrome die moeilijk start', () => {
+  test('meldt meteen een Chrome die bij de start stopt', { timeout: 60000 }, () => {
+    const t0 = Date.now();
+    const { code, uit } = check([kopie(), '--geen-schermafdruk'], { CHROME_BIN: nepChrome('exit 3') });
+    assert.equal(code, 1, uit);
+    assert.match(uit, /✗ browsertest mislukt: Chrome stopte bij de start \(code 3\)/);
+    assert.ok(Date.now() - t0 < 8000, `duurde ${Date.now() - t0} ms`);
+  });
+
+  // Op een nieuwe runner van GitHub start Chrome de eerste keer soms pas na meer dan 10 s.
+  test('wacht op een Chrome die traag start', { skip: !existsSync(CHROME) && 'Chrome niet gevonden', timeout: 600000 }, () => {
+    const traag = nepChrome('sleep 12', `exec "${CHROME}" "$@"`);
+    const { code, uit } = check([kopie(), '--geen-schermafdruk'], { CHROME_BIN: traag });
+    assert.equal(code, 0, uit);
+    assert.match(uit, /· matrix: \d+ schermen .*, 0 probleem\/problemen/);
+  });
+});
+
 describe('check_app.mjs in Chrome', { skip: existsSync(CHROME) ? false : `Chrome niet gevonden op ${CHROME} (zet CHROME_BIN)` }, () => {
   test('het sjabloon past op elk formaat', { timeout: 600000 }, () => {
     const app = kopie();
