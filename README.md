@@ -233,6 +233,13 @@ node tools/check_app.mjs app
 - het speelt een hele reeks en controleert dat de app `evidence.complete` één keer oproept. Die reeks antwoordt rechtstreeks, zonder de bediening;
 - het zet schermafdrukken in `.check/` en een nieuwe `schermafdruk.png` in de hoofdmap.
 
+Heeft `schoolwijs.json` varianten (`variants`, zie "Eén bundle, meer apps" in [llms.txt](https://www.schoolwijs.be/llms.txt)), dan controleert `check_app.py` elke variant apart:
+
+- het manifest van elke variant: de velden van de bundle, met de velden van de variant erover;
+- de cover van elke variant;
+- de sleutels in de code: samen met die van alle varianten;
+- de test in Chrome, met `?variant=<id>` in de URL. Lees in de app de variant dus ook uit `?variant=`. De schermafdrukken komen in `.check-<id>/`, en `schermafdruk.png` is die van de eerste variant. De test duurt per variant even lang.
+
 Achter elk probleem staat de query om het na te spelen, zoals `[shot=feedback&skill=ordenen&niveau=3&item=o3-21-17-543-635-910]`. Maak er een schermafdruk mee (zie verder).
 
 | Optie | Wat het doet |
@@ -296,7 +303,7 @@ Staat de app op GitHub, dan doet de workflow dat voor jou. Hij roept de gedeelde
 
 - Bij elke push controleert hij de app met `check.mjs` van Schoolwijs. De fouten staan bij de run in het tabblad Actions.
 - Daarna test hij elk scherm in Chrome met `tools/check_app.mjs`. Een scherm dat niet past, maakt de run rood, maar de release blijft.
-- Bij elke push naar `main` maakt hij een release `v<nummer>` met `<id>.zip`. Is de repository publiek, dan downloadt iedereen die zip zonder aanmelden, ook via `https://github.com/<eigenaar>/<repository>/releases/latest/download/<id>.zip`.
+- Bij elke push naar `main` maakt hij een release `v<nummer>` met `<id>.zip`. `<id>` is de `id` bovenaan in `schoolwijs.json`, ook als de app varianten heeft. Is de repository publiek, dan downloadt iedereen die zip zonder aanmelden, ook via `https://github.com/<eigenaar>/<repository>/releases/latest/download/<id>.zip`.
 - Is de repository een vertrouwde bron van Schoolwijs, dan staat elke release meteen live. Een beheerder voegt ze toe bij Beheer, "Vertrouwde bronnen". Een vertrouwde bron is publiek.
 
 ## Een nieuwe versie van het sjabloon
