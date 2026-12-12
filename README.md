@@ -181,7 +181,7 @@ Een kleur alleen volstaat niet voor wie kleuren slecht ziet. Elke gemarkeerde ka
 - een streeprand bij een fout antwoord, even dik als de gewone rand;
 - het resultaat in de naam voor een schermlezer: "7, juist" of "7, fout".
 
-Bij `tap` krijgt een stuk dat de leerling miste een holle ✓, een streeprand en de naam "3, gemist". Bij `connect` staat het rondje op beide items van een lijn. De klassen zijn `mark-good`, `mark-wrong` en `mark-missed`. Het rondje is een pseudo-element met `position: absolute`: de kaart, het stuk, het item of het vak verandert niet van grootte, en het beeld blijft staan.
+Bij `tap` krijgt een stuk dat de leerling miste een holle ✓, een streeprand en de naam "3, gemist". Bij `connect` staat het rondje op beide items van een lijn. De klassen zijn `mark-good`, `mark-wrong` en `mark-missed`. Het rondje is een pseudo-element met `position: absolute`: de kaart, het stuk, het item of het vak verandert niet van grootte, en het beeld blijft staan. De demo doet dit in `afterAnswer`, bij `ordenen`, `koppelen`, `sorteren` en `aantikken`.
 
 `connect`, `sort`, `tap`, `order`, `fillIn`, `slider` en `stepper` hebben ook `readOnly: true`: dan tonen ze `start`, zonder Controleren, en reageren ze niet. Gebruik dat in een uitgewerkt voorbeeld, in `example(…).after`.
 

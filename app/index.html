@@ -379,8 +379,9 @@ main.app:where([data-layout='podium']) #start .picture { background: var(--app-s
 :root { --check-height: 3rem; }
 /* Check with a status. While the answer is not complete, there is no button (a dead button looked "broken"): in its
    place is the status, which says what is still missing ("Nog 2 te verbinden"). When the answer is complete, the
-   button appears there, with the status (for example "2 aangetikt") next to it. The row keeps the height of the button: nothing jumps. */
-.check-row { display: flex; flex-flow: row wrap; justify-content: flex-start; align-items: center; gap: .3rem .6rem; min-height: var(--check-height); }
+   button appears there, with the status (for example "2 aangetikt") next to it. The row keeps the height of the button: nothing jumps.
+   The status stays next to the button, also when it is long: its text wraps in its own part of the row (nowrap), so the row never gets a second line. */
+.check-row { display: flex; flex-flow: row nowrap; justify-content: flex-start; align-items: center; gap: .3rem .6rem; min-height: var(--check-height); }
 .check-row .sw-button { flex: none; }
 .check-row .sw-button:is(:disabled, [aria-disabled='true']) { display: none; }
 .check-row .status { flex: 0 1 auto; min-width: 0; margin: 0; text-align: left; color: var(--app-ink); font: 700 .92rem/1.25 var(--app-font); }

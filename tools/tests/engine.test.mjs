@@ -443,6 +443,19 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
       assert.deepEqual(await steps({ count: 2 }, 2), [['Nog 2 aan te tikken', true], ['Nog 1 aan te tikken', true], ['2 van 2 aangetikt', false]]);
     });
 
+    test('keeps the status next to the Check button, in one row, also when the status is long', async () => {
+      const r = await inEngine(`
+        const stage = $('stage'); stage.replaceChildren(); ui.task(stage, 'Taak');
+        ui.tap(stage, { pieces: ['a', 'b', 'c'].map((x) => ({ id: x, html: x })), unit: 'getallen in de lijst', buttonIn: $('panel'), done() {} });
+        const row = $('panel').querySelector('.check-row'), before = row.getBoundingClientRect().height;
+        stage.querySelectorAll('.piece').forEach((p) => p.click());
+        const button = row.querySelector('button').getBoundingClientRect(), status = row.querySelector('.status').getBoundingClientRect();
+        return { before, after: row.getBoundingClientRect().height, sameRow: status.top < button.bottom, text: row.querySelector('.status').textContent };`, { size: [390, 670] });
+      assert.equal(r.text, '3 getallen in de lijst aangetikt');
+      assert.equal(r.sameRow, true, 'the status wraps under the button');
+      assert.equal(r.after, r.before, 'the row changes height when the button comes');
+    });
+
     test('keeps the min of the app, also with count', async () => {
       assert.deepEqual(await steps({ count: 3, min: 2 }, 3), [['Nog 2 aan te tikken', true], ['Nog 1 aan te tikken', true], ['2 van 3 aangetikt', false], ['3 van 3 aangetikt', false]]);
     });
