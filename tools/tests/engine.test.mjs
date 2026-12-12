@@ -1,0 +1,463 @@
+// Tests of the engine and the components in app/index.html, in headless Chrome with a fake Schoolwijs (sw).
+// node --test 'tools/tests/*.test.mjs'. They are skipped if Chrome is missing.
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+import { CHROME, HAS_CHROME, context, inEngine } from './engine-helper.mjs';
+
+describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found at ${CHROME} (set CHROME_BIN)` }, () => {
+  describe('the text of a response', () => {
+    test('keeps the signs < and > that are not a tag', async () => {
+      const r = await inEngine(`return ['1 < 27 < 32', 'a < b en b > c', 'i<j and j>k', 'x<y>z'].map(clip);`);
+      assert.deepEqual(r, ['1 < 27 < 32', 'a < b en b > c', 'i<j and j>k', 'x<y>z']);
+    });
+
+    test('removes real HTML tags', async () => {
+      const r = await inEngine(`return [clip('<b>vet</b> en <span class="x">tekst</span><br/>'), swClip('Kleiner dan <em>10</em> < 20')];`);
+      assert.deepEqual(r, ['vet en tekst', 'Kleiner dan 10 < 20']);
+    });
+  });
+  describe('stream and finality from the class', () => {
+    // An app with the settings stroom and finaliteit, as the manifest has them: the default of the manifest is 'klas', and EXERCISE.defaults
+    // holds the real fallback.
+    const withDefaults = (text) => text.replace('defaults: { skills, aantal: 10 },', "defaults: { skills, aantal: 10, stroom: 'a', finaliteit: 'doorstroom' },");
+    /** The settings that the app sees, for this class and these settings of the assignment (the manifest defaults are in them). */
+    const seen = (klass, given = {}, { mode = 'learner', query } = {}) => {
+      const ctx = context({ mode, class: klass, settings: { skills: ['vergelijken'], aantal: 10, stroom: 'klas', finaliteit: 'klas', ...given } });
+      return inEngine('const s = settings(); return { stroom: s.stroom, finaliteit: s.finaliteit };', { ctx, edit: withDefaults, ...(query ? { query } : {}) });
+    };
+
+    test('turns klas into the stream of the class', async () => {
+      assert.equal((await seen({ grade: 's1', stream: 'B', finality: null })).stroom, 'b');
+      assert.equal((await seen({ grade: 's2', stream: 'A', finality: null })).stroom, 'a');
+    });
+
+    test('turns klas into the finality of the class', async () => {
+      assert.equal((await seen({ grade: 's4', stream: null, finality: 'arbeidsmarkt' })).finaliteit, 'arbeidsmarkt');
+      assert.equal((await seen({ grade: 's5', stream: null, finality: 'dubbel' })).finaliteit, 'dubbel');
+    });
+
+    test('uses EXERCISE.defaults for klas when the class has no value, and never gives klas to the app', async () => {
+      for (const [klass, mode] of [[null, 'guest'], [null, 'learner'], [{ grade: 's3', stream: null, finality: null }, 'learner'], [{ grade: '4', stream: null, finality: null }, 'learner']]) {
+        assert.deepEqual(await seen(klass, {}, { mode }), { stroom: 'a', finaliteit: 'doorstroom' });
+      }
+    });
+
+    test('keeps a value that the teacher chose, also when it is the default or the class says something else', async () => {
+      const dubbel = { grade: 's4', stream: null, finality: 'dubbel' };
+      assert.equal((await seen(dubbel, { finaliteit: 'doorstroom' })).finaliteit, 'doorstroom');
+      assert.equal((await seen({ grade: 's1', stream: 'B', finality: null }, { stroom: 'a' })).stroom, 'a');
+      assert.deepEqual(await seen({ grade: 's1', stream: 'A', finality: 'dubbel' }, { stroom: 'b', finaliteit: 'arbeidsmarkt' }), { stroom: 'b', finaliteit: 'arbeidsmarkt' });
+    });
+
+    test('keeps the overrides of the test modes working', async () => {
+      const klass = { grade: 's1', stream: 'B', finality: null };
+      assert.equal((await seen(klass, {}, { query: 'scherm=vraag&vaardigheid=vergelijken&instelling.stroom=a' })).stroom, 'a');
+      assert.equal((await seen(klass, { stroom: 'a' }, { query: 'scherm=vraag&vaardigheid=vergelijken&instelling.stroom=klas' })).stroom, 'b');
+    });
+
+    test('reports an EXERCISE.defaults without a real value', async () => {
+      const r = await inEngine("const s = settings(); return { stroom: s.stroom ?? null, errors: html.dataset.swErrorList };", {
+        ctx: context({ settings: { stroom: 'klas' } }), edit: (text) => text.replace('defaults: { skills, aantal: 10 },', "defaults: { skills, aantal: 10, stroom: 'klas' },"),
+      });
+      assert.equal(r.stroom, null);
+      assert.match(r.errors, /EXERCISE\.defaults\.stroom moet een echte waarde zijn/);
+    });
+  });
+  describe('the task on the stage', () => {
+    test('stretches only the element right after the task, not one deeper in the stage', async () => {
+      const r = await inEngine(`
+        $('stage').innerHTML = '<p class="task">Taak</p><div id="direct">a</div><section><p class="task">Diep</p><div id="deep">b</div></section>';
+        const grow = (id) => getComputedStyle(document.getElementById(id)).flexGrow;
+        return { direct: grow('direct'), deep: grow('deep') };`);
+      assert.deepEqual(r, { direct: '1', deep: '0' });
+    });
+  });
+  describe('the color of what is chosen', () => {
+    // A tapped piece, a chosen card and a chosen item of ui.connect.
+    const colors = `
+      const stage = $('stage');
+      ui.tap(stage, { pieces: [{ id: '1', html: '1' }], start: ['1'], done() {} });
+      stage.insertAdjacentHTML('beforeend', '<div class="card draggable is-chosen" id="card">2</div><div class="connect"><div class="column left"><button class="node is-chosen" id="item">3</button></div></div>');
+      const css = (el, p) => getComputedStyle(el)[p];
+      return { piece: css(stage.querySelector('.piece'), 'borderTopColor'), pieceBackground: css(stage.querySelector('.piece'), 'backgroundColor'), card: css($('card'), 'outlineColor'), item: css($('item'), 'outlineColor') };`;
+
+    test('is the gold of Schoolwijs by default', async () => {
+      const r = await inEngine(colors);
+      assert.deepEqual(r, { piece: 'rgb(223, 158, 49)', pieceBackground: 'rgb(255, 241, 203)', card: 'rgb(223, 158, 49)', item: 'rgb(223, 158, 49)' });
+    });
+
+    test('follows --app-chosen and --app-chosen-soft', async () => {
+      const r = await inEngine(`document.documentElement.style.setProperty('--app-chosen', 'rgb(1, 2, 3)'); document.documentElement.style.setProperty('--app-chosen-soft', 'rgb(4, 5, 6)');${colors}`);
+      assert.deepEqual(r, { piece: 'rgb(1, 2, 3)', pieceBackground: 'rgb(4, 5, 6)', card: 'rgb(1, 2, 3)', item: 'rgb(1, 2, 3)' });
+    });
+  });
+  describe('ui.fitIn', () => {
+    const frames = 'const frames = async (n) => { for (let i = 0; i < n; i++) await new Promise((ok) => requestAnimationFrame(ok)); };';
+    /** Lines of text in an element that is as high as its content, in the stage. */
+    const lines = (n, size = '1.2rem') => `Array.from({ length: ${n} }, (_, i) => '<p style="margin:0;font-size:${size}">Regel ' + i + '</p>').join('')`;
+
+    test('does not give a ResizeObserver error when the fit changes the size of its container', async () => {
+      // The container is a flex column that centers its content and is as high as the content, up to the stage.
+      const r = await inEngine(`${frames}
+        const stage = $('stage'); stage.replaceChildren(); stage.style.flexDirection = 'column'; stage.style.justifyContent = 'center';
+        const wrap = document.createElement('div'); wrap.style.cssText = 'display:flex;flex-direction:column;justify-content:center;max-height:100%;min-height:0;'; stage.append(wrap);
+        const el = document.createElement('div'); el.innerHTML = ${lines(19)}; wrap.append(el);
+        ui.fitIn(el);
+        await frames(10);
+        for (const h of [400, 350, 300, 250, 330]) { stage.style.height = h + 'px'; stage.style.maxHeight = h + 'px'; await frames(6); }
+        await frames(10);
+        return { errors: html.dataset.swErrors, list: html.dataset.swErrorList ?? null, zoom: Number(el.style.zoom) };`);
+      assert.equal(r.errors, '0', r.list);
+      assert.ok(r.zoom > 0 && r.zoom < 1, `the content is not fitted (zoom ${r.zoom})`);
+    });
+
+    test('fits again after the letter size changes', async () => {
+      const r = await inEngine(`
+        const stage = $('stage'); stage.replaceChildren();
+        const el = document.createElement('div'); el.innerHTML = ${lines(17)}; stage.append(el);
+        ui.fitIn(el);
+        const out = [];
+        for (const reading of ['large', 'default', 'large', 'dyslexia']) {
+          html.dataset.swReading = reading; swFitLetters(true);
+          const before = el.style.zoom;
+          for (const fit of swFitters) fit();
+          out.push({ reading, before, after: el.style.zoom });
+        }
+        return out;`);
+      for (const { reading, before, after } of r) assert.equal(before, after, `the zoom was stale after the change to ${reading}`);
+      assert.ok(Number(r[0].after) < Number(r[1].after), 'large letters need a smaller zoom than the normal size');
+    });
+
+    test('does not make text smaller than minLetter, but does with a lower minLetter', async () => {
+      // 40 lines of 0.8 rem do not fit. They are already under the default minimum of 0.85 rem.
+      const zoom = (options) => inEngine(`
+        const stage = $('stage'); stage.replaceChildren();
+        const el = document.createElement('div'); el.innerHTML = ${lines(40, '.8rem')}; stage.append(el);
+        ui.fitIn(el, ${options});
+        return Number(el.style.zoom || 1);`);
+      assert.equal(await zoom('{}'), 1);
+      assert.ok((await zoom('{ minLetter: 0.3 }')) < 1);
+    });
+
+    test('keeps content that is too big at the top of the stage (safe center)', async () => {
+      const r = await inEngine(`
+        const stage = $('stage'); stage.replaceChildren();
+        const el = document.createElement('div'); el.innerHTML = ${lines(60)}; el.style.flex = 'none'; stage.append(el);
+        const st = getComputedStyle(stage);
+        return { justify: st.justifyContent, align: st.alignItems, top: el.getBoundingClientRect().top - stage.getBoundingClientRect().top };`);
+      assert.equal(r.justify, 'safe center');
+      assert.equal(r.align, 'safe center');
+      assert.ok(r.top >= 0, `the content starts ${r.top} px above the stage`);
+    });
+  });
+  describe('ui.sort', () => {
+    test('gives its fit(), so an app that changes the content can fit again', async () => {
+      const r = await inEngine(`
+        const stage = $('stage'); stage.replaceChildren();
+        const cards = Array.from({ length: 3 }, (_, i) => ({ id: 'c' + i, html: 'Kaart ' + i }));
+        const sort = ui.sort(stage, { cards, bins: [{ id: 'a', html: 'A' }, { id: 'b', html: 'B' }], done() {} });
+        const before = Number(sort.fit && stage.querySelector('.sort').style.zoom || 1);
+        // the app adds 40 cards and asks for a new fit
+        stage.querySelector('.source-bin').insertAdjacentHTML('beforeend', Array.from({ length: 40 }, (_, i) => '<div class="card draggable" data-id="x' + i + '">Extra kaart ' + i + '</div>').join(''));
+        sort.fit();
+        await new Promise((ok) => requestAnimationFrame(ok));
+        return { type: typeof sort.fit, before, after: Number(stage.querySelector('.sort').style.zoom || 1) };`);
+      assert.equal(r.type, 'function');
+      assert.equal(r.before, 1);
+      assert.ok(r.after < 1, `the sort did not fit again (zoom ${r.after})`);
+    });
+
+    test('has a fit() that does nothing with fit: false', async () => {
+      const r = await inEngine(`
+        const stage = $('stage'); stage.replaceChildren();
+        const sort = ui.sort(stage, { cards: [{ id: 'c', html: 'K' }], bins: [{ id: 'a', html: 'A' }], done() {}, fit: false });
+        sort.fit(); return typeof sort.fit;`);
+      assert.equal(r, 'function');
+    });
+  });
+  describe('marks', () => {
+    // For each element: its marks, its name for a screen reader, its border and its badge, and whether its size stayed the same.
+    const SNAPSHOT = `
+      const box = (el) => { const r = el.getBoundingClientRect(); return [Math.round(r.width * 10), Math.round(r.height * 10)].join('x'); };
+      const sizes = new Map();
+      const watch = (els) => els.forEach((el) => sizes.set(el, box(el)));
+      const look = (el, pseudo = '::after') => {
+        const st = getComputedStyle(el), badge = getComputedStyle(el, pseudo);
+        return { good: el.classList.contains('mark-good'), wrong: el.classList.contains('mark-wrong'), missed: el.classList.contains('mark-missed'), name: el.getAttribute('aria-label'),
+          border: st.borderTopStyle, borderWidth: st.borderTopWidth, badge: badge.content, badgeSize: badge.position === 'absolute' ? badge.width : null, sameSize: sizes.get(el) === box(el) };
+      };`;
+    const run = (body) => inEngine(`${SNAPSHOT} const stage = $('stage'); stage.replaceChildren(); ${body}`);
+
+    test('ui.sort shows a ✓ or ✗ badge, a dashed border for a wrong card and the result in the name', async () => {
+      const r = await run(`
+        const sort = ui.sort(stage, { cards: [{ id: '4', html: '4' }, { id: '7', html: '7' }], bins: [{ id: 'even', html: 'even' }, { id: 'oneven', html: 'oneven' }], start: { 4: 'even', 7: 'even' }, done() {}, fit: false });
+        const cards = [...stage.querySelectorAll('.bin .card')]; watch(cards);
+        sort.mark((card, bin) => (Number(card) % 2 ? 'oneven' : 'even') === bin);
+        return cards.map((c) => look(c));`);
+      assert.deepEqual(r.map((x) => [x.good, x.wrong, x.name, x.border, x.badge, x.sameSize]), [
+        [true, false, '4, juist', 'solid', '"✓"', true],
+        [false, true, '7, fout', 'dashed', '"✗"', true],
+      ]);
+      assert.deepEqual(r.map((x) => x.borderWidth), ['2px', '2px']);
+      assert.equal(Math.round(parseFloat(r[0].badgeSize)), 21, 'the badge is 1.3 rem');
+    });
+
+    test('ui.tap shows ✓ and ✗, and a hollow ✓ with a dashed border for a piece that was missed', async () => {
+      const r = await run(`
+        const tap = ui.tap(stage, { pieces: [{ id: '1', html: '1' }, { id: '2', html: '2' }, { id: '3', html: '3' }], start: ['1', '2'], done() {} });
+        const pieces = [...stage.querySelectorAll('.piece')]; watch(pieces);
+        tap.mark((id) => id !== '2');
+        return pieces.map((p) => look(p));`);
+      assert.deepEqual(r.map((x) => [x.good, x.wrong, x.missed, x.name, x.border, x.badge, x.sameSize]), [
+        [true, false, false, '1, juist', 'solid', '"✓"', true],
+        [false, true, false, '2, fout', 'dashed', '"✗"', true],
+        [false, false, true, '3, gemist', 'dashed', '"✓"', true],
+      ]);
+    });
+
+    test('ui.connect shows the badge on both items of a line, in ::before', async () => {
+      const r = await run(`
+        const items = (side) => ['a', 'b'].map((id) => ({ id: side + id, html: side + id }));
+        const connect = ui.connect(stage, { left: items('l'), right: items('r'), start: { la: 'ra', lb: 'rb' }, done() {} });
+        const nodes = [...stage.querySelectorAll('.node')]; watch(nodes);
+        connect.mark((l) => l === 'la');
+        return nodes.map((n) => ({ id: n.dataset.id, ...look(n, '::before'), dot: getComputedStyle(n, '::after').width }));`);
+      assert.deepEqual(r.map((x) => [x.id, x.good, x.wrong, x.name, x.border, x.badge, x.sameSize]), [
+        ['la', true, false, 'la, juist', 'solid', '"✓"', true],
+        ['lb', false, true, 'lb, fout', 'dashed', '"✗"', true],
+        ['ra', true, false, 'ra, juist', 'solid', '"✓"', true],
+        ['rb', false, true, 'rb, fout', 'dashed', '"✗"', true],
+      ]);
+      assert.ok(r.every((x) => Math.round(parseFloat(x.dot)) === 14), 'the dot of the item is not the badge');
+    });
+
+    test('ui.order has a mark(isCorrect(slotIndex, cardText)) with the badge on the slots, and is still the element', async () => {
+      const r = await run(`
+        const order = ui.order(stage, ['5', '12', '9'], () => {}, { start: ['5', '9', '12'] });
+        const slots = [...stage.querySelectorAll('.slot')]; watch(slots);
+        const asked = [];
+        order.mark((i, text) => { asked.push([i, text]); return text === ['5', '9', '12'][i] && i !== 2; });
+        return { isElement: order instanceof HTMLElement, asked, slots: slots.map((v) => look(v)) };`);
+      assert.equal(r.isElement, true);
+      assert.deepEqual(r.asked, [[0, '5'], [1, '9'], [2, '12']]);
+      assert.deepEqual(r.slots.map((x) => [x.good, x.wrong, x.name, x.border, x.badge, x.sameSize]), [
+        [true, false, 'Plaats 1: 5, juist', 'solid', '"✓"', true],
+        [true, false, 'Plaats 2: 9, juist', 'solid', '"✓"', true],
+        [false, true, 'Plaats 3: 12, fout', 'dashed', '"✗"', true],
+      ]);
+    });
+
+    test('ui.fillIn shows the badge on the slots', async () => {
+      const r = await run(`
+        const fill = ui.fillIn(stage, { template: '{a} + {b}', cards: [{ id: '1', html: '1' }, { id: '2', html: '2' }], slotLabels: { a: 'eerste', b: 'tweede' }, start: { a: '1', b: '2' }, done() {} });
+        const slots = [...stage.querySelectorAll('.fill-slot')]; watch(slots);
+        fill.mark((slot, id) => slot === 'a');
+        return slots.map((v) => look(v));`);
+      assert.deepEqual(r.map((x) => [x.good, x.wrong, x.name, x.border, x.badge, x.sameSize]), [
+        [true, false, 'eerste: 1, juist', 'solid', '"✓"', true],
+        [false, true, 'tweede: 2, fout', 'dashed', '"✗"', true],
+      ]);
+    });
+  });
+  describe('ui.connect', () => {
+    const SETUP = `
+      const stage = $('stage'); stage.replaceChildren();
+      const items = (side, n) => Array.from({ length: n }, (_, i) => ({ id: side + i, html: side + i }));
+      const connect = (left, right, options = {}) => ui.connect(stage, { left: items('l', left), right: items('r', right), done() {}, ...options });
+      const node = (id) => stage.querySelector('.node[data-id="' + id + '"]');
+      const lit = () => [...stage.querySelectorAll('.node.is-target')].map((n) => n.dataset.id);
+      const chosen = () => [...stage.querySelectorAll('.node.is-chosen')].map((n) => n.dataset.id);
+      const status = () => stage.querySelector('.status').textContent;
+      const tap = async (id) => { node(id).click(); await new Promise((ok) => requestAnimationFrame(ok)); };`;
+
+    test('lights up the other column after a first tap, and the status says what to do next', async () => {
+      const r = await inEngine(`${SETUP}
+        connect(3, 3);
+        const steps = [{ step: 'start', lit: lit(), status: status() }];
+        await tap('l1'); steps.push({ step: 'after l1', lit: lit(), chosen: chosen(), status: status() });
+        await tap('r2'); steps.push({ step: 'after r2', lit: lit(), chosen: chosen(), status: status() });
+        await tap('r0'); steps.push({ step: 'after r0', lit: lit(), chosen: chosen(), status: status() });
+        await tap('r0'); steps.push({ step: 'r0 again', lit: lit(), chosen: chosen(), status: status() });
+        return steps;`);
+      assert.deepEqual(r, [
+        { step: 'start', lit: [], status: 'Nog 3 te verbinden' },
+        { step: 'after l1', lit: ['r0', 'r1', 'r2'], chosen: ['l1'], status: 'Tik nu rechts iets aan.' },
+        { step: 'after r2', lit: [], chosen: [], status: 'Nog 2 te verbinden' },
+        { step: 'after r0', lit: ['l0', 'l1', 'l2'], chosen: ['r0'], status: 'Tik nu links iets aan.' },
+        { step: 'r0 again', lit: [], chosen: [], status: 'Nog 2 te verbinden' },
+      ]);
+    });
+
+    test('does not keep an item chosen after its line is removed', async () => {
+      const r = await inEngine(`${SETUP}
+        const c = connect(2, 2);
+        await tap('l0'); await tap('r1');
+        const linked = [...c.pairs];
+        await tap('r1'); // an item with a line: the tap removes the line
+        return { linked, after: [...c.pairs], chosen: chosen(), lit: lit(), status: status(), connected: stage.querySelectorAll('.node.is-connected').length };`);
+      assert.deepEqual(r, { linked: [['l0', 'r1']], after: [], chosen: [], lit: [], status: 'Nog 2 te verbinden', connected: 0 });
+    });
+
+    test('lights up nothing after the answer', async () => {
+      const r = await inEngine(`${SETUP}
+        const c = connect(1, 1, { start: { l0: 'r0' } });
+        stage.querySelector('.check-row button').click();
+        await tap('l0');
+        return { lit: lit(), chosen: chosen(), pairs: [...c.pairs] };`);
+      assert.deepEqual(r, { lit: [], chosen: [], pairs: [['l0', 'r0']] });
+    });
+
+    test('gives both columns rows of the same height when they have the same number of items', async () => {
+      const r = await inEngine(`${SETUP}
+        ui.connect(stage, { left: [{ id: 'a', html: '1' }, { id: 'b', html: '12<br>twee regels' }, { id: 'c', html: '3' }], right: [{ id: 'x', html: 'een' }, { id: 'y', html: 'twaalf' }, { id: 'z', html: 'drie<br>drie<br>drie' }], done() {} });
+        const heights = (side) => [...stage.querySelectorAll('.node[data-side=' + side + ']')].map((n) => Math.round(n.getBoundingClientRect().height));
+        const aligned = stage.querySelector('.connect').classList.contains('is-aligned'), left = heights('left'), right = heights('right');
+        stage.replaceChildren();
+        ui.connect(stage, { left: [{ id: 'a', html: '1' }], right: [{ id: 'x', html: 'een' }, { id: 'y', html: 'twee' }], done() {} });
+        return { aligned, left, right, other: stage.querySelector('.connect').classList.contains('is-aligned') };`);
+      assert.deepEqual(r.left, r.right);
+      assert.ok(r.left[1] > r.left[0] && r.left[2] > r.left[1], `the rows have different heights: ${r.left}`);
+      assert.equal(r.aligned, true);
+      assert.equal(r.other, false);
+    });
+  });
+  describe('lighting up the targets after a tap', () => {
+    const SETUP = `
+      const stage = $('stage'); stage.replaceChildren(); ui.task(stage, 'Taak'); // a task makes the stage a column, as in an app
+      const frame = () => new Promise((ok) => requestAnimationFrame(ok));
+      const box = (el) => { const r = el.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(','); };
+      const lit = (sel) => [...stage.querySelectorAll(sel)].filter((n) => n.classList.contains('is-target')).length;
+      const status = () => stage.querySelector('.status').textContent;`;
+
+    test('ui.sort lights up the bins after a tap on a card, and the status says it', async () => {
+      const r = await inEngine(`${SETUP}
+        ui.sort(stage, { cards: [{ id: '1', html: '1' }, { id: '2', html: '2' }], bins: [{ id: 'a', html: 'A' }, { id: 'b', html: 'B' }], done() {}, fit: false });
+        const targets = [...stage.querySelectorAll('.bin, .source-bin, .card')], before = targets.map(box);
+        const steps = { start: { bins: lit('.bin'), tray: lit('.source-bin'), status: status() } };
+        stage.querySelector('.card').click(); await frame();
+        steps.tapped = { bins: lit('.bin'), tray: lit('.source-bin'), status: status(), same: targets.map(box).join('|') === before.join('|') };
+        stage.querySelector('.bin').click(); await frame();
+        steps.placed = { bins: lit('.bin'), tray: lit('.source-bin'), status: status() };
+        stage.querySelector('.bin .card').click(); await frame();
+        steps.again = { bins: lit('.bin'), tray: lit('.source-bin'), status: status() };
+        return steps;`);
+      assert.deepEqual(r, {
+        start: { bins: 0, tray: 0, status: 'Nog 2 te sorteren' },
+        tapped: { bins: 2, tray: 0, status: 'Tik nu een bak aan.', same: true },
+        placed: { bins: 0, tray: 0, status: 'Nog 1 te sorteren' },
+        again: { bins: 1, tray: 1, status: 'Tik nu een bak aan.' }, // the bin that holds the card does not light up
+      });
+    });
+
+    test('ui.fillIn lights up the slots after a tap on a card, and the status says it', async () => {
+      const r = await inEngine(`${SETUP}
+        ui.fillIn(stage, { template: '{a} + {b}', cards: [{ id: '1', html: '1' }, { id: '2', html: '2' }], done() {} });
+        const targets = [...stage.querySelectorAll('.fill-slot, .fill-tray, .fill-card')], before = targets.map(box);
+        const steps = { start: { slots: lit('.fill-slot'), status: status() } };
+        stage.querySelector('.fill-card').click(); await frame();
+        steps.tapped = { slots: lit('.fill-slot'), tray: lit('.fill-tray'), status: status(), same: targets.map(box).join('|') === before.join('|') };
+        stage.querySelector('.fill-slot').click(); await frame();
+        steps.placed = { slots: lit('.fill-slot'), status: status() };
+        return steps;`);
+      assert.deepEqual(r, {
+        start: { slots: 0, status: 'Nog 2 vakken leeg' },
+        tapped: { slots: 2, tray: 0, status: 'Tik nu een vak aan.', same: true },
+        placed: { slots: 0, status: 'Nog 1 vak leeg' },
+      });
+    });
+
+    test('ui.order lights up the slots after a tap on a card', async () => {
+      const r = await inEngine(`${SETUP}
+        ui.order(stage, ['5', '12'], () => {});
+        stage.querySelector('.source-bin .card').click(); await frame();
+        return { slots: lit('.slot'), tray: lit('.source-bin'), status: status() };`);
+      assert.deepEqual(r, { slots: 2, tray: 0, status: 'Tik nu een vak aan.' });
+    });
+
+    test('lights up nothing and keeps nothing chosen after the answer', async () => {
+      const r = await inEngine(`${SETUP}
+        ui.sort(stage, { cards: [{ id: '1', html: '1' }], bins: [{ id: 'a', html: 'A' }], start: { 1: 'a' }, done() {}, fit: false });
+        stage.querySelector('.bin .card').click(); await frame();
+        const lightBefore = lit('.source-bin');
+        stage.querySelector('.check-row button').click(); await frame();
+        return { lightBefore, after: lit('.bin') + lit('.source-bin'), chosen: stage.querySelectorAll('.is-chosen').length, status: status() };`);
+      assert.deepEqual(r, { lightBefore: 1, after: 0, chosen: 0, status: '' });
+    });
+  });
+
+  describe('ui.fillIn', () => {
+    const SETUP = `const stage = $('stage'); stage.replaceChildren();
+      const fill = (options) => ui.fillIn(stage, { template: '{a} + {b}', cards: [{ id: '1', html: '1' }], done() {}, ...options });
+      const status = () => stage.querySelector('.status').textContent;`;
+
+    test('shows the slotLabels in an empty slot, without a change of size', async () => {
+      const r = await inEngine(`${SETUP}
+        fill({ slotLabels: { a: 'eerste', b: 'tweede getal van de som' } });
+        const slots = [...stage.querySelectorAll('.fill-slot')];
+        const label = (v) => getComputedStyle(v, '::before').content;
+        const empty = { labels: slots.map(label), widths: slots.map((v) => Math.round(v.getBoundingClientRect().width)) };
+        stage.replaceChildren();
+        fill({});
+        const without = [...stage.querySelectorAll('.fill-slot')].map((v) => Math.round(v.getBoundingClientRect().width));
+        stage.replaceChildren();
+        fill({ slotLabels: { a: 'eerste' }, start: { a: '1' } });
+        const filled = getComputedStyle(stage.querySelector('.fill-slot'), '::before').content;
+        return { empty, without, filled };`);
+      assert.deepEqual(r.empty.labels, ['"eerste"', '"tweede getal van de som"']);
+      assert.deepEqual(r.empty.widths, r.without, 'a label changes the size of a slot');
+      assert.equal(r.filled, 'none');
+    });
+
+    test('lets the app choose the word of the status', async () => {
+      const r = await inEngine(`${SETUP}
+        const words = {};
+        for (const [name, slotWord] of [['default', undefined], ['pair', ['gat', 'gaten']], ['one', 'plek']]) { stage.replaceChildren(); fill({ slotWord }); words[name] = status(); }
+        stage.replaceChildren(); fill({ slotWord: ['gat', 'gaten'], start: { a: '1' } }); words.one_left = status();
+        return words;`);
+      assert.deepEqual(r, { default: 'Nog 2 vakken leeg', pair: 'Nog 2 gaten leeg', one: 'Nog 2 plek leeg', one_left: 'Nog 1 gat leeg' });
+    });
+  });
+  describe('ui.tap', () => {
+    /** The status and the state of the button after 0, 1, 2 ... taps. */
+    const steps = (options, taps = 3) => inEngine(`
+      const stage = $('stage'); stage.replaceChildren();
+      ui.tap(stage, { pieces: ['a', 'b', 'c'].map((x) => ({ id: x, html: x })), done() {}, ...${JSON.stringify(options)} });
+      const out = [];
+      const read = () => out.push([stage.querySelector('.status').textContent, stage.querySelector('.check-row button').disabled]);
+      read();
+      for (let i = 0; i < ${taps}; i++) { stage.querySelectorAll('.piece')[i].click(); read(); }
+      return out;`);
+
+    test('counts neutrally, without count or unit', async () => {
+      assert.deepEqual(await steps({}), [['Nog 1 aan te tikken', true], ['1 aangetikt', false], ['2 aangetikt', false], ['3 aangetikt', false]]);
+    });
+
+    test('counts "1 van 2" with count, and uses the unit of the app', async () => {
+      assert.deepEqual(await steps({ count: 2, min: 1, unit: 'woorden' }, 3), [
+        ['Nog 1 aan te tikken', true], ['1 van 2 woorden aangetikt', false], ['2 van 2 woorden aangetikt', false], ['3 van 2 woorden aangetikt', false],
+      ]);
+      assert.deepEqual((await steps({ unit: 'woorden' }, 2)).map((x) => x[0]), ['Nog 1 aan te tikken', '1 woorden aangetikt', '2 woorden aangetikt']);
+    });
+
+    test('takes count as the minimum if the app gives no min', async () => {
+      assert.deepEqual(await steps({ count: 2 }, 2), [['Nog 2 aan te tikken', true], ['Nog 1 aan te tikken', true], ['2 van 2 aangetikt', false]]);
+    });
+
+    test('keeps the status next to the Check button, in one row, also when the status is long', async () => {
+      const r = await inEngine(`
+        const stage = $('stage'); stage.replaceChildren(); ui.task(stage, 'Taak');
+        ui.tap(stage, { pieces: ['a', 'b', 'c'].map((x) => ({ id: x, html: x })), unit: 'getallen in de lijst', buttonIn: $('panel'), done() {} });
+        const row = $('panel').querySelector('.check-row'), before = row.getBoundingClientRect().height;
+        stage.querySelectorAll('.piece').forEach((p) => p.click());
+        const button = row.querySelector('button').getBoundingClientRect(), status = row.querySelector('.status').getBoundingClientRect();
+        return { before, after: row.getBoundingClientRect().height, sameRow: status.top < button.bottom, text: row.querySelector('.status').textContent };`, { size: [390, 670] });
+      assert.equal(r.text, '3 getallen in de lijst aangetikt');
+      assert.equal(r.sameRow, true, 'the status wraps under the button');
+      assert.equal(r.after, r.before, 'the row changes height when the button comes');
+    });
+
+    test('keeps the min of the app, also with count', async () => {
+      assert.deepEqual(await steps({ count: 3, min: 2 }, 3), [['Nog 2 aan te tikken', true], ['Nog 1 aan te tikken', true], ['2 van 3 aangetikt', false], ['3 van 3 aangetikt', false]]);
+    });
+  });
+});

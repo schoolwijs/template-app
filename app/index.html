@@ -168,6 +168,8 @@ html[data-sw-reduced-motion='true'] *, html[data-sw-reduced-motion='true'] *::be
   --app-ink: var(--sw-ink);
   --app-muted: #5f6e67;            /* explanation under the question (--sw-muted does not reach 4.5:1 on white) */
   --app-soft: var(--sw-sage);       /* pills, a chosen tile */
+  --app-chosen: var(--sw-gold);     /* a chosen card, piece or item: the ring, and the border of a tapped piece */
+  --app-chosen-soft: var(--sw-gold-soft); /* the background of a tapped piece (ui.tap) */
   --app-font-header: var(--sw-font-display);
   --app-font: var(--sw-font-body);
 }
@@ -214,6 +216,9 @@ body { line-height: 1.45; }
 .card { background: var(--app-card); border-color: var(--app-border); border-radius: min(14px, var(--app-corner)); color: var(--app-ink); }
 .slot { background: var(--app-card); border-color: var(--app-border); }
 .target.is-over { background: var(--app-soft); border-color: var(--app-accent); }
+.draggable.is-chosen { outline-color: var(--app-chosen); } /* the ring of a chosen card (the rule of part 2 has the Schoolwijs gold) */
+/* After a tap on a card, the places where it can go light up (ui.drag sets is-target): a border color, a background and a shadow, so nothing changes size. */
+:is(.sort .bin, .sort .source-bin, .fill-slot, .fill-tray, .answer .slot, .answer .source-bin).is-target { background: var(--app-soft); border-color: var(--app-accent); box-shadow: 0 0 0 .2rem color-mix(in srgb, var(--app-accent) 28%, transparent); }
 .feedback.is-good .title { color: #24693f; } /* --good on --good-soft just misses 4.5:1 */
 .feedback .level, #end .score { color: var(--app-accent); }
 /* Focus ring: thin, in the accent color, and only when the learner (leerling) uses the keyboard (the engine then sets data-sw-keyboard) */
@@ -347,36 +352,61 @@ main.app:where([data-layout='podium']) #start .picture { background: var(--app-s
 /* eigen: the app places everything itself in block 2b. The engine needs only #stage and #panel. */
 
 /* ---------- Components ---------- */
+/* A mark (mark-good, mark-wrong, mark-missed) is not only a color. A ✓ or ✗ badge sits on the corner (a pseudo-element, absolute) and a wrong
+   mark has a dashed border, as a wrong choice has (the width stays the same). A card, piece, item or slot never changes size for a mark.
+   ui.connect has its dot in ::after, so its badge is in ::before. */
+:is(.sort .card, .tap .piece, .connect .node, .fill-slot, .answer .slot):is(.mark-good, .mark-wrong, .mark-missed) { position: relative; }
+:is(.sort .card, .tap .piece, .connect .node, .fill-slot, .answer .slot).mark-good { border-style: solid !important; }
+:is(.sort .card, .tap .piece, .connect .node, .fill-slot, .answer .slot).mark-wrong { border-style: dashed !important; }
+:is(.sort .card, .tap .piece, .fill-slot, .answer .slot):is(.mark-good, .mark-wrong, .mark-missed)::after,
+.connect .column > .node:is(.mark-good, .mark-wrong, .mark-missed)::before {
+  content: '✓'; position: absolute; top: -.45rem; right: -.45rem; left: auto; z-index: 2; display: grid; place-items: center; width: 1.3rem; height: 1.3rem; margin: 0; padding: 0;
+  border: 0; border-radius: 50%; background: var(--good); color: #fff; font: 900 .8rem/1 var(--app-font-header); pointer-events: none;
+}
+:is(.sort .card, .tap .piece, .fill-slot, .answer .slot).mark-wrong::after, .connect .column > .node.mark-wrong::before { content: '✗'; background: var(--wrong); }
+:is(.sort .card, .tap .piece, .fill-slot, .answer .slot).mark-missed::after, .connect .column > .node.mark-missed::before { content: '✓'; background: var(--app-card); color: var(--good); box-shadow: inset 0 0 0 2px var(--good); }
+/* in ui.connect the dot is in the middle of the edge: the badge goes to the other corner */
+.connect .left > .node:is(.mark-good, .mark-wrong, .mark-missed)::before { right: auto; left: -.45rem; }
+/* Content that is too big for the stage (or for a column in it) starts at the top and the left, and is not cut off on both sides: safe center. */
+#practice .stage { align-items: safe center; justify-content: safe center; }
 /* task on the stage: tells how the learner answers (for example "Verbind elk getal met zijn woord"). Not a pill: that looked like a button. */
 #practice .stage:has(> .task) { flex-direction: column; justify-content: flex-start; gap: .6rem; }
 .task { margin: 0; display: flex; align-items: center; gap: .4rem; align-self: center; text-align: center; padding: .1rem .2rem; color: var(--app-ink); font: 700 1rem/1.25 var(--app-font-header); }
 .task svg { flex: none; width: 1.2em; height: 1.2em; color: var(--app-accent); }
-.stage .task + * { flex: 1 1 auto; min-height: 0; }
+.stage > .task + * { flex: 1 1 auto; min-height: 0; }
 
 /* The Check row has a fixed height, so the feedback can take its place after the answer (see "Check and feedback" in the layouts). */
 :root { --check-height: 3rem; }
 /* Check with a status. While the answer is not complete, there is no button (a dead button looked "broken"): in its
    place is the status, which says what is still missing ("Nog 2 te verbinden"). When the answer is complete, the
-   button appears there, with the status (for example "2 aangetikt") next to it. The row keeps the height of the button: nothing jumps. */
-.check-row { display: flex; flex-flow: row wrap; justify-content: flex-start; align-items: center; gap: .3rem .6rem; min-height: var(--check-height); }
+   button appears there, with the status (for example "2 aangetikt") next to it. The row keeps the height of the button: nothing jumps.
+   The status stays next to the button, also when it is long: its text wraps in its own part of the row (nowrap), so the row never gets a second line. */
+.check-row { display: flex; flex-flow: row nowrap; justify-content: flex-start; align-items: center; gap: .3rem .6rem; min-height: var(--check-height); }
 .check-row .sw-button { flex: none; }
 .check-row .sw-button:is(:disabled, [aria-disabled='true']) { display: none; }
 .check-row .status { flex: 0 1 auto; min-width: 0; margin: 0; text-align: left; color: var(--app-ink); font: 700 .92rem/1.25 var(--app-font); }
 
 /* connect: tap left and then right, or drag a line */
 .connect { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(2.5rem, .5fr) minmax(0, 1fr); width: 100%; align-content: center; }
-.connect .column { display: flex; flex-direction: column; justify-content: center; gap: .55rem; }
+.connect .column { display: flex; flex-direction: column; justify-content: safe center; gap: .55rem; }
 .connect .node { position: relative; display: flex; align-items: center; justify-content: center; text-align: center; min-height: 2.9rem; padding: .4rem .8rem; border: 2px solid var(--app-border); border-radius: min(14px, var(--app-corner)); background: var(--app-card); font: 700 1.1rem/1.2 var(--app-font); color: var(--app-ink); cursor: pointer; touch-action: none; user-select: none; }
 /* the dot only in a column of ui.connect, not in a loose .node (for example in an example) */
 .connect .column > .node::after { content: ''; position: absolute; top: 50%; width: .9rem; height: .9rem; margin-top: -.45rem; border-radius: 50%; background: var(--app-card); border: 3px solid var(--app-accent); }
 .connect .left > .node::after { right: -.6rem; }
 .connect .right > .node::after { left: -.6rem; }
-.connect .node.is-chosen { outline: 3px solid var(--sw-gold); outline-offset: 2px; }
+.connect .node.is-chosen { outline: 3px solid var(--app-chosen); outline-offset: 2px; }
 .connect .node.is-connected { border-color: #5b6f86; background: #eef2f7; }
+/* after a first tap, the items of the other column light up as places to tap. A border color, a background and a shadow: no size changes. */
+.connect .node.is-target { border-color: var(--app-accent); background: var(--app-soft); box-shadow: 0 0 0 .2rem color-mix(in srgb, var(--app-accent) 28%, transparent); }
+/* The same number of items on both sides: each row is a row of the grid of .connect, and the columns are subgrids of it. So row 1 on the left is as
+   high as row 1 on the right. With another number of items, the columns stay flex columns. */
+.connect.is-aligned { grid-template-rows: repeat(var(--rows), auto); row-gap: .55rem; }
+.connect.is-aligned > .column { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: subgrid; grid-row: 1 / span var(--rows); row-gap: normal; justify-content: normal; }
+.connect.is-aligned > div[aria-hidden] { grid-row: 1 / span var(--rows); }
 .connect .column > .node.is-connected::after { background: #5b6f86; border-color: #5b6f86; }
 .connect svg.lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 .connect svg.lines line { stroke: #5b6f86; stroke-width: 4; stroke-linecap: round; } /* neutral: green and red only after Check */
-.connect svg.lines line.temporary { stroke: var(--sw-gold); stroke-dasharray: 7 7; }
+.connect svg.lines line.temporary { stroke: var(--app-chosen); stroke-dasharray: 7 7; }
 .connect svg.lines line.is-good { stroke: var(--good); }
 .connect svg.lines line.is-wrong { stroke: var(--wrong); stroke-dasharray: 9 6; }
 
@@ -393,7 +423,7 @@ main.app:where([data-layout='podium']) #start .picture { background: var(--app-s
 /* tap: select words, numbers or pieces */
 .tap { display: flex; flex-wrap: wrap; gap: .45rem; align-items: center; justify-content: center; }
 .tap .piece { min-height: 2.8rem; padding: .35rem .75rem; border: 2px solid var(--app-border); border-radius: min(12px, var(--app-corner)); background: var(--app-card); font: 700 1.15rem/1.2 var(--app-font); color: var(--app-ink); cursor: pointer; }
-.tap .piece[aria-pressed='true'] { background: var(--sw-gold-soft); border-color: var(--sw-gold); }
+.tap .piece[aria-pressed='true'] { background: var(--app-chosen-soft); border-color: var(--app-chosen); }
 .mark-missed { border-color: var(--good) !important; border-style: dashed !important; }
 .stage .tap { gap: .6rem; }
 .stage .tap .piece { min-height: 3.4rem; padding: .45rem 1rem; font-size: 1.55rem; }
@@ -405,15 +435,18 @@ main.app:where([data-layout='podium']) #start .picture { background: var(--app-s
 .choices-grid .sw-tile.is-previous .choice-text { text-decoration: line-through; text-decoration-thickness: 2px; }
 
 /* fill in: cards in the open slots of a formula or sentence */
-.fill-in { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .8rem; width: 100%; }
+.fill-in { display: flex; flex-direction: column; align-items: safe center; justify-content: safe center; gap: .8rem; width: 100%; }
 .fill-sentence { margin: 0; text-align: center; font: 700 1.35rem/2.4 var(--app-font-header); color: var(--app-ink); }
 .fill-slot { display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; min-width: 3.6rem; min-height: 3rem; margin: .1rem .15rem; padding: .15rem; border: 2px dashed var(--app-border); border-radius: min(12px, var(--app-corner)); background: var(--app-card); line-height: 1.2; cursor: pointer; }
 .fill-slot.is-over { background: var(--app-soft); border-color: var(--app-accent); }
 .fill-slot .card { border-style: solid; }
 .fill-tray { justify-content: center; padding: .3rem; border-radius: 14px; }
+/* The label of a slot (slotLabels) shows small in an empty slot. It is absolute, so the slot has the same size with and without a card. */
+.fill-slot { position: relative; }
+.fill-slot[data-label]:empty::before { content: attr(data-label); position: absolute; left: .2rem; right: .2rem; top: 50%; transform: translateY(-50%); overflow: hidden; text-align: center; text-overflow: ellipsis; white-space: nowrap; font: 700 .72rem/1.2 var(--app-font); color: var(--app-muted); pointer-events: none; }
 
 /* slider: a big handle to drag, also with the arrow keys */
-.slider { display: flex; flex-direction: column; justify-content: center; gap: .25rem; width: 100%; max-width: 42rem; align-self: center; --from: 0%; --to: 0%; }
+.slider { display: flex; flex-direction: column; justify-content: safe center; gap: .25rem; width: 100%; max-width: 42rem; align-self: center; --from: 0%; --to: 0%; }
 .slider-readout { margin: 0; text-align: center; font: 800 1.5rem/1.2 var(--app-font-header); color: var(--app-ink); }
 .slider-track { position: relative; padding: 0 .2rem; }
 .slider input[type='range'] { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 3rem; margin: 0; background: none; cursor: pointer; touch-action: none; }
@@ -476,6 +509,7 @@ html[data-sw-reading='dyslexia'] body { letter-spacing: .03em; word-spacing: .14
 @media (max-height: 640px) { :root { --check-height: 2.75rem; } }
 @media (max-width: 799px), (max-height: 640px) {
   .connect .column { gap: .35rem; }
+  .connect.is-aligned { row-gap: .35rem; }
   .connect .node { min-height: 2.4rem; padding: .25rem .6rem; font-size: 1rem; }
   .sort { gap: .45rem; }
   .sort .bin-content { min-height: 2.6rem; }
@@ -695,7 +729,7 @@ const EXERCISE = {
     } else if (item.skill === 'ordenen') {
       stage.innerHTML = '<svg viewBox="0 0 240 120" aria-hidden="true"><path class="dm-line" d="M20 90 L220 90" stroke-width="10" stroke-linecap="round"/><path class="dm-arrow" d="M200 70 l20 20 l-20 20" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><text class="dm-soft" x="20" y="60" font-size="22">klein</text><text class="dm-soft" x="220" y="60" font-size="22" text-anchor="end">groot</text></svg>';
       ui.question(panel, 'Sleep de getallen van klein naar groot.', 'Of tik een getal en dan een vak.');
-      ui.order(panel, item.numbers.map(String), (order) => answer(order.join(' ')), { start: previous?.split(' '), buttonIn: panel });
+      this._o = ui.order(panel, item.numbers.map(String), (order) => answer(order.join(' ')), { start: previous?.split(' '), buttonIn: panel });
     } else if (item.skill === 'koppelen') {
       ui.question(panel, 'Welk woord hoort bij welk getal?');
       ui.task(stage, 'Verbind elk getal met zijn woord');
@@ -708,7 +742,7 @@ const EXERCISE = {
     } else {
       ui.question(panel, `Welke getallen zijn groter dan ${item.limit}?`);
       ui.task(stage, `Tik alle getallen groter dan ${item.limit} aan`);
-      this._a = ui.tap(stage, { pieces: item.numbers.map((x) => ({ id: String(x), html: String(x) })), buttonIn: panel, start: previous?.split(' '), done: (ids) => answer(ids.map(Number).sort((x, y) => x - y).join(' ')) });
+      this._a = ui.tap(stage, { pieces: item.numbers.map((x) => ({ id: String(x), html: String(x) })), unit: 'getallen', buttonIn: panel, start: previous?.split(' '), done: (ids) => answer(ids.map(Number).sort((x, y) => x - y).join(' ')) });
     }
   },
   // Assess (pure: no DOM). After a mistake, ALWAYS an explanation; optionally a hint for the second chance (do not give away the answer!).
@@ -742,9 +776,10 @@ const EXERCISE = {
     const limitIncluded = r.includes(String(item.limit));
     return { score: 0, errorType: limitIncluded ? 'grens-meegeteld' : 'andere', hint: limitIncluded ? `Is ${item.limit} groter dan ${item.limit}?` : `Vergelijk elk getal met ${item.limit}, één voor één.`, explanation: `<p>${limitIncluded ? `${item.limit} is niet groter dan zichzelf. ` : ''}Groter dan ${item.limit}: <strong>${item.correct.split(' ').join(', ')}</strong>.</p>` };
   },
-  // After the answer (also in the test modes): color connections, cards and pieces.
+  // After the answer (also in the test modes): mark the slots, connections, cards and pieces (a color, ✓ or ✗, and for a wrong one a dashed border).
   afterAnswer(item) {
     const j = pairs(item.correct);
+    if (item.skill === 'ordenen') this._o?.mark((i, text) => text === item.correct.split(' ')[i]);
     if (item.skill === 'koppelen') this._v?.mark((l, r) => j[l] === r);
     if (item.skill === 'sorteren') this._s?.mark((k, b) => j[k] === b);
     if (item.skill === 'aantikken') this._a?.mark((id) => Number(id) > item.limit);
@@ -898,12 +933,14 @@ const SW_LETTERS = { large: [125, 100], dyslexia: [100, 90] }, SW_CLASSROOM = [1
 // The fitIn calls of the stage. At each letter size, they fit again first (and at once): so the result does not depend on the
 // size that came before it, and the letter size is the same for each screen of one question.
 const swFitters = new Set();
-function swSettledTooBig() { for (const fit of swFitters) fit(); return swTooBig(); }
+const swFitAgain = () => { for (const fit of swFitters) fit(); };
+function swSettledTooBig() { swFitAgain(); return swTooBig(); }
 function swFitLetters(restart = true) {
   const [from, to] = matchMedia('(min-width: 1600px) and (min-height: 800px)').matches ? SW_CLASSROOM : SW_LETTERS[html.dataset.swReading] ?? [];
-  if (!from) { html.style.removeProperty('font-size'); return; }
+  if (!from) { html.style.removeProperty('font-size'); swFitAgain(); return; }
   if (restart) html.style.removeProperty('font-size');
   for (let p = (parseInt(html.style.fontSize, 10) || from) - 5; p >= to && swSettledTooBig(); p -= 5) html.style.fontSize = `${p}%`;
+  swFitAgain(); // also at the last letter size: the loop does not check it
 }
 // Own fonts (for example OFL fonts in vendor/ or fonts/) load only when text uses them, so sometimes after the first
 // measurement. The engine loads them at the start and waits at most 1.5 s for them (document.fonts.ready). If more
@@ -951,7 +988,7 @@ function stub() {
   const report = (m, p) => { log.push({ m, p }); console.info('[standalone]', m, p ?? ''); };
   let n = 0, correct = 0;
   return {
-    context: { protocol: 1, app: { id: 'standalone', version: '0', title: document.title }, mode: 'standalone', variant: PARAMS.get('variant'), locale: 'nl-BE', learner: null, assignment: null, subject: null, settings: {}, preferences: { sound: true, reducedMotion: false, reading: 'default', readAloud: false } },
+    context: { protocol: 1, app: { id: 'standalone', version: '0', title: document.title }, mode: 'standalone', variant: PARAMS.get('variant'), locale: 'nl-BE', learner: null, assignment: null, class: null, subject: null, settings: {}, preferences: { sound: true, reducedMotion: false, reading: 'default', readAloud: false } },
     ready: () => report('ready'), progress: (d, t) => report('progress', { d, t }), exit: () => report('exit'),
     choose: async () => null, on: () => () => {},
     evidence: {
@@ -995,7 +1032,11 @@ const reducedMotionOn = () => html.dataset.swReducedMotion === 'true' || matchMe
 
 // ---------- Evidence (leerbewijs; checks keys against sw-keys) ----------
 function checkKey(kind, k) { if (!KEYS[kind].includes(k)) registerError(`Onbekende ${kind}-sleutel: ${k}`); }
-const clip = (s) => String(s ?? '').replace(/<[^>]*>/g, '').slice(0, 200);
+// The text of a response without its HTML tags. Only a real tag goes (<b>, </span>, <br/>): "1 < 27 < 32" and "a<b and c>d" keep their signs.
+// A tag with one letter has no attributes, so that "i<j and j>k" stays as it is.
+const SW_TAG = /<\/?(?:[biqpsu]\s*\/?|(?:abbr|bdi|bdo|big|blockquote|br|caption|cite|code|col|colgroup|dd|del|div|dl|dt|em|figcaption|figure|font|h[1-6]|hr|img|ins|kbd|label|li|mark|ol|pre|samp|small|span|strike|strong|sub|sup|table|tbody|td|tfoot|th|thead|tr|tt|ul|var|wbr|svg|g|path|circle|ellipse|line|polygon|polyline|rect|text|tspan|use|defs|math|mi|mn|mo|mrow|msup|msub|mfrac|msqrt|mroot|mtext)(?:\s[^<>]*)?\/?)>/gi;
+const swStripTags = (s) => String(s ?? '').replace(SW_TAG, '');
+const clip = (s) => swStripTags(s).slice(0, 200);
 async function reportAnswer(a) {
   (a.skills ?? []).forEach((k) => checkKey('skills', k));
   if (a.errorType) checkKey('errorTypes', a.errorType);
@@ -1129,6 +1170,17 @@ const swNumber = (x, dec = 2, sign = false) => new Intl.NumberFormat('nl-BE', { 
 const swDecimals = (x) => (String(x).split('.')[1] ?? '').length;
 // Read-only (a worked example): the controls are visible, but do not react and are not in the tab order.
 function swReadOnly(w) { w.classList.add('is-read-only'); w.querySelectorAll('button, input, [tabindex]').forEach((x) => { x.tabIndex = -1; }); }
+// A mark: the result of the answer on a card, piece, item or slot. result is 'good', 'wrong' or 'missed' (a piece that had to be tapped).
+// The color is not the only sign: the CSS also shows a ✓ or ✗ badge, and a dashed border for a wrong mark. A screen reader hears the
+// result after the name ("7, juist"). label is the name if the element has no aria-label and its text is not the name.
+const swMarkNames = { good: 'juist', wrong: 'fout', missed: 'gemist' }, swMarkBase = new WeakMap();
+function swMark(el, result, label = null) {
+  if (!swMarkBase.has(el)) swMarkBase.set(el, label ?? el.getAttribute('aria-label') ?? el.textContent.replace(/\s+/g, ' ').trim());
+  el.classList.remove('mark-good', 'mark-wrong', 'mark-missed');
+  el.classList.add(`mark-${result}`);
+  const base = swMarkBase.get(el);
+  el.setAttribute('aria-label', base ? `${base}, ${swMarkNames[result]}` : swMarkNames[result]);
+}
 // Check button with a status that says what is still missing ("Nog 2 te verbinden"). While button.disabled is true, the
 // button is gone and the status is in its place. When the answer is complete, set button.disabled = false and the status to ''
 // (or a neutral count, such as "2 aangetikt"). button.disabled works as on a normal button.
@@ -1211,10 +1263,14 @@ const ui = {
   },
   // Dragging with interact.js + alternative: tap/Enter on a draggable element, then on a target.
   // place(sourceEl, targetEl) moves the element in the DOM (or does something else).
-  drag(container, { source = '.draggable', target = '.target', place }) {
+  // After a tap on an element, the targets where it can go light up (is-target; not the one that holds it), and onChoose(element) tells
+  // the component (null: nothing chosen any more), for example for its status. Gives { clear() }: nothing chosen, nothing lit.
+  drag(container, { source = '.draggable', target = '.target', place, onChoose }) {
     let chosen = null;
-    const choose = (el) => { container.querySelectorAll(source).forEach((x) => x.classList.toggle('is-chosen', x === el && el !== chosen)); chosen = el === chosen ? null : el; };
-    const drop = (b, d) => { b.style.transform = ''; b.dataset.x = b.dataset.y = 0; chosen = null; container.querySelectorAll(source).forEach((x) => x.classList.remove('is-chosen')); place(b, d); };
+    const light = () => { container.querySelectorAll(target).forEach((x) => x.classList.toggle('is-target', Boolean(chosen) && !x.contains(chosen))); onChoose?.(chosen); };
+    const choose = (el) => { container.querySelectorAll(source).forEach((x) => x.classList.toggle('is-chosen', x === el && el !== chosen)); chosen = el === chosen ? null : el; light(); };
+    const clear = () => { chosen = null; container.querySelectorAll(source).forEach((x) => x.classList.remove('is-chosen')); light(); };
+    const drop = (b, d) => { b.style.transform = ''; b.dataset.x = b.dataset.y = 0; clear(); place(b, d); };
     const onClick = (e) => {
       const b = e.target.closest(source); const d = e.target.closest(target);
       if (b && container.contains(b) && !(chosen && d && !d.contains(chosen))) { choose(b); return; }
@@ -1243,9 +1299,10 @@ const ui = {
       });
       cleanups.push(() => { i1.unset(); i2.unset(); });
     }
+    return { clear };
   },
   // Make an order: drag the cards into the slots (or tap a card and then a slot). done(order) gets the texts.
-  // start = an earlier order (second chance, example). buttonIn: where Check goes (default under the cards).
+  // start = an earlier order (second chance, example). buttonIn: where Check goes (default under the cards). Gives the element, with mark(isCorrect(slotIndex, cardText)).
   order(el, cards, done, { start = [], buttonIn, buttonText = 'Controleer', readOnly = false } = {}) {
     const w = document.createElement('div'); w.className = 'answer';
     // data-widest: the longest card. Each slot is as wide as that card, so a card in a slot does not make the row wider or higher.
@@ -1254,14 +1311,15 @@ const ui = {
     el.append(w);
     const slots = [...w.querySelectorAll('.slot')];
     const { button, status } = readOnly ? swNoButton : swCheckButton(buttonIn ?? w, buttonText);
-    let locked = readOnly;
+    let locked = readOnly, picked = null, drag = null;
     const refresh = () => {
       if (!button) return;
       const open = slots.filter((v) => !v.querySelector('.card')).length;
       button.disabled = locked || open > 0;
-      status(locked || !open ? '' : `Nog ${open} ${open === 1 ? 'kaart' : 'kaarten'} te leggen`);
+      status(locked ? '' : picked ? 'Tik nu een vak aan.' : !open ? '' : `Nog ${open} ${open === 1 ? 'kaart' : 'kaarten'} te leggen`);
     };
-    ui.drag(w, {
+    drag = ui.drag(w, {
+      onChoose: (c) => { picked = c; refresh(); },
       place(b, d) {
         if (locked) return;
         if (d.classList.contains('slot')) { const old = d.querySelector('.card'); if (old && old !== b) b.parentElement.append(old); d.append(b); }
@@ -1271,18 +1329,27 @@ const ui = {
     });
     (start ?? []).forEach((value, i) => { const k = [...w.querySelectorAll('.source-bin .card')].find((x) => x.textContent.trim() === String(value)); if (k && slots[i]) slots[i].append(k); });
     refresh();
-    button?.addEventListener('click', () => { locked = true; refresh(); done(slots.map((v) => v.textContent.trim())); });
+    button?.addEventListener('click', () => { locked = true; drag.clear(); refresh(); done(slots.map((v) => v.textContent.trim())); });
     if (readOnly) swReadOnly(w);
+    // mark(isCorrect(slotIndex, cardText)): a ✓ or ✗ on each slot that holds a card (the first slot is 0). The component is still the element, with mark() on it.
+    w.mark = (isCorrect) => slots.forEach((v, i) => {
+      const k = v.querySelector('.card');
+      if (k) swMark(v, isCorrect(i, k.textContent.trim()) ? 'good' : 'wrong', `${v.getAttribute('aria-label')}: ${k.textContent.trim()}`);
+    });
     return w;
   },
   // Connect: link each element on the left to one element on the right. Tap left and then right (or the other way round),
   // or drag a line. Tapping a connected element again unlinks it. Keyboard: Tab + Enter.
   // An element is { id, html, label? }: label is what a screen reader says (default the text of html).
-  // done(pairs) gets { leftId: rightId }. Gives { mark(isCorrect(l, r)) } to color the lines.
+  // done(pairs) gets { leftId: rightId }. Gives { pairs, mark(isCorrect(l, r)) } to mark the lines and the items.
+  // After a first tap, the items of the other column light up and the status says what to do next. A tap on an item with a line removes the
+  // line (the item is not chosen). With the same number of items in both columns, the rows have the same height.
   connect(el, { left, right, done, buttonIn = el, buttonText = 'Controleer', start = {}, readOnly = false }) {
     const w = document.createElement('div'); w.className = 'connect';
     const col = (list, side) => `<div class="column ${side}">${list.map((x) => `<button type="button" class="node" data-side="${side}" data-id="${x.id}" aria-label="${swStrip(x.label ?? x.html)}"><span>${x.html}</span></button>`).join('')}</div>`;
     w.innerHTML = `${col(left, 'left')}<div aria-hidden="true"></div>${col(right, 'right')}<svg class="lines" aria-hidden="true"></svg>`;
+    // Two columns with the same number of items: row 1 on the left is as high as row 1 on the right (a subgrid, see the CSS).
+    if (left.length && left.length === right.length) { w.classList.add('is-aligned'); w.style.setProperty('--rows', String(left.length)); }
     el.append(w);
     const svg = w.querySelector('svg.lines');
     const pairs = new Map();
@@ -1295,20 +1362,36 @@ const ui = {
     const draw = (extra = '') => {
       svg.innerHTML = [...pairs].map(([l, r]) => line(point(node('left', l)), point(node('right', r))).replace('<line', `<line data-l="${l}" data-r="${r}"`)).join('') + extra;
       // the colors after the answer stay, also if the lines are drawn again (other size of the screen)
-      if (marking) svg.querySelectorAll('line[data-l]').forEach((l) => l.classList.add(marking(l.dataset.l, l.dataset.r) ? 'is-good' : 'is-wrong'));
+      if (marking) {
+        svg.querySelectorAll('line[data-l]').forEach((l) => {
+          const good = marking(l.dataset.l, l.dataset.r);
+          l.classList.add(good ? 'is-good' : 'is-wrong');
+          for (const k of [node('left', l.dataset.l), node('right', l.dataset.r)]) swMark(k, good ? 'good' : 'wrong');
+        });
+      }
       const rightTaken = new Set(pairs.values());
       w.querySelectorAll('.node').forEach((k) => k.classList.toggle('is-connected', k.dataset.side === 'left' ? pairs.has(k.dataset.id) : rightTaken.has(k.dataset.id)));
+      refresh();
+    };
+    // The button and the status: after a first tap, the status says what to do next. The items of the other column light up (is-target).
+    const refresh = () => {
       const open = left.length - pairs.size;
-      if (button) { button.disabled = locked || open > 0; status(locked || open <= 0 ? '' : `Nog ${open} te verbinden`); }
+      w.querySelectorAll('.node').forEach((k) => k.classList.toggle('is-target', Boolean(chosen) && !locked && k.dataset.side !== chosen.dataset.side));
+      if (button) {
+        button.disabled = locked || open > 0;
+        status(locked ? '' : chosen ? `Tik nu ${chosen.dataset.side === 'left' ? 'rechts' : 'links'} iets aan.` : open <= 0 ? '' : `Nog ${open} te verbinden`);
+      }
     };
     const unlink = (k) => { if (k.dataset.side === 'left') pairs.delete(k.dataset.id); else for (const [a, b] of pairs) if (b === k.dataset.id) pairs.delete(a); };
     const link = (a, b) => { const [l, r] = a.dataset.side === 'left' ? [a, b] : [b, a]; unlink(l); unlink(r); pairs.set(l.dataset.id, r.dataset.id); };
-    const choose = (k) => { chosen?.classList.remove('is-chosen'); chosen = k; k?.classList.add('is-chosen'); };
+    const choose = (k) => { chosen?.classList.remove('is-chosen'); chosen = k; k?.classList.add('is-chosen'); refresh(); };
+    const isLinked = (k) => (k.dataset.side === 'left' ? pairs.has(k.dataset.id) : [...pairs.values()].includes(k.dataset.id));
     const onTap = (k) => {
       if (locked) return;
       if (chosen === k) { choose(null); return; }
       if (chosen && chosen.dataset.side !== k.dataset.side) { link(chosen, k); choose(null); draw(); return; }
-      unlink(k); choose(k); draw();
+      if (isLinked(k)) { unlink(k); draw(); return; } // a tap on an item with a line removes the line: the item is not chosen
+      choose(k); draw();
     };
     w.addEventListener('click', (e) => { const k = e.target.closest('.node'); if (!k) return; if (dragged) { dragged = false; return; } onTap(k); });
     w.addEventListener('pointerdown', (e) => { const k = e.target.closest('.node'); if (!k || locked) return; dragState = { k, x: e.clientX, y: e.clientY, isOn: false }; });
@@ -1337,7 +1420,8 @@ const ui = {
     if (readOnly) swReadOnly(w);
     return { pairs, mark(isCorrect) { marking = isCorrect; draw(); } };
   },
-  // Sort: drag each card into the right bin (or tap a card and then a bin). done(placement) gets { cardId: binId }.
+  // Sort: drag each card into the right bin (or tap a card and then a bin). done(placement) gets { cardId: binId }. Gives { placement(), fit(), mark(isCorrect(cardId, binId)) }:
+  // fit() fits again, like the one of ui.fitIn, for an app that changes the content.
   // rows: on a phone, the bins are one under the other (the name on the left, the cards on the right) instead of in narrow columns.
   // If the whole does not fit (a phone, large letters), it gets smaller as with ui.fitIn (fit: false turns that off).
   // onChange(state) gets the state { cardId: binId } after each move (for example to let the stage move with it).
@@ -1349,10 +1433,17 @@ const ui = {
       + `<div class="bins">${bins.map((b) => `<div class="bin target" tabindex="0" data-id="${b.id}" aria-label="${swStrip(b.html)}"><p class="bin-title">${b.html}</p><div class="bin-content"></div></div>`).join('')}</div>`;
     el.append(w);
     const { button, status } = readOnly ? swNoButton : swCheckButton(buttonIn, buttonText);
-    let locked = readOnly, fitter = null;
-    const refresh = () => { fitter?.fit(); if (!button) return; const open = w.querySelectorAll('.source-bin .card:not(.is-fixed)').length; button.disabled = locked || open > 0; status(locked || !open ? '' : `Nog ${open} te sorteren`); };
+    let locked = readOnly, fitter = null, picked = null, drag = null;
+    const showStatus = () => {
+      if (!button) return;
+      const open = w.querySelectorAll('.source-bin .card:not(.is-fixed)').length;
+      button.disabled = locked || open > 0;
+      status(locked ? '' : picked ? 'Tik nu een bak aan.' : !open ? '' : `Nog ${open} te sorteren`);
+    };
+    const refresh = () => { fitter?.fit(); showStatus(); };
     const placement = () => Object.fromEntries([...w.querySelectorAll('.bin .card')].map((k) => [k.dataset.id, k.closest('.bin').dataset.id]));
-    ui.drag(w, {
+    drag = ui.drag(w, {
+      onChoose: (c) => { picked = c; showStatus(); },
       place(b, d) {
         if (locked) return;
         const bin = d.closest('.bin'); (bin ? bin.querySelector('.bin-content') : w.querySelector('.source-bin')).append(b); refresh();
@@ -1362,13 +1453,16 @@ const ui = {
     for (const [k, b] of Object.entries(start ?? {})) { const card = w.querySelector(`.card[data-id="${CSS.escape(k)}"]`), bin = w.querySelector(`.bin[data-id="${CSS.escape(b)}"] .bin-content`); if (card && bin) bin.append(card); }
     if (fit) fitter = ui.fitIn(w, { letters: '.card, .bin-title' });
     refresh();
-    button?.addEventListener('click', () => { locked = true; refresh(); done(placement()); });
+    button?.addEventListener('click', () => { locked = true; drag.clear(); refresh(); done(placement()); });
     if (readOnly) swReadOnly(w);
-    return { placement, mark(isCorrect) { w.querySelectorAll('.bin .card').forEach((k) => k.classList.add(isCorrect(k.dataset.id, k.closest('.bin').dataset.id) ? 'mark-good' : 'mark-wrong')); } };
+    return { placement, fit: () => fitter?.fit(), mark(isCorrect) { w.querySelectorAll('.bin .card').forEach((k) => swMark(k, isCorrect(k.dataset.id, k.closest('.bin').dataset.id) ? 'good' : 'wrong')); } };
   },
   // Tap: tap words, numbers or pieces (tap again = remove). done(ids) gets the chosen ids.
-  // The status counts neutrally ("2 aangetikt"). With count (how many there are to find), it says "Nog 1 te vinden".
-  tap(el, { pieces, done, min = 1, count = null, multiple = true, buttonIn = el, buttonText = 'Controleer', start = [], readOnly = false }) {
+  // The status counts neutrally and does not suggest an answer: "2 aangetikt", or "1 van 2 aangetikt" if the app gives count (how many there
+  // are to find). unit is the word after the number ('woorden': "1 van 2 woorden aangetikt"). Before min, it says "Nog 1 aan te tikken".
+  // min is how many pieces Check needs. Without min, it is count if the app gives it, otherwise 1.
+  tap(el, { pieces, done, min = null, count = null, unit = '', multiple = true, buttonIn = el, buttonText = 'Controleer', start = [], readOnly = false }) {
+    const minimum = min ?? count ?? 1;
     const w = document.createElement('div'); w.className = 'tap'; w.setAttribute('role', 'group');
     w.innerHTML = pieces.map((x) => `<button type="button" class="piece" aria-pressed="${(start ?? []).includes(x.id)}" data-id="${x.id}">${x.html}</button>`).join('');
     el.append(w);
@@ -1378,8 +1472,8 @@ const ui = {
     const refresh = () => {
       if (!button) return;
       const n = chosen().length;
-      button.disabled = locked || n < min;
-      status(locked ? '' : count != null && n < count ? `Nog ${count - n} te vinden` : n < min ? (min === 1 ? 'Tik eerst iets aan.' : `Tik er minstens ${min} aan.`) : `${n} aangetikt`);
+      button.disabled = locked || n < minimum;
+      status(locked ? '' : n < minimum ? `Nog ${minimum - n} aan te tikken` : `${n}${count != null ? ` van ${count}` : ''}${unit ? ` ${unit}` : ''} aangetikt`);
     };
     w.addEventListener('click', (e) => {
       const b = e.target.closest('.piece'); if (!b || locked) return;
@@ -1390,7 +1484,7 @@ const ui = {
     refresh();
     button?.addEventListener('click', () => { locked = true; refresh(); done(chosen()); });
     if (readOnly) swReadOnly(w);
-    return { mark(isCorrect) { w.querySelectorAll('.piece').forEach((b) => { const isOn = b.getAttribute('aria-pressed') === 'true', expected = isCorrect(b.dataset.id); if (isOn) b.classList.add(expected ? 'mark-good' : 'mark-wrong'); else if (expected) b.classList.add('mark-missed'); }); } };
+    return { mark(isCorrect) { w.querySelectorAll('.piece').forEach((b) => { const isOn = b.getAttribute('aria-pressed') === 'true', expected = isCorrect(b.dataset.id); if (isOn) swMark(b, expected ? 'good' : 'wrong'); else if (expected) swMark(b, 'missed'); }); } };
   },
   // Fill in: drag cards into the open slots of a formula or sentence (or tap a card and then a slot; Tab + Enter).
   // template is HTML with {name} for each slot, for example 'y = {a} · x + {b}'; slotLabels gives each slot a name for a
@@ -1398,16 +1492,19 @@ const ui = {
   // cards: [{ id, html, label?, repeatable? }] (repeatable: the card stays, you drag a copy, for example a + or −).
   // done(filling) gets { slot: cardId }. Gives { filling(), mark(isCorrect(slot, cardId)) }.
   // cssClass: an own class for each card (for example 'bl-word'); a card can also have its own class.
-  fillIn(el, { template, cards, slotLabels = {}, done, cssClass = '', buttonIn = el, buttonText = 'Controleer', start = {}, readOnly = false }) {
+  // slotLabels also show in an empty slot, small (so keep them short). slotWord: the word of the status "Nog 2 vakken leeg", as [one, many] or one
+  // word for both (for example ['gat', 'gaten']). After a tap on a card, the slots light up and the status says "Tik nu een vak aan.".
+  fillIn(el, { template, cards, slotLabels = {}, slotWord = ['vak', 'vakken'], done, cssClass = '', buttonIn = el, buttonText = 'Controleer', start = {}, readOnly = false }) {
     const w = document.createElement('div'); w.className = 'fill-in';
     let num = 0;
     const name = (v, i) => slotLabels[v] ?? `Vak ${i}`;
-    const sentence = String(template).replace(/\{([\w-]+)\}/g, (_, v) => `<span class="slot fill-slot target" data-slot="${v}" data-num="${++num}" tabindex="0" role="button"></span>`);
+    const word = (n) => (Array.isArray(slotWord) ? slotWord[n === 1 ? 0 : 1] : slotWord);
+    const sentence = String(template).replace(/\{([\w-]+)\}/g, (_, v) => `<span class="slot fill-slot target" data-slot="${v}" data-num="${++num}" tabindex="0" role="button"${slotLabels[v] ? ` data-label="${swStrip(slotLabels[v])}"` : ''}></span>`);
     w.innerHTML = `<div class="fill-sentence">${sentence}</div><div class="cards target fill-tray" tabindex="0" aria-label="Kaarten">${cards.map((k, i) => `<span class="${['card draggable fill-card', cssClass, k.cssClass].filter(Boolean).join(' ')}" tabindex="0" role="button" data-id="${k.id}" data-i="${i}"${k.repeatable ? ' data-repeatable=""' : ''} aria-label="${swStrip(k.label ?? k.html)}">${k.html}</span>`).join('')}</div>`;
     el.append(w);
     const tray = w.querySelector('.fill-tray'), slots = [...w.querySelectorAll('.fill-slot')];
     const { button, status } = readOnly ? swNoButton : swCheckButton(buttonIn, buttonText);
-    let locked = readOnly;
+    let locked = readOnly, picked = null, drag = null;
     const cardIn = (v) => v.querySelector('.fill-card');
     const filling = () => Object.fromEntries(slots.map((v) => [v.dataset.slot, cardIn(v)?.dataset.id ?? '']));
     const putBack = (k) => { if (k.dataset.copy != null) { k.remove(); return; } tray.insertBefore(k, [...tray.children].find((x) => Number(x.dataset.i) > Number(k.dataset.i)) ?? null); };
@@ -1416,7 +1513,7 @@ const ui = {
       if (!button) return;
       const empty = slots.filter((v) => !cardIn(v)).length;
       button.disabled = locked || empty > 0;
-      status(locked || !empty ? '' : `Nog ${empty} ${empty === 1 ? 'vak' : 'vakken'} leeg`);
+      status(locked ? '' : picked ? `Tik nu een ${word(1)} aan.` : !empty ? '' : `Nog ${empty} ${word(empty)} leeg`);
     };
     const placeIn = (k, slot) => {
       if (k.dataset.repeatable != null && k.dataset.copy == null) { k = k.cloneNode(true); k.dataset.copy = ''; k.classList.remove('is-chosen', 'dragging'); k.style.transform = ''; k.dataset.x = k.dataset.y = 0; }
@@ -1424,12 +1521,12 @@ const ui = {
       if (old && old !== k) { if (origin) origin.append(old); else putBack(old); }
       slot.append(k);
     };
-    ui.drag(w, { source: '.fill-card', target: '.fill-slot, .fill-tray', place(b, d) { if (locked) return; if (d.classList.contains('fill-slot')) placeIn(b, d); else putBack(b); refresh(); } });
+    drag = ui.drag(w, { source: '.fill-card', target: '.fill-slot, .fill-tray', onChoose: (c) => { picked = c; refresh(); }, place(b, d) { if (locked) return; if (d.classList.contains('fill-slot')) placeIn(b, d); else putBack(b); refresh(); } });
     for (const [slot, id] of Object.entries(start ?? {})) { const v = slots.find((x) => x.dataset.slot === slot), k = tray.querySelector(`.fill-card[data-id="${CSS.escape(String(id))}"]`); if (v && k) placeIn(k, v); }
     refresh();
-    button?.addEventListener('click', () => { locked = true; refresh(); done(filling()); });
+    button?.addEventListener('click', () => { locked = true; drag.clear(); refresh(); done(filling()); });
     if (readOnly) swReadOnly(w);
-    return { filling, mark(isCorrect) { slots.forEach((v) => { const k = cardIn(v); v.classList.add(k && isCorrect(v.dataset.slot, k.dataset.id) ? 'mark-good' : 'mark-wrong'); }); } };
+    return { filling, mark(isCorrect) { slots.forEach((v) => { const k = cardIn(v); swMark(v, k && isCorrect(v.dataset.slot, k.dataset.id) ? 'good' : 'wrong'); }); } };
   },
   // Slider with a big handle: drag, tap or the arrow keys (Home/End: start/end). done(value) gets
   // a number. zeroInMiddle: the bar colors from 0 (for values below and above zero). Check works as soon as the learner
@@ -1563,9 +1660,13 @@ const ui = {
     };
     // after a new zoom, the engine checks again if the large letters still fit (only smaller, so this stops)
     const refit = () => { fit(); requestAnimationFrame(() => swFitLetters(false)); };
+    // The fit runs in a frame of its own, not in the callback of the observer. The fit can change the size of outer itself (for
+    // example a flex column that centers its content). A change inside the callback makes the browser report "ResizeObserver
+    // loop completed with undelivered notifications". The size that the fit itself made is not a reason to fit again.
     let size = '', scheduled = 0;
-    const later = () => { if (!scheduled) scheduled = requestAnimationFrame(() => { scheduled = 0; refit(); }); };
-    const ro = new ResizeObserver(() => { const m = `${outer?.clientWidth}x${outer?.clientHeight}`; if (m !== size) { size = m; refit(); } });
+    const sizeOfOuter = () => `${outer?.clientWidth}x${outer?.clientHeight}`;
+    const later = () => { if (!scheduled) scheduled = requestAnimationFrame(() => { scheduled = 0; refit(); size = sizeOfOuter(); }); };
+    const ro = new ResizeObserver(() => { if (sizeOfOuter() !== size) later(); });
     if (outer) ro.observe(outer);
     // other content (cards moved, text changed, something shown or hidden): fit again. fitIn itself
     // changes only style, and the observer does not follow that: so it is not a loop.
@@ -1601,7 +1702,22 @@ const ui = {
 
 // ---------- Series ----------
 const state = { step: 0, newCount: 0, retry: [], attempts: new Map(), firstTryCorrect: 0, newCorrect: 0, correctStreak: 0, wrongIds: [], history: [], current: null, shownAt: 0, awaiting: false, choice: null, repeat: [], hintFor: null, hint: null, phase: null, answers: 0 };
-const settings = () => ({ ...EXERCISE.defaults, ...(ctx.settings ?? {}), ...(state.choice ?? {}), ...SHOT_SET });
+// Stream (stroom) and finality (finaliteit): the settings 'stroom' ('a' or 'b') and 'finaliteit' ('doorstroom', 'dubbel' or 'arbeidsmarkt') have
+// the option 'klas' ("Zoals de klas") in the manifest, as the first option and as the default. The engine turns that value into the value of the
+// class (sw.context.class), as llms.txt advises. The app never sees 'klas'. Without a value in the class (a guest, standalone, a mixed group, a
+// grade without stream or finality), it takes EXERCISE.defaults, which must hold a real value. Any other value is what the teacher (leerkracht) chose.
+const SW_CLASS_SETTINGS = { stroom: (c) => c.stream?.toLowerCase(), finaliteit: (c) => c.finality };
+const swClassErrors = new Set();
+function swResolveClassSettings(values) {
+  for (const [key, valueOf] of Object.entries(SW_CLASS_SETTINGS)) {
+    if (values[key] !== 'klas') continue;
+    const fallback = EXERCISE.defaults?.[key];
+    values[key] = (ctx.class ? valueOf(ctx.class) : null) ?? (fallback === 'klas' ? undefined : fallback);
+    if (values[key] == null && !swClassErrors.has(key)) { swClassErrors.add(key); registerError(`EXERCISE.defaults.${key} moet een echte waarde zijn, niet 'klas'`); }
+  }
+  return values;
+}
+const settings = () => swResolveClassSettings({ ...EXERCISE.defaults, ...(ctx.settings ?? {}), ...(state.choice ?? {}), ...SHOT_SET });
 const questionCount = () => Math.max(1, Number(settings().aantal) || 8);
 
 // The phase is in data-phase on #practice and main.app, so an app can show something different per phase without :has() chains:
@@ -2045,7 +2161,7 @@ if (PARAMS.get('verken') === '1') window.__swExplore = swExplore;
 // only to a teacher who tries the app, shows the choice settings itself, and ignores the evidence after the
 // first choice. While exploring, the engine does not offer again: the bar keeps the choice of the teacher.
 const SW_SCREENS = [['voorbeeld', 'Voorbeeld'], ['vraag', 'Vraag'], ['tip', 'Tip'], ['uitleg', 'Uitleg'], ['juist', 'Juist']];
-const swClip = (t) => { const x = String(t).replace(/<[^>]*>/g, '').trim(); return x.length > 40 ? `${x.slice(0, 39)}…` : x; };
+const swClip = (t) => { const x = swStripTags(t).trim(); return x.length > 40 ? `${x.slice(0, 39)}…` : x; };
 let swOffered = '';
 function swOfferExplore(skill, level, screen) {
   if (!sw.explore?.offer) return;
