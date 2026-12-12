@@ -132,6 +132,7 @@ Elke app kiest een eigen vorm en een eigen stijl. Dit blijft voor elke app hetze
 
 - alles past zonder scrollen op 1920 × 870, 1366 × 550, 1024 × 610, 768 × 870 en 390 × 670, ook met de leesvoorkeur groot;
 - de vraag, het antwoord, de feedback en de knop Volgende zijn samen zichtbaar;
+- het beeld blijft tijdens één vraag op dezelfde plaats, even groot, en de letters blijven even groot: van de vraag tot de feedback (zie [Het beeld blijft staan](#het-beeld-blijft-staan));
 - maten staan in `rem`, en op het digibord is alles 1,5× groter;
 - de knoppen staan vlak bij het werk: Controleer onder de bediening (zolang het antwoord niet volledig is, staat daar de status), Volgende in de feedback, onder de tekst, en Ik snap het onder het voorbeeld. Enter en spatie gaan verder: de focus staat op de knop.
 
@@ -158,7 +159,7 @@ naast (standaard)        gestapeld                 podium                    eig
 | `'podium'` | Het beeld is een scène over het hele vlak, zonder kaartrand. Het paneel is een zwevende kaart rechts, in het midden van de hoogte, naast de inhoud van het beeld (smal: onderaan). De inhoud van het beeld blijft naast of boven de kaart. Laat die inhoud de scène vullen: grote tegels, ruime rijen. Kleine inhoud midden in een grote scène laat lege wanden, en die meldt de checker. | Een lab, een spel, een proef |
 | `'eigen'` | Enkel de basis van deel 2 (twee kolommen): de rest zet je zelf in blok 2b. De motor heeft enkel `#stage` en `#panel` nodig. | Een spelbord met meer panelen |
 
-De motor zet `data-layout` op `main.app` en `#practice`. Zo kan je CSS in blok 2b per lay-out iets anders doen, bv. `#practice[data-layout='podium'] .bl-boot { … }`. In `gestapeld` krijgt het paneel `display: contents`: zijn kinderen komen in het rooster van `#practice`. `.question`, `.question-sub` en `.hint-box` komen boven, `.feedback` (met Volgende) rechts onderaan, `.example` onderaan met Ik snap het eronder, en al de rest links onderaan, onder elkaar: de bediening, met Controleer eronder.
+De motor zet `data-layout` op `main.app` en `#practice`. Zo kan je CSS in blok 2b per lay-out iets anders doen, bv. `#practice[data-layout='podium'] .bl-boot { … }`. In `gestapeld` krijgt het paneel `display: contents`: zijn kinderen komen in het rooster van `#practice`. `.question`, `.question-sub` en `.hint-box` komen boven, `.feedback-slot` (de feedback met Volgende) rechts onderaan, `.example` onderaan met Ik snap het eronder, en al de rest links onderaan, onder elkaar: de bediening, met Controleer eronder.
 
 De motor zet ook `data-phase` op `#practice` en `main.app`. Zo toon je per fase iets anders, zonder `:has()`:
 
@@ -172,10 +173,31 @@ De motor zet ook `data-phase` op `#practice` en `main.app`. Zo toon je per fase 
 | `start`, `einde` | Het startscherm en het eindscherm (enkel op `main.app`) |
 
 ```css
-#practice[data-phase='feedback'] .bl-hulplijn { display: none; }
+#practice[data-phase='feedback'] .bl-hulplijn { visibility: hidden; }
 ```
 
+Gebruik `visibility: hidden` en niet `display: none` voor wat na het antwoord niet meer nodig is en op het beeld staat: een element dat verdwijnt, verschuift de rest van het beeld.
+
 Test een andere lay-out zonder de code aan te passen met `indeling=` in de adresbalk, bv. `index.html?indeling=gestapeld`.
+
+### Het beeld blijft staan
+
+Het beeld (`#stage`) blijft tijdens één vraag op dezelfde plaats en even groot: in de vraag, in de korte bevestiging na een juist antwoord (`juist`), in de tweede kans (`tip`) en in de feedback. Ook de letters blijven even groot. Daarvoor beslist de motor drie dingen één keer, als de vraag verschijnt:
+
+1. **De verdeling tussen beeld en paneel.** De motor zet `data-panel` op `#practice`: `wide` als het paneel een bediening heeft (`ui.choices`, `ui.order`, een invoerveld …) of een element met de klasse `panel-wide`, anders `narrow`. De tip en de feedback veranderen die verdeling niet. In `naast` krijgt het beeld bij `narrow` twee derde en bij `wide` de helft. In `podium` is de kaart bij `wide` breder. In `gestapeld` krijgt de feedback bij `narrow` de volle breedte. Het voorbeeld heeft een eigen verdeling (`wide`).
+2. **De ruimte voor wat na het antwoord komt.** De motor roept `assess(item, wrongAnswer(item))` op, en bij een juist antwoord met uitleg ook `assess(item, correctAnswer(item))`. Daarmee zet hij onzichtbare kopieën in het paneel: een tipvak (`.hint-box.is-reserve`, als de opgave een tip heeft) en een `.feedback-slot` met de feedback (`.feedback-reserve`). De echte tip en de echte feedback komen op die plaats: de feedback in het `.feedback-slot`, over de kopie. Controleer en de feedback delen de ruimte: na het antwoord is Controleer niet meer nodig, en de feedback neemt zijn plaats.
+3. **De grootte van de letters.** De motor meet het scherm met die onzichtbare kopieën erin. De grootte past dus bij de zwaarste toestand van de vraag. Na het antwoord blijft die grootte. Ze wordt hoogstens nog kleiner, als de echte feedback zwaarder is dan de kopie.
+
+Wat na het antwoord verdwijnt (de opdracht op het beeld, Controleer, de tip en een lege lade), blijft op zijn plaats en is enkel onzichtbaar (`visibility: hidden`).
+
+Past de vraag niet met die reservering, ook niet met de kleinste letters die de leesvoorkeur toestaat, dan geeft de motor ze voor die vraag op (`data-reserve="off"` op `#practice`). Het beeld verandert dan wel als de feedback komt, zoals vroeger. De checker meldt dat op een smal scherm als waarschuwing.
+
+Wat dit voor je app betekent:
+
+- `assess` en `wrongAnswer` moeten voor elke opgave kloppen, geen DOM aanraken en geen fout geven. De motor roept ze op als de vraag verschijnt.
+- Een bediening mag niet groter of kleiner worden als de leerling antwoordt. Een vak in `ui.order` heeft de grootte van de langste kaart, en de lade blijft even hoog als wanneer alle kaarten erin liggen. Doe dat ook met eigen vakken en laden.
+- CSS in blok 2b met `:has(.feedback)` werkt niet meer zoals vroeger: de motor zet het `.feedback-slot` al vanaf de vraag in het paneel. Gebruik `#practice[data-phase='feedback']`. Een regel op `.panel > .feedback` wordt `.panel > .feedback-slot`.
+- `data-panel` vervangt de regels `:has(.choices-grid, …)` voor de verdeling. Geef een eigen bediening in het paneel de klasse `panel-wide`.
 
 ### Het eigen gezicht
 
@@ -217,16 +239,15 @@ Zet deze variabelen op `:root` in blok 2b. Wat je weglaat, blijft de stijl van S
 - Elke gekozen vaardigheid komt in een reeks ongeveer 2 keer aan bod (1 keer als er minder dan 2 vragen per vaardigheid zijn). Zijn er nog net genoeg vragen om dat te halen, dan krijgt de eerste vaardigheid in de leerlijn die er nog te weinig had de volgende vraag, ook als ze nog niet vrij was. Zo blijft de volgorde van de leerlijn, en komt ook een latere vaardigheid aan bod. Met 10 vragen en 5 vaardigheden krijgt elke vaardigheid zo 2 vragen.
 - De motor bewaart per leerling het niveau van elke vaardigheid, met `sw.storage`.
 - Op het startscherm staat de versie van de app klein in de hoek. Ze komt uit `sw.context.app.version`.
-- In de lay-out `naast` krijgt het beeld op een breed scherm twee derde en het paneel een derde als de leerling op het beeld antwoordt. Zo staat het paneel tijdens de vraag niet bijna leeg. Toont het paneel een bediening (`ui.choices`, `ui.order`, een invoerveld …), een voorbeeld of feedback, dan krijgen ze elk de helft. Geef een eigen bediening in het paneel de klasse `panel-wide`. In `podium` wordt de zwevende kaart dan breder.
+- In de lay-out `naast` krijgt het beeld op een breed scherm twee derde en het paneel een derde als de leerling op het beeld antwoordt (`data-panel="narrow"`). Zo staat het paneel tijdens de vraag niet bijna leeg. Heeft het paneel een bediening (`ui.choices`, `ui.order`, een invoerveld …), dan krijgen ze elk de helft (`data-panel="wide"`). Het voorbeeld krijgt ook de helft. Geef een eigen bediening in het paneel de klasse `panel-wide`. In `podium` wordt de zwevende kaart dan breder. De verdeling blijft gelijk van de vraag tot de feedback.
 - Na het laatste antwoord reageert het beeld niet meer, tot de volgende vraag (bij de tip wel, voor de tweede kans). Een `<canvas>`, bv. 3D, blijft draaibaar. Een element met de klasse `sw-stays-active` blijft ook bruikbaar, bv. een knop om een geluid opnieuw af te spelen. Moet het hele beeld bruikbaar blijven, haal dan in `afterAnswer` de klasse weg: `stage.classList.remove('is-locked')`.
 - De tip na een eerste fout is `.hint-box`, onder de vraag. De feedback na het laatste antwoord is `.feedback.is-final`.
 - Voorlezen en `ui.listen` gebruiken een stem voor de taal (`nl-BE`, anders een andere `nl`-stem). Is er geen stem, of staat het geluid uit, dan toont de motor geen luidspreker en toont `ui.listen` de tekst.
 - Controleer staat vlak onder de bediening, niet ver weg rechtsonder. Zolang het antwoord niet volledig is, staat er geen knop maar een status die zegt wat ontbreekt. Volgende staat in de feedback, vlak onder de tekst, en Ik snap het vlak onder het voorbeeld. De focus staat op die knop: Enter of spatie gaat verder. Met het toetsenbord gaat de focus bij een nieuwe vraag en bij de tweede kans naar de eerste bediening.
 - De focusring is dun en in de accentkleur, en verschijnt enkel als de leerling het toetsenbord gebruikt.
-- Op een gsm verdwijnt na het antwoord en bij de tweede kans de uitleg onder de vraag (`.question-sub`), zodat de feedback en de tip passen. Het startscherm is er compacter, zodat twee groepen keuzes en Start passen.
 - De maten die bepalen of een scherm past, beslist de motor, ook in Schoolwijs: de titel van het startscherm, de ruimte in een kaart, de hoogte van knoppen en tegels, invoervelden, pillen en de regelafstand, en 1,5× op het digibord, ook met de leesvoorkeur groot. De speler laadt `theme.css`, dat ze anders zette dan de checker (die `theme.css` niet heeft): een startscherm paste dan in de checker, maar niet in Schoolwijs. De kleuren en de letters komen wel uit `theme.css`: daar zijn het Nunito en DM Sans, in de checker de letters van de computer. Laat dus wat marge.
 - Eigen letters, zoals een OFL-font in `vendor/`, laadt de motor bij de start. Hij wacht er hoogstens 1,5 s op voor hij meet of alles past, en meet opnieuw als er later nog letters binnenkomen. Een eigen wachtlus op `document.fonts` in deel 3 is niet nodig.
-- De leesvoorkeur groot maakt alles 1,25× groter, zoals `theme.css`; op het digibord 1,5×. Past een scherm dan niet, of wordt het beeld op een smal scherm (of in `gestapeld`) kleiner dan 28 % van de hoogte, dan maakt de motor de letters stap voor stap kleiner, tot de gewone grootte. Met de leesvoorkeur dyslexie (bredere letters en meer ruimte) doet hij hetzelfde, van de gewone grootte tot 0,9×. Op het digibord (1,5×, met elke leesvoorkeur) gaat het tot 1,35×. "Past niet" is: iets valt buiten het scherm of wordt afgeknipt, of een kaart, bak, vak of knop valt buiten zijn container of ligt over een andere, of de inhoud van de kaart op het startscherm komt tegen haar rand.
+- De leesvoorkeur groot maakt alles 1,25× groter, zoals `theme.css`; op het digibord 1,5×. Past een scherm dan niet, of wordt het beeld op een smal scherm (of in `gestapeld`) kleiner dan 28 % van de hoogte, dan maakt de motor de letters stap voor stap kleiner, tot de gewone grootte. Hij meet dat één keer per vraag, voor de zwaarste toestand (met de gereserveerde ruimte voor de tip en de feedback), en houdt die grootte tot de volgende vraag. Met de leesvoorkeur dyslexie (bredere letters en meer ruimte) doet hij hetzelfde, van de gewone grootte tot 0,9×. Op het digibord (1,5×, met elke leesvoorkeur) gaat het tot 1,35×. "Past niet" is: iets valt buiten het scherm of wordt afgeknipt, of een kaart, bak, vak of knop valt buiten zijn container of ligt over een andere, of de inhoud van de kaart op het startscherm komt tegen haar rand.
 
 ### Verkennen
 
