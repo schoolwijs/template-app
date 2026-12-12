@@ -51,6 +51,65 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
       assert.ok(r.first.some((text) => text.includes('niveau')), 'the reserve of the question has the message of a new level');
       assert.deepEqual(r.second, r.first);
     });
+
+    /** Shows the question, its second chance (tip) and its feedback, and measures each state. */
+    const states = (before = '') => `${before}
+        const wait = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+        const box = (el) => { const r = el?.getBoundingClientRect(); return r ? { top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right), height: Math.round(r.height) } : null; };
+        const display = (el) => (el ? getComputedStyle(el).display : null);
+        const item = state.current, wrong = EXERCISE.wrongAnswer(item), assessment = EXERCISE.assess(item, wrong);
+        if (${JSON.stringify(before)}) showQuestion(item);
+        const measure = () => { const panel = $('panel'); return { stage: box($('stage')), panel: box(panel), font: html.style.fontSize, reserve: $('practice').dataset.reserve ?? 'on', overflow: panel.scrollHeight - panel.clientHeight,
+          slot: box(panel.querySelector('.feedback-slot')), slotDisplay: display(panel.querySelector('.feedback-slot')),
+          hint: box(panel.querySelector(':scope > .hint-box')), hintDisplay: display(panel.querySelector(':scope > .hint-box')), hintReserve: !!panel.querySelector(':scope > .hint-box.is-reserve'),
+          shared: box(panel.querySelector('.feedback-slot > .hint-box.is-reserve')), sharedDisplay: display(panel.querySelector('.feedback-slot > .hint-box.is-reserve')),
+          feedbackReserve: box(panel.querySelector('.feedback-slot > .feedback-reserve')), check: box(panel.querySelector('.check-row')), question: box(panel.querySelector('.question')) }; };
+        await wait(); const question = measure();
+        showQuestion(item, assessment.hint ?? 'Kijk naar de eenheden.', wrong); await wait(); const tip = measure();
+        showFeedback(assessment, false, [], false); await wait(); const feedback = measure();`;
+
+    test('shares one space for the hint and the feedback from 800 px in podium: the maximum, not the sum', async () => {
+      const r = await inEngine(`${states()} return { question, tip, feedback };`);
+      const { question, tip, feedback } = r;
+      assert.equal(question.hintDisplay, 'none', 'the copy of the hint under the question is not shown');
+      assert.equal(question.sharedDisplay, 'block', 'the copy of the hint is in the slot');
+      assert.ok(question.shared.height > 0 && question.feedbackReserve.height > question.shared.height, 'the demo feedback is higher than its hint');
+      assert.ok(Math.abs(question.slot.height - Math.max(question.feedbackReserve.height, question.shared.height)) <= 2, 'the slot is as high as the heaviest of them');
+      assert.ok(question.slot.height < question.shared.height + question.feedbackReserve.height, 'not the sum');
+      assert.equal(tip.hintDisplay, 'block', 'the real hint shows under the question at the second chance');
+      assert.ok(tip.hint.top >= tip.question.bottom, 'the hint is under the question');
+      assert.equal(tip.slotDisplay, 'none', 'the slot makes room for the hint');
+      assert.equal(feedback.hintDisplay, 'none', 'the hint is gone when the feedback shows');
+      for (const state of [question, tip, feedback]) assert.ok(state.overflow <= 0, 'the panel holds its content');
+    });
+
+    test('keeps the stage and the letters in place when the hint and the feedback show, from 800 px in podium', async () => {
+      const r = await inEngine(`${states()} return { question, tip, feedback };`);
+      assert.deepEqual(r.tip.stage, r.question.stage);
+      assert.deepEqual(r.feedback.stage, r.question.stage);
+      assert.equal(r.tip.font, r.question.font);
+      assert.equal(r.feedback.font, r.question.font);
+      assert.equal(r.question.reserve, 'on');
+    });
+
+    test('has room for the hint and Check together at the second chance in podium, also when the hint is higher than the feedback', async () => {
+      const longHint = 'Tel de cijfers van elk getal, één voor één, en zet er een streepje onder. '.repeat(5);
+      const r = await inEngine(`${states(`const assess = EXERCISE.assess; EXERCISE.assess = function (i, x) { return { ...assess.call(this, i, x), hint: ${JSON.stringify(longHint)} }; };`)} return { question, tip, feedback };`, { query: 'scherm=vraag&vaardigheid=ordenen&indeling=podium' });
+      assert.ok(r.question.shared.height > r.question.feedbackReserve.height, 'the hint is higher than the feedback');
+      assert.equal(r.question.reserve, 'on');
+      assert.equal(r.tip.reserve, 'on');
+      assert.ok(r.tip.panel.height <= r.question.panel.height + 1, `the card at the second chance (${r.tip.panel.height}) is not higher than in the question (${r.question.panel.height})`);
+      assert.ok(r.feedback.panel.height <= r.question.panel.height + 1);
+      for (const state of [r.question, r.tip, r.feedback]) assert.ok(state.overflow <= 0, 'the panel holds its content');
+      assert.deepEqual(r.tip.stage, r.question.stage);
+    });
+
+    test('does not change the space below 800 px: the hint copy stays under the question', async () => {
+      const r = await inEngine(`${states()} return { question, tip };`, { size: [768, 870] });
+      assert.equal(r.question.hintDisplay, 'block');
+      assert.equal(r.question.sharedDisplay, 'none');
+      assert.equal(r.tip.slotDisplay, 'grid');
+    });
   });
 
   describe('stream and finality from the class', () => {

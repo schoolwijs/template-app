@@ -232,7 +232,7 @@ html:not([data-sw-keyboard]) :focus-visible:not(.is-chosen) { outline: none; }
 .feedback { animation-name: sw-fade; }
 @keyframes sw-fade { from { opacity: 0; } }
 /* The invisible copy of the hint (.is-reserve) and of the feedback (.feedback-reserve): it keeps the space. The real feedback comes
-   in the same .feedback-slot, over the copy. A rule of the app for .feedback that changes its size must also apply to .feedback-reserve. */
+   in the same .feedback-slot, over the copies. A rule of the app for .feedback that changes its size must also apply to .feedback-reserve. */
 .feedback-reserve { border-radius: var(--sw-radius-sm); padding: .7rem 1rem; display: flex; flex-direction: column; gap: .35rem; }
 .feedback-reserve .title { margin: 0; font: 900 1.15rem/1.2 var(--sw-font-display); font-family: var(--app-font-header); }
 .feedback-reserve .text p { margin: 0 0 .3rem; }
@@ -240,7 +240,7 @@ html:not([data-sw-keyboard]) :focus-visible:not(.is-chosen) { outline: none; }
 .feedback-reserve .level { margin: 0; font-weight: 700; }
 .is-reserve, .feedback-reserve { visibility: hidden; pointer-events: none; }
 #practice[data-reserve='off'] :is(.is-reserve, .feedback-reserve, .tray-ghost) { display: none; }
-.feedback-slot { display: grid; }
+.feedback-slot { display: grid; flex-shrink: 0; } /* the slot must not shrink below its copies: the fit would not see it */
 .check-row + .feedback-slot { min-height: var(--check-height); }
 .feedback-slot > * { grid-area: 1 / 1; align-self: start; }
 /* ui.order: a slot is as high and as wide as a card in it, and the tray keeps the height it has with all the cards (an invisible copy
@@ -262,7 +262,8 @@ html:not([data-sw-keyboard]) :focus-visible:not(.is-chosen) { outline: none; }
 /* The split between stage and panel is decided once per question (data-panel on #practice, set by the engine): wide if the
    panel holds controls, an example, or an element with .panel-wide; narrow if the learner answers on the stage. The hint and
    the feedback do not change it: the stage keeps its place and size during one question (vraag, juist, tip and feedback).
-   The engine also reserves the space of the hint and of the feedback in the panel (.is-reserve, .feedback-slot).
+   The engine also reserves the space of the hint and of the feedback in the panel (.is-reserve, .feedback-slot). From 800 px,
+   they share that space (see "The hint and the feedback never show together" below).
 
    naast: stage on the left, panel on the right. Narrow: stage on top, panel below (with EXERCISE.questionOnTop, the question is at the top).
    Wide: with a narrow panel, the stage gets two thirds and the panel one third. With a wide panel, each gets half. */
@@ -326,6 +327,20 @@ html:not([data-sw-keyboard]) :focus-visible:not(.is-chosen) { outline: none; }
 @media (min-width: 800px) {
   #practice:where([data-layout='gestapeld'][data-panel='narrow']) .panel > :is(.check-row, .feedback-slot) { grid-row: bottom; }
   #practice:where([data-layout='gestapeld'][data-panel='narrow']) .panel > .check-row { grid-column: ctrl; }
+}
+/* The hint and the feedback never show together, so from 800 px they share one space (naast and podium; gestapeld is below). The real
+   hint is under the question, at the second chance. Its invisible copy is not under the question, but in the .feedback-slot, in the
+   same grid cell as the copies of the feedback: the slot is as high as the heaviest of them, and so the space is the maximum, not the
+   sum. At the second chance, the hint takes the place of the slot, and Check is there too: with a Check row, the copy is as much
+   higher as Check and the gap. So the panel at the second chance is never higher than in the question. After the answer, the hint is
+   gone and the feedback is in the slot. Below 800 px nothing changes: the copy of the hint stays under the question. */
+.feedback-slot > .hint-box.is-reserve { display: none; }
+@media (min-width: 800px) {
+  #practice:where([data-layout='naast'], [data-layout='podium']) .panel > .hint-box.is-reserve { display: none; }
+  #practice:where([data-layout='naast'], [data-layout='podium']):not([data-reserve='off']) .panel > .feedback-slot > .hint-box.is-reserve { display: block; }
+  #practice:where([data-layout='naast'], [data-layout='podium']) .panel > .check-row + .feedback-slot > .hint-box.is-reserve { margin-bottom: calc(var(--check-height) + var(--panel-gap)); }
+  #practice:where([data-layout='naast'], [data-layout='podium'])[data-phase='tip'] .panel > .feedback-slot { display: none; }
+  #practice:where([data-layout='naast'], [data-layout='podium']):is([data-phase='juist'], [data-phase='feedback']) .panel > .hint-box { display: none; }
 }
 /* the feedback slot catches no click: Check under it stays usable */
 .feedback-slot { pointer-events: none; }
@@ -1855,10 +1870,12 @@ function showQuestion(item, hint = null, previous = hint ? state.previousRespons
   measureOverflow(!hint && previous == null); // the same question again (the second chance) keeps the letter size
 }
 
-// A hint box under the question, or under its explanation. reserve: an invisible box that only keeps the space.
-function swHintBox(hint, reserve = false) {
+// A hint box under the question, or under its explanation. reserve: an invisible box that only keeps the space. into: the
+// element that holds that invisible box (the .feedback-slot), instead of the place under the question.
+function swHintBox(hint, reserve = false, into = null) {
   const t = document.createElement('p'); t.className = 'hint-box'; t.innerHTML = `<strong>Nog niet. Tip:</strong> ${hint}`;
   if (reserve) { t.classList.add('is-reserve'); t.setAttribute('aria-hidden', 'true'); t.inert = true; }
+  if (into) { t.classList.add('is-shared'); into.append(t); return; }
   const panel = $('panel'), anchor = panel.querySelector('.question-sub') ?? panel.querySelector('.question');
   if (anchor) anchor.after(t); else panel.prepend(t);
 }
@@ -1875,7 +1892,9 @@ function swPredictMessages(item, correct) {
 // - The space for what comes after the answer: an invisible hint box (if the item has a hint) and an invisible feedback in
 //   .feedback-slot, at the place of the real feedback. Both come from the app itself: assess(item, wrongAnswer(item)), and for a
 //   correct answer with an explanation assess(item, correctAnswer(item)). The real feedback comes in the same slot.
-//   So the layout, and with it the letter size, is that of the heaviest state of the question.
+//   The hint and the feedback never show together, so from 800 px they share one space: the invisible hint box is in the slot, in the
+//   same grid cell as the invisible feedback (below 800 px it stays under the question). So the layout, and with it the letter size, is
+//   that of the heaviest state of the question: the base and the heaviest of the hint and the feedback.
 const SW_PANEL_WIDE = '.choices-grid, .sw-tile, .answer, .tap, .connect, .sort, .slider, .stepper, .fill-in, input, textarea, select, .panel-wide';
 function swReserveSpace(item, hint) {
   const panel = $('panel');
@@ -1889,6 +1908,10 @@ function swReserveSpace(item, hint) {
   if (!assessment) return;
   if (tip && !hint) swHintBox(tip, true);
   const slot = document.createElement('div'); slot.className = 'feedback-slot';
+  // From 800 px wide (naast and podium), the hint and the feedback share one space, because they never show together: the copy of the
+  // hint is in the slot, in the same grid cell as the copies of the feedback, so the slot is as high as the heaviest of them. The CSS
+  // shows this copy instead of the one under the question. The second chance has the real hint here: the slot keeps the space.
+  if (hint || tip) swHintBox(hint || tip, true, slot);
   // The second chance keeps the messages that were predicted when the question showed. The first mistake changed the model (it
   // ends the quick start), but the space stays that of the question.
   const kept = hint && state.reserveMessages?.item === item ? state.reserveMessages : null;
