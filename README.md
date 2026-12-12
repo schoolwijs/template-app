@@ -73,7 +73,7 @@ Begin een eigen naam in deel 3 niet met `sw`. Gebruik ook geen `$`, `html`, `ui`
 | `afterHint(item, response, verdict, { stage, panel, ui, classroom, hint, previous })` | Niet verplicht: na de eerste fout, op de tweede kans. De vraag staat er dan opnieuw, met de tip en het vorige antwoord. Duid bv. het foute stuk aan in het beeld. Het beeld blijft bruikbaar: vergrendel het niet. |
 | `correctAnswer(item)`, `wrongAnswer(item)` | Voor de automatische test. Het foute antwoord is de fout die leerlingen het vaakst maken. |
 | `milestones` | `[{ id, check(stats) }]`, 2 tot 5. Elke leerling kan de eerste halen. |
-| `endText(stats)`, `chooseSkill(…)` | Niet verplicht: tekst op het eindscherm, en een eigen keuze van de volgende vaardigheid |
+| `endText(stats)`, `chooseSkill(…)` | Niet verplicht: tekst op het eindscherm, en een eigen keuze van de volgende vaardigheid. De titel van het eindscherm kiest de motor eerlijk naar de score: lof pas vanaf 8 op 10. Bij 0 juist staat er "Dit lukte nog niet". Zeg in `endText` wat de leerling nu kan oefenen. |
 | `variants` | Niet verplicht: per `id` van een variant in `schoolwijs.json` de velden van `EXERCISE` die de variant vervangt (zie [Varianten](#varianten)) |
 
 ### Varianten
