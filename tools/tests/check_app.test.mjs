@@ -328,6 +328,44 @@ describe('check_app.mjs in Chrome', { skip: existsSync(CHROME) ? false : `Chrome
     assert.doesNotMatch(out, /variant sjabloon-demo-tot-1000: (de app toont|vaardigheden in het manifest)/);
   });
 
+  // The stage must keep its place, its size and the letters during one question (vraag, juist, tweede kans, uitleg).
+  describe('a stage that jumps', () => {
+    const FEEDBACK_MOVES = "#practice[data-phase='feedback'] #stage { transform: translateY(-12px); }";
+    /** The template with this CSS at the end of the styles, and a change of the code. */
+    const jump = (css, change = (t) => t) =>
+      copyApp({ 'schoolwijs.json': singleApp, 'index.html': (t) => change(t).replace('</style>\n</head>', `${css}\n</style>\n</head>`) });
+    const run = (app) => check([app, '--geen-schermafdruk', '--alle', '--layout', 'naast']);
+
+    test('reports a stage that moves when the feedback comes', { timeout: 600000 }, () => {
+      const { code, out } = run(jump(FEEDBACK_MOVES));
+      assert.equal(code, 1, out);
+      assert.match(out, /✗ matrix: uitleg \w+ niveau \d @ digibord: Het beeld verspringt tussen vraag en uitleg \(y \d+ → \d+ px\) \[scherm=uitleg&/);
+      assert.doesNotMatch(out, /✗ .*tweede kans.*Het beeld verspringt/);
+    });
+
+    test('reports letters that change when the feedback comes', { timeout: 600000 }, () => {
+      const { code, out } = run(jump("html:has(#practice[data-phase='feedback']) { font-size: 90%; }"));
+      assert.equal(code, 1, out);
+      assert.match(out, /✗ matrix: uitleg \w+ niveau \d @ chromebook: De letters worden groter of kleiner tussen vraag en uitleg \(16 px → 14\.4 px\)/);
+    });
+
+    test('accepts a difference of 2 px or less', { timeout: 600000 }, () => {
+      const { code, out } = run(jump("#practice[data-phase='feedback'] #stage { transform: translateY(1.5px); }"));
+      assert.equal(code, 0, out);
+      assert.doesNotMatch(out, /✗ .*(Het beeld verspringt|De letters worden)/);
+    });
+
+    test('on a narrow screen, it is a warning if the engine gave up the reserved space', { timeout: 600000 }, () => {
+      // An engine that gives up the reserve on each screen narrower than 800 px.
+      const giveUp = (t) => t.replace("practice.querySelector('.feedback-slot') && swSettledTooBig()", "practice.querySelector('.feedback-slot') && (swSettledTooBig() || innerWidth < 800)");
+      const { code, out } = run(jump(FEEDBACK_MOVES, giveUp));
+      assert.equal(code, 1, out);
+      assert.match(out, /✗ matrix: uitleg \w+ niveau \d @ digibord: Het beeld verspringt/);
+      assert.match(out, /! matrix: uitleg \w+ niveau \d @ gsm: Het beeld verspringt tussen vraag en uitleg .*Met het gereserveerde vlak past de feedback niet/);
+      assert.doesNotMatch(out, /✗ matrix: .* @ (gsm|ipad-staand): Het beeld verspringt/);
+    });
+  });
+
   test('reports an app that is too wide, with the query to replay it', { timeout: 600000 }, () => {
     const app = copyApp({ 'schoolwijs.json': singleApp, 'index.html': (t) => t.replace('</style>', 'main { min-width: 2500px }</style>') });
     const { code, out } = check([app, '--geen-schermafdruk', '--layout', 'gestapeld']);
