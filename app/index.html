@@ -523,7 +523,7 @@ html[data-sw-reading='dyslexia'] .question, html[data-sw-reading='dyslexia'] .fe
   <section class="screen" id="end" hidden aria-labelledby="endTitle">
     <div class="sw-card">
       <p class="sw-eyebrow">Reeks klaar</p>
-      <h1 class="sw-title" id="endTitle">Goed geoefend!</h1>
+      <h1 class="sw-title" id="endTitle">Reeks klaar</h1>
       <p class="score" id="endScore"></p>
       <div id="endText"></div>
       <div class="levels" id="endLevels"></div>
@@ -1794,13 +1794,23 @@ function showFeedback(assessment, correct, messages, short = false) {
   measureOverflow();
 }
 
+// An honest title for the end screen: praise only when the score earns it (Bouwgids: "Eerlijke feedbacktitels").
+function swEndTitle(score, max) {
+  const ratio = max ? score / max : 0;
+  if (score >= max) return 'Alles in één keer juist!';
+  if (ratio >= 0.8) return 'Goed gedaan!';
+  if (ratio >= 0.5) return 'Je bent op weg';
+  if (score > 0) return 'Nog even blijven oefenen';
+  return 'Dit lukte nog niet';
+}
+
 async function finish() {
   cleanUp();
   const max = questionCount();
   const score = Math.min(state.firstTryCorrect, max);
   for (const m of EXERCISE.milestones ?? []) if (m.check({ ...stats(), done: true })) reportMilestone(m.id);
   await save();
-  $('endTitle').textContent = classroom ? 'Reeks klaar!' : score === max ? 'Alles in één keer juist!' : 'Goed geoefend!';
+  $('endTitle').textContent = classroom ? 'Reeks klaar!' : swEndTitle(score, max);
   $('endScore').textContent = classroom ? '' : `${score} van de ${max} in één keer juist`;
   $('endText').innerHTML = EXERCISE.endText?.(stats()) ?? '';
   $('endLevels').innerHTML = N > 1 ? chosenSkills().map((s) => `<span class="sw-pill">${EXERCISE.skillLabel?.(s) ?? s}: niveau ${skillModel(s).level}${skillModel(s).mastered ? ' ★' : ''}</span>`).join('') : '';
