@@ -217,6 +217,8 @@ body { line-height: 1.45; }
 .slot { background: var(--app-card); border-color: var(--app-border); }
 .target.is-over { background: var(--app-soft); border-color: var(--app-accent); }
 .draggable.is-chosen { outline-color: var(--app-chosen); } /* the ring of a chosen card (the rule of part 2 has the Schoolwijs gold) */
+/* After a tap on a card, the places where it can go light up (ui.drag sets is-target): a border color, a background and a shadow, so nothing changes size. */
+:is(.sort .bin, .sort .source-bin, .fill-slot, .fill-tray, .answer .slot, .answer .source-bin).is-target { background: var(--app-soft); border-color: var(--app-accent); box-shadow: 0 0 0 .2rem color-mix(in srgb, var(--app-accent) 28%, transparent); }
 .feedback.is-good .title { color: #24693f; } /* --good on --good-soft just misses 4.5:1 */
 .feedback .level, #end .score { color: var(--app-accent); }
 /* Focus ring: thin, in the accent color, and only when the learner (leerling) uses the keyboard (the engine then sets data-sw-keyboard) */
@@ -438,6 +440,9 @@ main.app:where([data-layout='podium']) #start .picture { background: var(--app-s
 .fill-slot.is-over { background: var(--app-soft); border-color: var(--app-accent); }
 .fill-slot .card { border-style: solid; }
 .fill-tray { justify-content: center; padding: .3rem; border-radius: 14px; }
+/* The label of a slot (slotLabels) shows small in an empty slot. It is absolute, so the slot has the same size with and without a card. */
+.fill-slot { position: relative; }
+.fill-slot[data-label]:empty::before { content: attr(data-label); position: absolute; left: .2rem; right: .2rem; top: 50%; transform: translateY(-50%); overflow: hidden; text-align: center; text-overflow: ellipsis; white-space: nowrap; font: 700 .72rem/1.2 var(--app-font); color: var(--app-muted); pointer-events: none; }
 
 /* slider: a big handle to drag, also with the arrow keys */
 .slider { display: flex; flex-direction: column; justify-content: safe center; gap: .25rem; width: 100%; max-width: 42rem; align-self: center; --from: 0%; --to: 0%; }
@@ -1237,10 +1242,14 @@ const ui = {
   },
   // Dragging with interact.js + alternative: tap/Enter on a draggable element, then on a target.
   // place(sourceEl, targetEl) moves the element in the DOM (or does something else).
-  drag(container, { source = '.draggable', target = '.target', place }) {
+  // After a tap on an element, the targets where it can go light up (is-target; not the one that holds it), and onChoose(element) tells
+  // the component (null: nothing chosen any more), for example for its status. Gives { clear() }: nothing chosen, nothing lit.
+  drag(container, { source = '.draggable', target = '.target', place, onChoose }) {
     let chosen = null;
-    const choose = (el) => { container.querySelectorAll(source).forEach((x) => x.classList.toggle('is-chosen', x === el && el !== chosen)); chosen = el === chosen ? null : el; };
-    const drop = (b, d) => { b.style.transform = ''; b.dataset.x = b.dataset.y = 0; chosen = null; container.querySelectorAll(source).forEach((x) => x.classList.remove('is-chosen')); place(b, d); };
+    const light = () => { container.querySelectorAll(target).forEach((x) => x.classList.toggle('is-target', Boolean(chosen) && !x.contains(chosen))); onChoose?.(chosen); };
+    const choose = (el) => { container.querySelectorAll(source).forEach((x) => x.classList.toggle('is-chosen', x === el && el !== chosen)); chosen = el === chosen ? null : el; light(); };
+    const clear = () => { chosen = null; container.querySelectorAll(source).forEach((x) => x.classList.remove('is-chosen')); light(); };
+    const drop = (b, d) => { b.style.transform = ''; b.dataset.x = b.dataset.y = 0; clear(); place(b, d); };
     const onClick = (e) => {
       const b = e.target.closest(source); const d = e.target.closest(target);
       if (b && container.contains(b) && !(chosen && d && !d.contains(chosen))) { choose(b); return; }
@@ -1269,6 +1278,7 @@ const ui = {
       });
       cleanups.push(() => { i1.unset(); i2.unset(); });
     }
+    return { clear };
   },
   // Make an order: drag the cards into the slots (or tap a card and then a slot). done(order) gets the texts.
   // start = an earlier order (second chance, example). buttonIn: where Check goes (default under the cards). Gives the element, with mark(isCorrect(slotIndex, cardText)).
@@ -1280,14 +1290,15 @@ const ui = {
     el.append(w);
     const slots = [...w.querySelectorAll('.slot')];
     const { button, status } = readOnly ? swNoButton : swCheckButton(buttonIn ?? w, buttonText);
-    let locked = readOnly;
+    let locked = readOnly, picked = null, drag = null;
     const refresh = () => {
       if (!button) return;
       const open = slots.filter((v) => !v.querySelector('.card')).length;
       button.disabled = locked || open > 0;
-      status(locked || !open ? '' : `Nog ${open} ${open === 1 ? 'kaart' : 'kaarten'} te leggen`);
+      status(locked ? '' : picked ? 'Tik nu een vak aan.' : !open ? '' : `Nog ${open} ${open === 1 ? 'kaart' : 'kaarten'} te leggen`);
     };
-    ui.drag(w, {
+    drag = ui.drag(w, {
+      onChoose: (c) => { picked = c; refresh(); },
       place(b, d) {
         if (locked) return;
         if (d.classList.contains('slot')) { const old = d.querySelector('.card'); if (old && old !== b) b.parentElement.append(old); d.append(b); }
@@ -1297,7 +1308,7 @@ const ui = {
     });
     (start ?? []).forEach((value, i) => { const k = [...w.querySelectorAll('.source-bin .card')].find((x) => x.textContent.trim() === String(value)); if (k && slots[i]) slots[i].append(k); });
     refresh();
-    button?.addEventListener('click', () => { locked = true; refresh(); done(slots.map((v) => v.textContent.trim())); });
+    button?.addEventListener('click', () => { locked = true; drag.clear(); refresh(); done(slots.map((v) => v.textContent.trim())); });
     if (readOnly) swReadOnly(w);
     // mark(isCorrect(slotIndex, cardText)): a ✓ or ✗ on each slot that holds a card (the first slot is 0). The component is still the element, with mark() on it.
     w.mark = (isCorrect) => slots.forEach((v, i) => {
@@ -1401,10 +1412,17 @@ const ui = {
       + `<div class="bins">${bins.map((b) => `<div class="bin target" tabindex="0" data-id="${b.id}" aria-label="${swStrip(b.html)}"><p class="bin-title">${b.html}</p><div class="bin-content"></div></div>`).join('')}</div>`;
     el.append(w);
     const { button, status } = readOnly ? swNoButton : swCheckButton(buttonIn, buttonText);
-    let locked = readOnly, fitter = null;
-    const refresh = () => { fitter?.fit(); if (!button) return; const open = w.querySelectorAll('.source-bin .card:not(.is-fixed)').length; button.disabled = locked || open > 0; status(locked || !open ? '' : `Nog ${open} te sorteren`); };
+    let locked = readOnly, fitter = null, picked = null, drag = null;
+    const showStatus = () => {
+      if (!button) return;
+      const open = w.querySelectorAll('.source-bin .card:not(.is-fixed)').length;
+      button.disabled = locked || open > 0;
+      status(locked ? '' : picked ? 'Tik nu een bak aan.' : !open ? '' : `Nog ${open} te sorteren`);
+    };
+    const refresh = () => { fitter?.fit(); showStatus(); };
     const placement = () => Object.fromEntries([...w.querySelectorAll('.bin .card')].map((k) => [k.dataset.id, k.closest('.bin').dataset.id]));
-    ui.drag(w, {
+    drag = ui.drag(w, {
+      onChoose: (c) => { picked = c; showStatus(); },
       place(b, d) {
         if (locked) return;
         const bin = d.closest('.bin'); (bin ? bin.querySelector('.bin-content') : w.querySelector('.source-bin')).append(b); refresh();
@@ -1414,7 +1432,7 @@ const ui = {
     for (const [k, b] of Object.entries(start ?? {})) { const card = w.querySelector(`.card[data-id="${CSS.escape(k)}"]`), bin = w.querySelector(`.bin[data-id="${CSS.escape(b)}"] .bin-content`); if (card && bin) bin.append(card); }
     if (fit) fitter = ui.fitIn(w, { letters: '.card, .bin-title' });
     refresh();
-    button?.addEventListener('click', () => { locked = true; refresh(); done(placement()); });
+    button?.addEventListener('click', () => { locked = true; drag.clear(); refresh(); done(placement()); });
     if (readOnly) swReadOnly(w);
     return { placement, fit: () => fitter?.fit(), mark(isCorrect) { w.querySelectorAll('.bin .card').forEach((k) => swMark(k, isCorrect(k.dataset.id, k.closest('.bin').dataset.id) ? 'good' : 'wrong')); } };
   },
@@ -1450,16 +1468,19 @@ const ui = {
   // cards: [{ id, html, label?, repeatable? }] (repeatable: the card stays, you drag a copy, for example a + or −).
   // done(filling) gets { slot: cardId }. Gives { filling(), mark(isCorrect(slot, cardId)) }.
   // cssClass: an own class for each card (for example 'bl-word'); a card can also have its own class.
-  fillIn(el, { template, cards, slotLabels = {}, done, cssClass = '', buttonIn = el, buttonText = 'Controleer', start = {}, readOnly = false }) {
+  // slotLabels also show in an empty slot, small (so keep them short). slotWord: the word of the status "Nog 2 vakken leeg", as [one, many] or one
+  // word for both (for example ['gat', 'gaten']). After a tap on a card, the slots light up and the status says "Tik nu een vak aan.".
+  fillIn(el, { template, cards, slotLabels = {}, slotWord = ['vak', 'vakken'], done, cssClass = '', buttonIn = el, buttonText = 'Controleer', start = {}, readOnly = false }) {
     const w = document.createElement('div'); w.className = 'fill-in';
     let num = 0;
     const name = (v, i) => slotLabels[v] ?? `Vak ${i}`;
-    const sentence = String(template).replace(/\{([\w-]+)\}/g, (_, v) => `<span class="slot fill-slot target" data-slot="${v}" data-num="${++num}" tabindex="0" role="button"></span>`);
+    const word = (n) => (Array.isArray(slotWord) ? slotWord[n === 1 ? 0 : 1] : slotWord);
+    const sentence = String(template).replace(/\{([\w-]+)\}/g, (_, v) => `<span class="slot fill-slot target" data-slot="${v}" data-num="${++num}" tabindex="0" role="button"${slotLabels[v] ? ` data-label="${swStrip(slotLabels[v])}"` : ''}></span>`);
     w.innerHTML = `<div class="fill-sentence">${sentence}</div><div class="cards target fill-tray" tabindex="0" aria-label="Kaarten">${cards.map((k, i) => `<span class="${['card draggable fill-card', cssClass, k.cssClass].filter(Boolean).join(' ')}" tabindex="0" role="button" data-id="${k.id}" data-i="${i}"${k.repeatable ? ' data-repeatable=""' : ''} aria-label="${swStrip(k.label ?? k.html)}">${k.html}</span>`).join('')}</div>`;
     el.append(w);
     const tray = w.querySelector('.fill-tray'), slots = [...w.querySelectorAll('.fill-slot')];
     const { button, status } = readOnly ? swNoButton : swCheckButton(buttonIn, buttonText);
-    let locked = readOnly;
+    let locked = readOnly, picked = null, drag = null;
     const cardIn = (v) => v.querySelector('.fill-card');
     const filling = () => Object.fromEntries(slots.map((v) => [v.dataset.slot, cardIn(v)?.dataset.id ?? '']));
     const putBack = (k) => { if (k.dataset.copy != null) { k.remove(); return; } tray.insertBefore(k, [...tray.children].find((x) => Number(x.dataset.i) > Number(k.dataset.i)) ?? null); };
@@ -1468,7 +1489,7 @@ const ui = {
       if (!button) return;
       const empty = slots.filter((v) => !cardIn(v)).length;
       button.disabled = locked || empty > 0;
-      status(locked || !empty ? '' : `Nog ${empty} ${empty === 1 ? 'vak' : 'vakken'} leeg`);
+      status(locked ? '' : picked ? `Tik nu een ${word(1)} aan.` : !empty ? '' : `Nog ${empty} ${word(empty)} leeg`);
     };
     const placeIn = (k, slot) => {
       if (k.dataset.repeatable != null && k.dataset.copy == null) { k = k.cloneNode(true); k.dataset.copy = ''; k.classList.remove('is-chosen', 'dragging'); k.style.transform = ''; k.dataset.x = k.dataset.y = 0; }
@@ -1476,10 +1497,10 @@ const ui = {
       if (old && old !== k) { if (origin) origin.append(old); else putBack(old); }
       slot.append(k);
     };
-    ui.drag(w, { source: '.fill-card', target: '.fill-slot, .fill-tray', place(b, d) { if (locked) return; if (d.classList.contains('fill-slot')) placeIn(b, d); else putBack(b); refresh(); } });
+    drag = ui.drag(w, { source: '.fill-card', target: '.fill-slot, .fill-tray', onChoose: (c) => { picked = c; refresh(); }, place(b, d) { if (locked) return; if (d.classList.contains('fill-slot')) placeIn(b, d); else putBack(b); refresh(); } });
     for (const [slot, id] of Object.entries(start ?? {})) { const v = slots.find((x) => x.dataset.slot === slot), k = tray.querySelector(`.fill-card[data-id="${CSS.escape(String(id))}"]`); if (v && k) placeIn(k, v); }
     refresh();
-    button?.addEventListener('click', () => { locked = true; refresh(); done(filling()); });
+    button?.addEventListener('click', () => { locked = true; drag.clear(); refresh(); done(filling()); });
     if (readOnly) swReadOnly(w);
     return { filling, mark(isCorrect) { slots.forEach((v) => { const k = cardIn(v); swMark(v, k && isCorrect(v.dataset.slot, k.dataset.id) ? 'good' : 'wrong'); }); } };
   },

@@ -321,4 +321,100 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
       assert.equal(r.other, false);
     });
   });
+  describe('lighting up the targets after a tap', () => {
+    const SETUP = `
+      const stage = $('stage'); stage.replaceChildren(); ui.task(stage, 'Taak'); // a task makes the stage a column, as in an app
+      const frame = () => new Promise((ok) => requestAnimationFrame(ok));
+      const box = (el) => { const r = el.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(','); };
+      const lit = (sel) => [...stage.querySelectorAll(sel)].filter((n) => n.classList.contains('is-target')).length;
+      const status = () => stage.querySelector('.status').textContent;`;
+
+    test('ui.sort lights up the bins after a tap on a card, and the status says it', async () => {
+      const r = await inEngine(`${SETUP}
+        ui.sort(stage, { cards: [{ id: '1', html: '1' }, { id: '2', html: '2' }], bins: [{ id: 'a', html: 'A' }, { id: 'b', html: 'B' }], done() {}, fit: false });
+        const targets = [...stage.querySelectorAll('.bin, .source-bin, .card')], before = targets.map(box);
+        const steps = { start: { bins: lit('.bin'), tray: lit('.source-bin'), status: status() } };
+        stage.querySelector('.card').click(); await frame();
+        steps.tapped = { bins: lit('.bin'), tray: lit('.source-bin'), status: status(), same: targets.map(box).join('|') === before.join('|') };
+        stage.querySelector('.bin').click(); await frame();
+        steps.placed = { bins: lit('.bin'), tray: lit('.source-bin'), status: status() };
+        stage.querySelector('.bin .card').click(); await frame();
+        steps.again = { bins: lit('.bin'), tray: lit('.source-bin'), status: status() };
+        return steps;`);
+      assert.deepEqual(r, {
+        start: { bins: 0, tray: 0, status: 'Nog 2 te sorteren' },
+        tapped: { bins: 2, tray: 0, status: 'Tik nu een bak aan.', same: true },
+        placed: { bins: 0, tray: 0, status: 'Nog 1 te sorteren' },
+        again: { bins: 1, tray: 1, status: 'Tik nu een bak aan.' }, // the bin that holds the card does not light up
+      });
+    });
+
+    test('ui.fillIn lights up the slots after a tap on a card, and the status says it', async () => {
+      const r = await inEngine(`${SETUP}
+        ui.fillIn(stage, { template: '{a} + {b}', cards: [{ id: '1', html: '1' }, { id: '2', html: '2' }], done() {} });
+        const targets = [...stage.querySelectorAll('.fill-slot, .fill-tray, .fill-card')], before = targets.map(box);
+        const steps = { start: { slots: lit('.fill-slot'), status: status() } };
+        stage.querySelector('.fill-card').click(); await frame();
+        steps.tapped = { slots: lit('.fill-slot'), tray: lit('.fill-tray'), status: status(), same: targets.map(box).join('|') === before.join('|') };
+        stage.querySelector('.fill-slot').click(); await frame();
+        steps.placed = { slots: lit('.fill-slot'), status: status() };
+        return steps;`);
+      assert.deepEqual(r, {
+        start: { slots: 0, status: 'Nog 2 vakken leeg' },
+        tapped: { slots: 2, tray: 0, status: 'Tik nu een vak aan.', same: true },
+        placed: { slots: 0, status: 'Nog 1 vak leeg' },
+      });
+    });
+
+    test('ui.order lights up the slots after a tap on a card', async () => {
+      const r = await inEngine(`${SETUP}
+        ui.order(stage, ['5', '12'], () => {});
+        stage.querySelector('.source-bin .card').click(); await frame();
+        return { slots: lit('.slot'), tray: lit('.source-bin'), status: status() };`);
+      assert.deepEqual(r, { slots: 2, tray: 0, status: 'Tik nu een vak aan.' });
+    });
+
+    test('lights up nothing and keeps nothing chosen after the answer', async () => {
+      const r = await inEngine(`${SETUP}
+        ui.sort(stage, { cards: [{ id: '1', html: '1' }], bins: [{ id: 'a', html: 'A' }], start: { 1: 'a' }, done() {}, fit: false });
+        stage.querySelector('.bin .card').click(); await frame();
+        const lightBefore = lit('.source-bin');
+        stage.querySelector('.check-row button').click(); await frame();
+        return { lightBefore, after: lit('.bin') + lit('.source-bin'), chosen: stage.querySelectorAll('.is-chosen').length, status: status() };`);
+      assert.deepEqual(r, { lightBefore: 1, after: 0, chosen: 0, status: '' });
+    });
+  });
+
+  describe('ui.fillIn', () => {
+    const SETUP = `const stage = $('stage'); stage.replaceChildren();
+      const fill = (options) => ui.fillIn(stage, { template: '{a} + {b}', cards: [{ id: '1', html: '1' }], done() {}, ...options });
+      const status = () => stage.querySelector('.status').textContent;`;
+
+    test('shows the slotLabels in an empty slot, without a change of size', async () => {
+      const r = await inEngine(`${SETUP}
+        fill({ slotLabels: { a: 'eerste', b: 'tweede getal van de som' } });
+        const slots = [...stage.querySelectorAll('.fill-slot')];
+        const label = (v) => getComputedStyle(v, '::before').content;
+        const empty = { labels: slots.map(label), widths: slots.map((v) => Math.round(v.getBoundingClientRect().width)) };
+        stage.replaceChildren();
+        fill({});
+        const without = [...stage.querySelectorAll('.fill-slot')].map((v) => Math.round(v.getBoundingClientRect().width));
+        stage.replaceChildren();
+        fill({ slotLabels: { a: 'eerste' }, start: { a: '1' } });
+        const filled = getComputedStyle(stage.querySelector('.fill-slot'), '::before').content;
+        return { empty, without, filled };`);
+      assert.deepEqual(r.empty.labels, ['"eerste"', '"tweede getal van de som"']);
+      assert.deepEqual(r.empty.widths, r.without, 'a label changes the size of a slot');
+      assert.equal(r.filled, 'none');
+    });
+
+    test('lets the app choose the word of the status', async () => {
+      const r = await inEngine(`${SETUP}
+        const words = {};
+        for (const [name, slotWord] of [['default', undefined], ['pair', ['gat', 'gaten']], ['one', 'plek']]) { stage.replaceChildren(); fill({ slotWord }); words[name] = status(); }
+        stage.replaceChildren(); fill({ slotWord: ['gat', 'gaten'], start: { a: '1' } }); words.one_left = status();
+        return words;`);
+      assert.deepEqual(r, { default: 'Nog 2 vakken leeg', pair: 'Nog 2 gaten leeg', one: 'Nog 2 plek leeg', one_left: 'Nog 1 gat leeg' });
+    });
+  });
 });
