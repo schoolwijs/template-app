@@ -889,7 +889,8 @@ addEventListener('pointerdown', () => { delete html.dataset.swKeyboard; }, true)
 // Reading preference large (1.25×), dyslexia or the classroom screen (digibord, 1.5×): if a screen does not fit, the letters get
 // smaller step by step, down to the normal size (dyslexia: 0.9×; classroom: 1.35×). So the letters are larger where possible, and everything
 // still fits without scrolling.
-function swTooBig() {
+// settingLetters: the letter size of a question is being chosen (not after the answer, when the real feedback is in place).
+function swTooBig(settingLetters = false) {
   const W = innerWidth, H = innerHeight, T = 2;
   if (html.scrollHeight > H + T || html.scrollWidth > W + T) return true;
   const screen = document.querySelector('.screen:not([hidden])');
@@ -898,6 +899,14 @@ function swTooBig() {
   // so small that a graph or grid is unusable: less than 28 % of the height counts as "does not fit".
   const stage = screen.querySelector('.stage');
   if (stage && (W < 800 || $('practice').dataset.layout === 'gestapeld') && stage.getBoundingClientRect().height < 0.28 * H) return true;
+  // As in the checker: in gestapeld (from 800 px), the column for the hint and the feedback is empty until the answer. If the bottom row
+  // takes half of the area or more, that is a big empty wall next to the controls. This only counts when the letters are chosen: after
+  // the answer, the feedback is in that column. An area with its own background (--app-window) is not empty.
+  if (stage && settingLetters && W >= 800 && $('practice').dataset.layout === 'gestapeld') {
+    const area = $('practice'), look = getComputedStyle(area), box = area.getBoundingClientRect();
+    const clear = (look.backgroundColor === 'transparent' || /, 0\)$/.test(look.backgroundColor)) && look.backgroundImage === 'none';
+    if (clear && box.bottom - stage.getBoundingClientRect().bottom >= 0.5 * box.height) return true;
+  }
   // The panel (a card with the question, the controls and the feedback) holds all its content, also the reserved space.
   const panel = screen.querySelector('.panel');
   if (panel && getComputedStyle(panel).display !== 'contents' && panel.scrollHeight > panel.clientHeight) return true;
@@ -947,12 +956,12 @@ const SW_LETTERS = { large: [125, 100], dyslexia: [100, 90] }, SW_CLASSROOM = [1
 // size that came before it, and the letter size is the same for each screen of one question.
 const swFitters = new Set();
 const swFitAgain = () => { for (const fit of swFitters) fit(); };
-function swSettledTooBig() { swFitAgain(); return swTooBig(); }
+function swSettledTooBig(settingLetters = false) { swFitAgain(); return swTooBig(settingLetters); }
 function swFitLetters(restart = true) {
   const [from, to] = matchMedia('(min-width: 1600px) and (min-height: 800px)').matches ? SW_CLASSROOM : SW_LETTERS[html.dataset.swReading] ?? [];
   if (!from) { html.style.removeProperty('font-size'); swFitAgain(); return; }
   if (restart) html.style.removeProperty('font-size');
-  for (let p = (parseInt(html.style.fontSize, 10) || from) - 5; p >= to && swSettledTooBig(); p -= 5) html.style.fontSize = `${p}%`;
+  for (let p = (parseInt(html.style.fontSize, 10) || from) - 5; p >= to && swSettledTooBig(restart); p -= 5) html.style.fontSize = `${p}%`;
   swFitAgain(); // also at the last letter size: the loop does not check it
 }
 // Own fonts (for example OFL fonts in vendor/ or fonts/) load only when text uses them, so sometimes after the first

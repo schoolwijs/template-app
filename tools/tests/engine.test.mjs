@@ -143,6 +143,14 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
         assert.ok(apart, `the hint ${JSON.stringify(r.tip.hint)} is next to Check ${JSON.stringify(r.tip.check)}`);
       });
 
+      test('chooses larger letters only if the bottom row stays under half of the area, so there is no big empty wall', async () => {
+        const preferences = { sound: false, reducedMotion: true, reading: 'large', readAloud: false };
+        const r = await inEngine(`await new Promise((ok) => setTimeout(ok, 500)); const area = $('practice').getBoundingClientRect();
+          return { share: (area.bottom - $('stage').getBoundingClientRect().bottom) / area.height, font: html.style.fontSize };`,
+        { ctx: context({ preferences }), query: 'scherm=vraag&vaardigheid=ordenen&niveau=3&lees=large', size: [1024, 610] });
+        assert.ok(r.share < 0.5, `the bottom row is ${Math.round(100 * r.share)} % of the area at letter size ${r.font}`);
+      });
+
       test('keeps the hint row under 800 px', async () => {
         const r = await inEngine(`${states()} return { question, tip };`, { ...gestapeld, size: [768, 870] });
         assert.ok(r.question.hint.top < r.question.stage.top, 'the copy of the hint is in the row at the top');
