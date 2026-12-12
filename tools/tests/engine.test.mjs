@@ -39,6 +39,174 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
       assert.deepEqual(r, [['a1', 'b2'], ['c3']]);
     });
   });
+  describe('the reserved space', () => {
+    test('stays the same at the second chance, also when the first mistake ends the quick start', async () => {
+      const r = await inEngine(`EXERCISE.afterCorrect = true;
+        const item = state.current;
+        const reserve = () => [...$('panel').querySelectorAll('.feedback-slot .feedback-reserve')].map((box) => box.textContent);
+        const first = reserve();
+        updateModel(item, false, true);
+        showQuestion(item, 'Kijk naar de eenheden.');
+        return { first, second: reserve() };`);
+      assert.ok(r.first.some((text) => text.includes('niveau')), 'the reserve of the question has the message of a new level');
+      assert.deepEqual(r.second, r.first);
+    });
+
+    /** Shows the question, its second chance (tip) and its feedback, and measures each state. */
+    const states = (before = '', atTip = '') => `${before}
+        const wait = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+        const box = (el) => { const r = el?.getBoundingClientRect(); return r ? { top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right), height: Math.round(r.height) } : null; };
+        const display = (el) => (el ? getComputedStyle(el).display : null);
+        const item = state.current, wrong = EXERCISE.wrongAnswer(item), assessment = EXERCISE.assess(item, wrong);
+        if (${JSON.stringify(before)}) showQuestion(item);
+        const measure = () => { const panel = $('panel'); return { stage: box($('stage')), panel: box(panel), font: html.style.fontSize, reserve: $('practice').dataset.reserve ?? 'on', overflow: panel.scrollHeight - panel.clientHeight,
+          slot: box(panel.querySelector('.feedback-slot')), slotDisplay: display(panel.querySelector('.feedback-slot')),
+          hint: box(panel.querySelector(':scope > .hint-box')), hintVisibility: panel.querySelector(':scope > .hint-box') && getComputedStyle(panel.querySelector(':scope > .hint-box')).visibility, hintDisplay: display(panel.querySelector(':scope > .hint-box')), hintReserve: !!panel.querySelector(':scope > .hint-box.is-reserve'),
+          shared: box(panel.querySelector('.feedback-slot > .hint-box.is-reserve')), sharedDisplay: display(panel.querySelector('.feedback-slot > .hint-box.is-reserve')),
+          feedbackReserve: box(panel.querySelector('.feedback-slot > .feedback-reserve')), check: box(panel.querySelector('.check-row')), question: box(panel.querySelector('.question')) }; };
+        await wait(); const question = measure();
+        showQuestion(item, assessment.hint ?? 'Kijk naar de eenheden.', wrong); ${atTip}
+        await wait(); const tip = measure();
+        showFeedback(assessment, false, [], false); await wait(); const feedback = measure();`;
+
+    test('shares one space for the hint and the feedback from 800 px in podium: the maximum, not the sum', async () => {
+      const r = await inEngine(`${states()} return { question, tip, feedback };`);
+      const { question, tip, feedback } = r;
+      assert.equal(question.hintDisplay, 'none', 'the copy of the hint under the question is not shown');
+      assert.equal(question.sharedDisplay, 'block', 'the copy of the hint is in the slot');
+      assert.ok(question.shared.height > 0 && question.feedbackReserve.height > question.shared.height, 'the demo feedback is higher than its hint');
+      assert.ok(Math.abs(question.slot.height - Math.max(question.feedbackReserve.height, question.shared.height)) <= 2, 'the slot is as high as the heaviest of them');
+      assert.ok(question.slot.height < question.shared.height + question.feedbackReserve.height, 'not the sum');
+      assert.equal(tip.hintDisplay, 'block', 'the real hint shows under the question at the second chance');
+      assert.ok(tip.hint.top >= tip.question.bottom, 'the hint is under the question');
+      assert.equal(tip.slotDisplay, 'none', 'the slot makes room for the hint');
+      assert.equal(feedback.hintDisplay, 'none', 'the hint is gone when the feedback shows');
+      for (const state of [question, tip, feedback]) assert.ok(state.overflow <= 0, 'the panel holds its content');
+    });
+
+    test('keeps the stage and the letters in place when the hint and the feedback show, from 800 px in podium', async () => {
+      const r = await inEngine(`${states()} return { question, tip, feedback };`);
+      assert.deepEqual(r.tip.stage, r.question.stage);
+      assert.deepEqual(r.feedback.stage, r.question.stage);
+      assert.equal(r.tip.font, r.question.font);
+      assert.equal(r.feedback.font, r.question.font);
+      assert.equal(r.question.reserve, 'on');
+    });
+
+    test('has room for the hint and Check together at the second chance in podium, also when the hint is higher than the feedback', async () => {
+      const longHint = 'Tel de cijfers van elk getal, één voor één, en zet er een streepje onder. '.repeat(5);
+      const r = await inEngine(`${states(`const assess = EXERCISE.assess; EXERCISE.assess = function (i, x) { return { ...assess.call(this, i, x), hint: ${JSON.stringify(longHint)} }; };`)} return { question, tip, feedback };`, { query: 'scherm=vraag&vaardigheid=ordenen&indeling=podium' });
+      assert.ok(r.question.shared.height > r.question.feedbackReserve.height, 'the hint is higher than the feedback');
+      assert.equal(r.question.reserve, 'on');
+      assert.equal(r.tip.reserve, 'on');
+      assert.ok(r.tip.panel.height <= r.question.panel.height + 1, `the card at the second chance (${r.tip.panel.height}) is not higher than in the question (${r.question.panel.height})`);
+      assert.ok(r.feedback.panel.height <= r.question.panel.height + 1);
+      for (const state of [r.question, r.tip, r.feedback]) assert.ok(state.overflow <= 0, 'the panel holds its content');
+      assert.deepEqual(r.tip.stage, r.question.stage);
+    });
+
+    describe('in gestapeld, from 800 px', () => {
+      const gestapeld = { query: 'scherm=vraag&vaardigheid=ordenen' };
+
+      test('shows the hint in the explanation column at the bottom, where the feedback comes later', async () => {
+        const r = await inEngine(`${states()} return { question, tip, feedback, layout: $('practice').dataset.layout };`, gestapeld);
+        assert.equal(r.layout, 'gestapeld');
+        const near = (a, b, what) => assert.ok(Math.abs(a - b) <= 1, `${what}: ${a} is not ${b}`);
+        assert.ok(r.question.hint.top >= r.question.stage.bottom, 'the copy of the hint is under the stage, not in a row at the top');
+        near(r.question.hint.left, r.question.slot.left, 'the copy of the hint is in the column of the feedback');
+        near(r.question.hint.top, r.question.slot.top, 'the copy of the hint is in the row of the feedback');
+        assert.ok(r.tip.hint.top >= r.tip.stage.bottom, 'the real hint is under the stage');
+        near(r.tip.hint.left, r.question.slot.left, 'the real hint is in the column of the feedback');
+        near(r.tip.hint.top, r.question.slot.top, 'the real hint is in the row of the feedback');
+        assert.equal(r.feedback.hintVisibility, 'hidden', 'the hint is not visible when the feedback shows');
+        for (const state of [r.question, r.tip, r.feedback]) assert.ok(state.overflow <= 0, 'the page holds its content');
+      });
+
+      test('keeps the stage and the letters in place when the hint and the feedback show', async () => {
+        const r = await inEngine(`${states()} return { question, tip, feedback };`, gestapeld);
+        assert.deepEqual(r.tip.stage, r.question.stage);
+        assert.deepEqual(r.feedback.stage, r.question.stage);
+        assert.equal(r.tip.font, r.question.font);
+        assert.equal(r.feedback.font, r.question.font);
+        assert.equal(r.question.reserve, 'on');
+      });
+
+      test('gives the stage the height of the hint row that is gone', async () => {
+        const r = await inEngine(`${states()} return { subBottom: (document.querySelector('.question-sub') ?? document.querySelector('.question')).getBoundingClientRect().bottom, stageTop: $('stage').getBoundingClientRect().top };`, gestapeld);
+        assert.ok(r.stageTop - r.subBottom < 16, `the stage starts under the question (${r.stageTop - r.subBottom} px), without a row for the hint`);
+      });
+
+      test('does not cover Check with the hint when the panel is narrow', async () => {
+        const r = await inEngine(`${states('', "$('practice').dataset.panel = 'narrow';")} return { question, tip };`, gestapeld);
+        assert.ok(r.tip.check && r.tip.hint, 'Check and the hint are both there');
+        const apart = r.tip.hint.left >= r.tip.check.right || r.tip.hint.right <= r.tip.check.left || r.tip.hint.top >= r.tip.check.bottom || r.tip.hint.bottom <= r.tip.check.top;
+        assert.ok(apart, `the hint ${JSON.stringify(r.tip.hint)} is next to Check ${JSON.stringify(r.tip.check)}`);
+      });
+
+      test('chooses larger letters only if the bottom row stays under half of the area, so there is no big empty wall', async () => {
+        const preferences = { sound: false, reducedMotion: true, reading: 'large', readAloud: false };
+        const r = await inEngine(`await new Promise((ok) => setTimeout(ok, 500)); const area = $('practice').getBoundingClientRect();
+          return { share: (area.bottom - $('stage').getBoundingClientRect().bottom) / area.height, font: html.style.fontSize };`,
+        { ctx: context({ preferences }), query: 'scherm=vraag&vaardigheid=ordenen&niveau=3&lees=large', size: [1024, 610] });
+        assert.ok(r.share < 0.5, `the bottom row is ${Math.round(100 * r.share)} % of the area at letter size ${r.font}`);
+      });
+
+      test('keeps the hint row under 800 px', async () => {
+        const r = await inEngine(`${states()} return { question, tip };`, { ...gestapeld, size: [768, 870] });
+        assert.ok(r.question.hint.top < r.question.stage.top, 'the copy of the hint is in the row at the top');
+        assert.ok(r.tip.hint.top < r.tip.stage.top, 'the real hint is in the row at the top');
+      });
+    });
+
+    test('does not change the space below 800 px: the hint copy stays under the question', async () => {
+      const r = await inEngine(`${states()} return { question, tip };`, { size: [768, 870] });
+      assert.equal(r.question.hintDisplay, 'block');
+      assert.equal(r.question.sharedDisplay, 'none');
+      assert.equal(r.tip.slotDisplay, 'grid');
+    });
+  });
+
+  describe('the fit of the letters', () => {
+    test('counts the row of the check button, also while the button is hidden', async () => {
+      // An own box on the stage that clips, with a check row that sticks out at the bottom. The status text itself is inside the
+      // box, the row (which keeps the height of the button) is not. So the button would stick out as soon as the learner can check.
+      const r = await inEngine(`
+        const stage = $('stage'); stage.replaceChildren();
+        const box = document.createElement('div'); stage.append(box);
+        const { button, status } = ui.checkButton(box);
+        status('Nog 2 te verbinden');
+        const row = box.querySelector('.check-row'), text = row.querySelector('.status');
+        const fits = (height) => { box.style.cssText = 'height:' + height + 'px;overflow:hidden;flex:none'; return !swTooBig(); };
+        button.disabled = false;
+        const open = fits(row.offsetHeight + 4);
+        button.disabled = true;
+        const clipped = row.offsetHeight - 6;
+        return { open, closed: fits(row.offsetHeight + 4), hidden: getComputedStyle(button).display, textInside: text.getBoundingClientRect().bottom <= box.getBoundingClientRect().top + clipped, rowClipped: fits(clipped) };`);
+      assert.equal(r.open, true, 'a box with room for the row fits');
+      assert.equal(r.closed, true, 'a box with room for the row fits, also with the button hidden');
+      assert.equal(r.hidden, 'none', 'the engine hides a disabled check button');
+      assert.ok(r.textInside, 'the status text is inside the clipped box');
+      assert.equal(r.rowClipped, false, 'a box that clips the row of the check button does not fit, also while the button is hidden');
+    });
+
+    test('sees a card over the row of the check button, also while the button is hidden', async () => {
+      // A card that lies over the check row: as soon as the learner can check, the button is under the card.
+      const r = await inEngine(`
+        const stage = $('stage'); stage.replaceChildren();
+        const box = document.createElement('div'); box.style.cssText = 'display:flex;flex-direction:column;flex:none'; stage.append(box);
+        const card = document.createElement('div'); card.className = 'card'; card.textContent = 'Kaart'; card.style.cssText = 'height:3rem;flex:none'; box.append(card);
+        const { button, status } = ui.checkButton(box);
+        status('Nog 1 te sorteren');
+        const fits = (over) => { card.style.marginBottom = over ? '-2rem' : '0'; return !swTooBig(); };
+        button.disabled = false;
+        const open = [fits(false), fits(true)];
+        button.disabled = true;
+        return { open, closed: [fits(false), fits(true)] };`);
+      assert.deepEqual(r.open, [true, false], 'with the button shown, a card over it does not fit');
+      assert.deepEqual(r.closed, [true, false], 'a card over the row of the check button does not fit, also while the button is hidden');
+    });
+  });
+
   describe('stream and finality from the class', () => {
     // An app with the settings stroom and finaliteit, as the manifest has them: the default of the manifest is 'klas', and EXERCISE.defaults
     // holds the real fallback.
