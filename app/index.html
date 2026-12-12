@@ -168,6 +168,8 @@ html[data-sw-reduced-motion='true'] *, html[data-sw-reduced-motion='true'] *::be
   --app-ink: var(--sw-ink);
   --app-muted: #5f6e67;            /* explanation under the question (--sw-muted does not reach 4.5:1 on white) */
   --app-soft: var(--sw-sage);       /* pills, a chosen tile */
+  --app-chosen: var(--sw-gold);     /* a chosen card, piece or item: the ring, and the border of a tapped piece */
+  --app-chosen-soft: var(--sw-gold-soft); /* the background of a tapped piece (ui.tap) */
   --app-font-header: var(--sw-font-display);
   --app-font: var(--sw-font-body);
 }
@@ -214,6 +216,7 @@ body { line-height: 1.45; }
 .card { background: var(--app-card); border-color: var(--app-border); border-radius: min(14px, var(--app-corner)); color: var(--app-ink); }
 .slot { background: var(--app-card); border-color: var(--app-border); }
 .target.is-over { background: var(--app-soft); border-color: var(--app-accent); }
+.draggable.is-chosen { outline-color: var(--app-chosen); } /* the ring of a chosen card (the rule of part 2 has the Schoolwijs gold) */
 .feedback.is-good .title { color: #24693f; } /* --good on --good-soft just misses 4.5:1 */
 .feedback .level, #end .score { color: var(--app-accent); }
 /* Focus ring: thin, in the accent color, and only when the learner (leerling) uses the keyboard (the engine then sets data-sw-keyboard) */
@@ -371,12 +374,12 @@ main.app:where([data-layout='podium']) #start .picture { background: var(--app-s
 .connect .column > .node::after { content: ''; position: absolute; top: 50%; width: .9rem; height: .9rem; margin-top: -.45rem; border-radius: 50%; background: var(--app-card); border: 3px solid var(--app-accent); }
 .connect .left > .node::after { right: -.6rem; }
 .connect .right > .node::after { left: -.6rem; }
-.connect .node.is-chosen { outline: 3px solid var(--sw-gold); outline-offset: 2px; }
+.connect .node.is-chosen { outline: 3px solid var(--app-chosen); outline-offset: 2px; }
 .connect .node.is-connected { border-color: #5b6f86; background: #eef2f7; }
 .connect .column > .node.is-connected::after { background: #5b6f86; border-color: #5b6f86; }
 .connect svg.lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 .connect svg.lines line { stroke: #5b6f86; stroke-width: 4; stroke-linecap: round; } /* neutral: green and red only after Check */
-.connect svg.lines line.temporary { stroke: var(--sw-gold); stroke-dasharray: 7 7; }
+.connect svg.lines line.temporary { stroke: var(--app-chosen); stroke-dasharray: 7 7; }
 .connect svg.lines line.is-good { stroke: var(--good); }
 .connect svg.lines line.is-wrong { stroke: var(--wrong); stroke-dasharray: 9 6; }
 
@@ -393,7 +396,7 @@ main.app:where([data-layout='podium']) #start .picture { background: var(--app-s
 /* tap: select words, numbers or pieces */
 .tap { display: flex; flex-wrap: wrap; gap: .45rem; align-items: center; justify-content: center; }
 .tap .piece { min-height: 2.8rem; padding: .35rem .75rem; border: 2px solid var(--app-border); border-radius: min(12px, var(--app-corner)); background: var(--app-card); font: 700 1.15rem/1.2 var(--app-font); color: var(--app-ink); cursor: pointer; }
-.tap .piece[aria-pressed='true'] { background: var(--sw-gold-soft); border-color: var(--sw-gold); }
+.tap .piece[aria-pressed='true'] { background: var(--app-chosen-soft); border-color: var(--app-chosen); }
 .mark-missed { border-color: var(--good) !important; border-style: dashed !important; }
 .stage .tap { gap: .6rem; }
 .stage .tap .piece { min-height: 3.4rem; padding: .45rem 1rem; font-size: 1.55rem; }

@@ -72,4 +72,23 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
       assert.deepEqual(r, { direct: '1', deep: '0' });
     });
   });
+  describe('the color of what is chosen', () => {
+    // A tapped piece, a chosen card and a chosen item of ui.connect.
+    const colors = `
+      const stage = $('stage');
+      ui.tap(stage, { pieces: [{ id: '1', html: '1' }], start: ['1'], done() {} });
+      stage.insertAdjacentHTML('beforeend', '<div class="card draggable is-chosen" id="card">2</div><div class="connect"><div class="column left"><button class="node is-chosen" id="item">3</button></div></div>');
+      const css = (el, p) => getComputedStyle(el)[p];
+      return { piece: css(stage.querySelector('.piece'), 'borderTopColor'), pieceBackground: css(stage.querySelector('.piece'), 'backgroundColor'), card: css($('card'), 'outlineColor'), item: css($('item'), 'outlineColor') };`;
+
+    test('is the gold of Schoolwijs by default', async () => {
+      const r = await inEngine(colors);
+      assert.deepEqual(r, { piece: 'rgb(223, 158, 49)', pieceBackground: 'rgb(255, 241, 203)', card: 'rgb(223, 158, 49)', item: 'rgb(223, 158, 49)' });
+    });
+
+    test('follows --app-chosen and --app-chosen-soft', async () => {
+      const r = await inEngine(`document.documentElement.style.setProperty('--app-chosen', 'rgb(1, 2, 3)'); document.documentElement.style.setProperty('--app-chosen-soft', 'rgb(4, 5, 6)');${colors}`);
+      assert.deepEqual(r, { piece: 'rgb(1, 2, 3)', pieceBackground: 'rgb(4, 5, 6)', card: 'rgb(1, 2, 3)', item: 'rgb(1, 2, 3)' });
+    });
+  });
 });

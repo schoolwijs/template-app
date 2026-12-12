@@ -261,6 +261,7 @@ Zet deze variabelen op `:root` in blok 2b. Wat je weglaat, blijft de stijl van S
 | `--app-accent`, `--app-accent-ink` | Knoppen, wat gekozen is, de focusring; en de tekst op het accent |
 | `--app-ink`, `--app-muted` | De tekst, en de uitleg onder de vraag |
 | `--app-soft` | Een zachte achtergrond: pillen, een gekozen tegel |
+| `--app-chosen`, `--app-chosen-soft` | Wat de leerling koos: de ring om een gekozen kaart, stuk of item, en de rand en de achtergrond van een aangetikt stuk (`ui.tap`). Standaard het goud van Schoolwijs. |
 | `--app-font-header`, `--app-font` | De letters van titels, knoppen en tegels, en van de tekst. Met de leesvoorkeur dyslexie wint Verdana. |
 
 ```css
