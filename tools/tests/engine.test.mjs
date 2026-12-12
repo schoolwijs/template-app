@@ -175,4 +175,72 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
       assert.equal(r, 'function');
     });
   });
+  describe('marks', () => {
+    // For each element: its marks, its name for a screen reader, its border and its badge, and whether its size stayed the same.
+    const SNAPSHOT = `
+      const box = (el) => { const r = el.getBoundingClientRect(); return [Math.round(r.width * 10), Math.round(r.height * 10)].join('x'); };
+      const sizes = new Map();
+      const watch = (els) => els.forEach((el) => sizes.set(el, box(el)));
+      const look = (el, pseudo = '::after') => {
+        const st = getComputedStyle(el), badge = getComputedStyle(el, pseudo);
+        return { good: el.classList.contains('mark-good'), wrong: el.classList.contains('mark-wrong'), missed: el.classList.contains('mark-missed'), name: el.getAttribute('aria-label'),
+          border: st.borderTopStyle, borderWidth: st.borderTopWidth, badge: badge.content, badgeSize: badge.position === 'absolute' ? badge.width : null, sameSize: sizes.get(el) === box(el) };
+      };`;
+    const run = (body) => inEngine(`${SNAPSHOT} const stage = $('stage'); stage.replaceChildren(); ${body}`);
+
+    test('ui.sort shows a ✓ or ✗ badge, a dashed border for a wrong card and the result in the name', async () => {
+      const r = await run(`
+        const sort = ui.sort(stage, { cards: [{ id: '4', html: '4' }, { id: '7', html: '7' }], bins: [{ id: 'even', html: 'even' }, { id: 'oneven', html: 'oneven' }], start: { 4: 'even', 7: 'even' }, done() {}, fit: false });
+        const cards = [...stage.querySelectorAll('.bin .card')]; watch(cards);
+        sort.mark((card, bin) => (Number(card) % 2 ? 'oneven' : 'even') === bin);
+        return cards.map((c) => look(c));`);
+      assert.deepEqual(r.map((x) => [x.good, x.wrong, x.name, x.border, x.badge, x.sameSize]), [
+        [true, false, '4, juist', 'solid', '"✓"', true],
+        [false, true, '7, fout', 'dashed', '"✗"', true],
+      ]);
+      assert.deepEqual(r.map((x) => x.borderWidth), ['2px', '2px']);
+      assert.equal(Math.round(parseFloat(r[0].badgeSize)), 21, 'the badge is 1.3 rem');
+    });
+
+    test('ui.tap shows ✓ and ✗, and a hollow ✓ with a dashed border for a piece that was missed', async () => {
+      const r = await run(`
+        const tap = ui.tap(stage, { pieces: [{ id: '1', html: '1' }, { id: '2', html: '2' }, { id: '3', html: '3' }], start: ['1', '2'], done() {} });
+        const pieces = [...stage.querySelectorAll('.piece')]; watch(pieces);
+        tap.mark((id) => id !== '2');
+        return pieces.map((p) => look(p));`);
+      assert.deepEqual(r.map((x) => [x.good, x.wrong, x.missed, x.name, x.border, x.badge, x.sameSize]), [
+        [true, false, false, '1, juist', 'solid', '"✓"', true],
+        [false, true, false, '2, fout', 'dashed', '"✗"', true],
+        [false, false, true, '3, gemist', 'dashed', '"✓"', true],
+      ]);
+    });
+
+    test('ui.connect shows the badge on both items of a line, in ::before', async () => {
+      const r = await run(`
+        const items = (side) => ['a', 'b'].map((id) => ({ id: side + id, html: side + id }));
+        const connect = ui.connect(stage, { left: items('l'), right: items('r'), start: { la: 'ra', lb: 'rb' }, done() {} });
+        const nodes = [...stage.querySelectorAll('.node')]; watch(nodes);
+        connect.mark((l) => l === 'la');
+        return nodes.map((n) => ({ id: n.dataset.id, ...look(n, '::before'), dot: getComputedStyle(n, '::after').width }));`);
+      assert.deepEqual(r.map((x) => [x.id, x.good, x.wrong, x.name, x.border, x.badge, x.sameSize]), [
+        ['la', true, false, 'la, juist', 'solid', '"✓"', true],
+        ['lb', false, true, 'lb, fout', 'dashed', '"✗"', true],
+        ['ra', true, false, 'ra, juist', 'solid', '"✓"', true],
+        ['rb', false, true, 'rb, fout', 'dashed', '"✗"', true],
+      ]);
+      assert.ok(r.every((x) => Math.round(parseFloat(x.dot)) === 14), 'the dot of the item is not the badge');
+    });
+
+    test('ui.fillIn shows the badge on the slots', async () => {
+      const r = await run(`
+        const fill = ui.fillIn(stage, { template: '{a} + {b}', cards: [{ id: '1', html: '1' }, { id: '2', html: '2' }], slotLabels: { a: 'eerste', b: 'tweede' }, start: { a: '1', b: '2' }, done() {} });
+        const slots = [...stage.querySelectorAll('.fill-slot')]; watch(slots);
+        fill.mark((slot, id) => slot === 'a');
+        return slots.map((v) => look(v));`);
+      assert.deepEqual(r.map((x) => [x.good, x.wrong, x.name, x.border, x.badge, x.sameSize]), [
+        [true, false, 'eerste: 1, juist', 'solid', '"✓"', true],
+        [false, true, 'tweede: 2, fout', 'dashed', '"✗"', true],
+      ]);
+    });
+  });
 });

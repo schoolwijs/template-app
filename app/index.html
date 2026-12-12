@@ -350,6 +350,21 @@ main.app:where([data-layout='podium']) #start .picture { background: var(--app-s
 /* eigen: the app places everything itself in block 2b. The engine needs only #stage and #panel. */
 
 /* ---------- Components ---------- */
+/* A mark (mark-good, mark-wrong, mark-missed) is not only a color. A ✓ or ✗ badge sits on the corner (a pseudo-element, absolute) and a wrong
+   mark has a dashed border, as a wrong choice has (the width stays the same). A card, piece, item or slot never changes size for a mark.
+   ui.connect has its dot in ::after, so its badge is in ::before. */
+:is(.sort .card, .tap .piece, .connect .node, .fill-slot, .answer .slot):is(.mark-good, .mark-wrong, .mark-missed) { position: relative; }
+:is(.sort .card, .tap .piece, .connect .node, .fill-slot, .answer .slot).mark-good { border-style: solid !important; }
+:is(.sort .card, .tap .piece, .connect .node, .fill-slot, .answer .slot).mark-wrong { border-style: dashed !important; }
+:is(.sort .card, .tap .piece, .fill-slot, .answer .slot):is(.mark-good, .mark-wrong, .mark-missed)::after,
+.connect .column > .node:is(.mark-good, .mark-wrong, .mark-missed)::before {
+  content: '✓'; position: absolute; top: -.45rem; right: -.45rem; left: auto; z-index: 2; display: grid; place-items: center; width: 1.3rem; height: 1.3rem; margin: 0; padding: 0;
+  border: 0; border-radius: 50%; background: var(--good); color: #fff; font: 900 .8rem/1 var(--app-font-header); pointer-events: none;
+}
+:is(.sort .card, .tap .piece, .fill-slot, .answer .slot).mark-wrong::after, .connect .column > .node.mark-wrong::before { content: '✗'; background: var(--wrong); }
+:is(.sort .card, .tap .piece, .fill-slot, .answer .slot).mark-missed::after, .connect .column > .node.mark-missed::before { content: '✓'; background: var(--app-card); color: var(--good); box-shadow: inset 0 0 0 2px var(--good); }
+/* in ui.connect the dot is in the middle of the edge: the badge goes to the other corner */
+.connect .left > .node:is(.mark-good, .mark-wrong, .mark-missed)::before { right: auto; left: -.45rem; }
 /* Content that is too big for the stage (or for a column in it) starts at the top and the left, and is not cut off on both sides: safe center. */
 #practice .stage { align-items: safe center; justify-content: safe center; }
 /* task on the stage: tells how the learner answers (for example "Verbind elk getal met zijn woord"). Not a pill: that looked like a button. */
@@ -1120,6 +1135,17 @@ const swNumber = (x, dec = 2, sign = false) => new Intl.NumberFormat('nl-BE', { 
 const swDecimals = (x) => (String(x).split('.')[1] ?? '').length;
 // Read-only (a worked example): the controls are visible, but do not react and are not in the tab order.
 function swReadOnly(w) { w.classList.add('is-read-only'); w.querySelectorAll('button, input, [tabindex]').forEach((x) => { x.tabIndex = -1; }); }
+// A mark: the result of the answer on a card, piece, item or slot. result is 'good', 'wrong' or 'missed' (a piece that had to be tapped).
+// The color is not the only sign: the CSS also shows a ✓ or ✗ badge, and a dashed border for a wrong mark. A screen reader hears the
+// result after the name ("7, juist"). label is the name if the element has no aria-label and its text is not the name.
+const swMarkNames = { good: 'juist', wrong: 'fout', missed: 'gemist' }, swMarkBase = new WeakMap();
+function swMark(el, result, label = null) {
+  if (!swMarkBase.has(el)) swMarkBase.set(el, label ?? el.getAttribute('aria-label') ?? el.textContent.replace(/\s+/g, ' ').trim());
+  el.classList.remove('mark-good', 'mark-wrong', 'mark-missed');
+  el.classList.add(`mark-${result}`);
+  const base = swMarkBase.get(el);
+  el.setAttribute('aria-label', base ? `${base}, ${swMarkNames[result]}` : swMarkNames[result]);
+}
 // Check button with a status that says what is still missing ("Nog 2 te verbinden"). While button.disabled is true, the
 // button is gone and the status is in its place. When the answer is complete, set button.disabled = false and the status to ''
 // (or a neutral count, such as "2 aangetikt"). button.disabled works as on a normal button.
@@ -1286,7 +1312,13 @@ const ui = {
     const draw = (extra = '') => {
       svg.innerHTML = [...pairs].map(([l, r]) => line(point(node('left', l)), point(node('right', r))).replace('<line', `<line data-l="${l}" data-r="${r}"`)).join('') + extra;
       // the colors after the answer stay, also if the lines are drawn again (other size of the screen)
-      if (marking) svg.querySelectorAll('line[data-l]').forEach((l) => l.classList.add(marking(l.dataset.l, l.dataset.r) ? 'is-good' : 'is-wrong'));
+      if (marking) {
+        svg.querySelectorAll('line[data-l]').forEach((l) => {
+          const good = marking(l.dataset.l, l.dataset.r);
+          l.classList.add(good ? 'is-good' : 'is-wrong');
+          for (const k of [node('left', l.dataset.l), node('right', l.dataset.r)]) swMark(k, good ? 'good' : 'wrong');
+        });
+      }
       const rightTaken = new Set(pairs.values());
       w.querySelectorAll('.node').forEach((k) => k.classList.toggle('is-connected', k.dataset.side === 'left' ? pairs.has(k.dataset.id) : rightTaken.has(k.dataset.id)));
       const open = left.length - pairs.size;
@@ -1356,7 +1388,7 @@ const ui = {
     refresh();
     button?.addEventListener('click', () => { locked = true; refresh(); done(placement()); });
     if (readOnly) swReadOnly(w);
-    return { placement, fit: () => fitter?.fit(), mark(isCorrect) { w.querySelectorAll('.bin .card').forEach((k) => k.classList.add(isCorrect(k.dataset.id, k.closest('.bin').dataset.id) ? 'mark-good' : 'mark-wrong')); } };
+    return { placement, fit: () => fitter?.fit(), mark(isCorrect) { w.querySelectorAll('.bin .card').forEach((k) => swMark(k, isCorrect(k.dataset.id, k.closest('.bin').dataset.id) ? 'good' : 'wrong')); } };
   },
   // Tap: tap words, numbers or pieces (tap again = remove). done(ids) gets the chosen ids.
   // The status counts neutrally ("2 aangetikt"). With count (how many there are to find), it says "Nog 1 te vinden".
@@ -1382,7 +1414,7 @@ const ui = {
     refresh();
     button?.addEventListener('click', () => { locked = true; refresh(); done(chosen()); });
     if (readOnly) swReadOnly(w);
-    return { mark(isCorrect) { w.querySelectorAll('.piece').forEach((b) => { const isOn = b.getAttribute('aria-pressed') === 'true', expected = isCorrect(b.dataset.id); if (isOn) b.classList.add(expected ? 'mark-good' : 'mark-wrong'); else if (expected) b.classList.add('mark-missed'); }); } };
+    return { mark(isCorrect) { w.querySelectorAll('.piece').forEach((b) => { const isOn = b.getAttribute('aria-pressed') === 'true', expected = isCorrect(b.dataset.id); if (isOn) swMark(b, expected ? 'good' : 'wrong'); else if (expected) swMark(b, 'missed'); }); } };
   },
   // Fill in: drag cards into the open slots of a formula or sentence (or tap a card and then a slot; Tab + Enter).
   // template is HTML with {name} for each slot, for example 'y = {a} · x + {b}'; slotLabels gives each slot a name for a
@@ -1421,7 +1453,7 @@ const ui = {
     refresh();
     button?.addEventListener('click', () => { locked = true; refresh(); done(filling()); });
     if (readOnly) swReadOnly(w);
-    return { filling, mark(isCorrect) { slots.forEach((v) => { const k = cardIn(v); v.classList.add(k && isCorrect(v.dataset.slot, k.dataset.id) ? 'mark-good' : 'mark-wrong'); }); } };
+    return { filling, mark(isCorrect) { slots.forEach((v) => { const k = cardIn(v); swMark(v, k && isCorrect(v.dataset.slot, k.dataset.id) ? 'good' : 'wrong'); }); } };
   },
   // Slider with a big handle: drag, tap or the arrow keys (Home/End: start/end). done(value) gets
   // a number. zeroInMiddle: the bar colors from 0 (for values below and above zero). Check works as soon as the learner

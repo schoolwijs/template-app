@@ -171,6 +171,18 @@ Elke component werkt met de muis, met een vinger en met het toetsenbord. Een com
 | `listen(el, text, { language, label })`, `speak(text, language)` | Een luisteroefening met de stem van de browser |
 | `canSpeak(language?)` | `true` als de browser een stem heeft voor die taal (standaard `EXERCISE.language`) en het geluid niet uit staat. Toon een eigen luidspreker enkel dan. |
 
+#### Het antwoord nakijken met `mark`
+
+Roep `mark(isCorrect)` van de component op in `afterAnswer`, om te tonen wat juist en fout was. `sort` krijgt `isCorrect(cardId, binId)`, `connect` `isCorrect(leftId, rightId)`, `tap` `isCorrect(pieceId)` en `fillIn` `isCorrect(slot, cardId)`.
+
+Een kleur alleen volstaat niet voor wie kleuren slecht ziet. Elke gemarkeerde kaart, elk stuk, item of vak krijgt daarom ook:
+
+- een ✓ of ✗ in een rondje op de hoek;
+- een streeprand bij een fout antwoord, even dik als de gewone rand;
+- het resultaat in de naam voor een schermlezer: "7, juist" of "7, fout".
+
+Bij `tap` krijgt een stuk dat de leerling miste een holle ✓, een streeprand en de naam "3, gemist". Bij `connect` staat het rondje op beide items van een lijn. De klassen zijn `mark-good`, `mark-wrong` en `mark-missed`. Het rondje is een pseudo-element met `position: absolute`: de kaart, het stuk, het item of het vak verandert niet van grootte, en het beeld blijft staan.
+
 `connect`, `sort`, `tap`, `order`, `fillIn`, `slider` en `stepper` hebben ook `readOnly: true`: dan tonen ze `start`, zonder Controleren, en reageren ze niet. Gebruik dat in een uitgewerkt voorbeeld, in `example(…).after`.
 
 De demo in `app/` gebruikt de meeste componenten, elk in een eigen vaardigheid. Kijk daar eerst.
