@@ -1328,7 +1328,8 @@ const ui = {
     if (readOnly) swReadOnly(w);
     return { pairs, mark(isCorrect) { marking = isCorrect; draw(); } };
   },
-  // Sort: drag each card into the right bin (or tap a card and then a bin). done(placement) gets { cardId: binId }.
+  // Sort: drag each card into the right bin (or tap a card and then a bin). done(placement) gets { cardId: binId }. Gives { placement(), fit(), mark(isCorrect(cardId, binId)) }:
+  // fit() fits again, like the one of ui.fitIn, for an app that changes the content.
   // rows: on a phone, the bins are one under the other (the name on the left, the cards on the right) instead of in narrow columns.
   // If the whole does not fit (a phone, large letters), it gets smaller as with ui.fitIn (fit: false turns that off).
   // onChange(state) gets the state { cardId: binId } after each move (for example to let the stage move with it).
@@ -1355,7 +1356,7 @@ const ui = {
     refresh();
     button?.addEventListener('click', () => { locked = true; refresh(); done(placement()); });
     if (readOnly) swReadOnly(w);
-    return { placement, mark(isCorrect) { w.querySelectorAll('.bin .card').forEach((k) => k.classList.add(isCorrect(k.dataset.id, k.closest('.bin').dataset.id) ? 'mark-good' : 'mark-wrong')); } };
+    return { placement, fit: () => fitter?.fit(), mark(isCorrect) { w.querySelectorAll('.bin .card').forEach((k) => k.classList.add(isCorrect(k.dataset.id, k.closest('.bin').dataset.id) ? 'mark-good' : 'mark-wrong')); } };
   },
   // Tap: tap words, numbers or pieces (tap again = remove). done(ids) gets the chosen ids.
   // The status counts neutrally ("2 aangetikt"). With count (how many there are to find), it says "Nog 1 te vinden".

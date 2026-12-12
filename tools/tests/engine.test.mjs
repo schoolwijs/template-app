@@ -150,4 +150,29 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
       assert.ok(r.top >= 0, `the content starts ${r.top} px above the stage`);
     });
   });
+  describe('ui.sort', () => {
+    test('gives its fit(), so an app that changes the content can fit again', async () => {
+      const r = await inEngine(`
+        const stage = $('stage'); stage.replaceChildren();
+        const cards = Array.from({ length: 3 }, (_, i) => ({ id: 'c' + i, html: 'Kaart ' + i }));
+        const sort = ui.sort(stage, { cards, bins: [{ id: 'a', html: 'A' }, { id: 'b', html: 'B' }], done() {} });
+        const before = Number(sort.fit && stage.querySelector('.sort').style.zoom || 1);
+        // the app adds 40 cards and asks for a new fit
+        stage.querySelector('.source-bin').insertAdjacentHTML('beforeend', Array.from({ length: 40 }, (_, i) => '<div class="card draggable" data-id="x' + i + '">Extra kaart ' + i + '</div>').join(''));
+        sort.fit();
+        await new Promise((ok) => requestAnimationFrame(ok));
+        return { type: typeof sort.fit, before, after: Number(stage.querySelector('.sort').style.zoom || 1) };`);
+      assert.equal(r.type, 'function');
+      assert.equal(r.before, 1);
+      assert.ok(r.after < 1, `the sort did not fit again (zoom ${r.after})`);
+    });
+
+    test('has a fit() that does nothing with fit: false', async () => {
+      const r = await inEngine(`
+        const stage = $('stage'); stage.replaceChildren();
+        const sort = ui.sort(stage, { cards: [{ id: 'c', html: 'K' }], bins: [{ id: 'a', html: 'A' }], done() {}, fit: false });
+        sort.fit(); return typeof sort.fit;`);
+      assert.equal(r, 'function');
+    });
+  });
 });
