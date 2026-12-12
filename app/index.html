@@ -925,7 +925,8 @@ function swTooBig(settingLetters = false) {
   // The reserved space (.is-reserve) is hidden, but it is part of the heaviest state of the question: it counts too.
   const isVisible = (el) => { const st = getComputedStyle(el); return (st.visibility !== 'hidden' || el.closest('.is-reserve, .feedback-slot')) && st.display !== 'none' && Number(st.opacity) !== 0; };
   const DRAGGABLE = '.card, .bin, .slot, .fill-slot, .fill-card, .draggable, .target';
-  for (const el of screen.querySelectorAll(`button, input, select, textarea, h1, h2, h3, p, li, label, .feedback, [role=button], ${DRAGGABLE}`)) {
+  // The row of the check button counts too: it keeps the height of the button, also while the button is hidden (disabled).
+  for (const el of screen.querySelectorAll(`button, input, select, textarea, h1, h2, h3, p, li, label, .feedback, .check-row, [role=button], ${DRAGGABLE}`)) {
     const r = el.getBoundingClientRect();
     if (!r.width || !r.height) continue;
     let problem = outside(r, { top: 0, left: 0, bottom: H, right: W });

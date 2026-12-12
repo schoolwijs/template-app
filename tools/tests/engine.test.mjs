@@ -166,6 +166,30 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
     });
   });
 
+  describe('the fit of the letters', () => {
+    test('counts the row of the check button, also while the button is hidden', async () => {
+      // An own box on the stage that clips, with a check row that sticks out at the bottom. The status text itself is inside the
+      // box, the row (which keeps the height of the button) is not. So the button would stick out as soon as the learner can check.
+      const r = await inEngine(`
+        const stage = $('stage'); stage.replaceChildren();
+        const box = document.createElement('div'); stage.append(box);
+        const { button, status } = ui.checkButton(box);
+        status('Nog 2 te verbinden');
+        const row = box.querySelector('.check-row'), text = row.querySelector('.status');
+        const fits = (height) => { box.style.cssText = 'height:' + height + 'px;overflow:hidden;flex:none'; return !swTooBig(); };
+        button.disabled = false;
+        const open = fits(row.offsetHeight + 4);
+        button.disabled = true;
+        const clipped = row.offsetHeight - 6;
+        return { open, closed: fits(row.offsetHeight + 4), hidden: getComputedStyle(button).display, textInside: text.getBoundingClientRect().bottom <= box.getBoundingClientRect().top + clipped, rowClipped: fits(clipped) };`);
+      assert.equal(r.open, true, 'a box with room for the row fits');
+      assert.equal(r.closed, true, 'a box with room for the row fits, also with the button hidden');
+      assert.equal(r.hidden, 'none', 'the engine hides a disabled check button');
+      assert.ok(r.textInside, 'the status text is inside the clipped box');
+      assert.equal(r.rowClipped, false, 'a box that clips the row of the check button does not fit, also while the button is hidden');
+    });
+  });
+
   describe('stream and finality from the class', () => {
     // An app with the settings stroom and finaliteit, as the manifest has them: the default of the manifest is 'klas', and EXERCISE.defaults
     // holds the real fallback.
