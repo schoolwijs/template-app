@@ -937,7 +937,8 @@ function swTooBig(settingLetters = false) {
   // block container, or lies over another one, does not fit. An element that the learner drags (transform), that is absolute
   // or that is part of an svg drawing, does not count.
   const tappable = [];
-  for (const el of screen.querySelectorAll(`${DRAGGABLE}, button, [role=button], .sw-tile, .piece, .node`)) {
+  // The row of the check button stands for the button, also while it is hidden (disabled): nothing may lie over it.
+  for (const el of screen.querySelectorAll(`${DRAGGABLE}, button, [role=button], .sw-tile, .piece, .node, .check-row`)) {
     const r = el.getBoundingClientRect();
     if (!r.width || !r.height || el.ownerSVGElement || el.closest('.sr-only') || !isVisible(el)) continue;
     const st = getComputedStyle(el);

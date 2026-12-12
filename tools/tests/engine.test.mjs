@@ -188,6 +188,23 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
       assert.ok(r.textInside, 'the status text is inside the clipped box');
       assert.equal(r.rowClipped, false, 'a box that clips the row of the check button does not fit, also while the button is hidden');
     });
+
+    test('sees a card over the row of the check button, also while the button is hidden', async () => {
+      // A card that lies over the check row: as soon as the learner can check, the button is under the card.
+      const r = await inEngine(`
+        const stage = $('stage'); stage.replaceChildren();
+        const box = document.createElement('div'); box.style.cssText = 'display:flex;flex-direction:column;flex:none'; stage.append(box);
+        const card = document.createElement('div'); card.className = 'card'; card.textContent = 'Kaart'; card.style.cssText = 'height:3rem;flex:none'; box.append(card);
+        const { button, status } = ui.checkButton(box);
+        status('Nog 1 te sorteren');
+        const fits = (over) => { card.style.marginBottom = over ? '-2rem' : '0'; return !swTooBig(); };
+        button.disabled = false;
+        const open = [fits(false), fits(true)];
+        button.disabled = true;
+        return { open, closed: [fits(false), fits(true)] };`);
+      assert.deepEqual(r.open, [true, false], 'with the button shown, a card over it does not fit');
+      assert.deepEqual(r.closed, [true, false], 'a card over the row of the check button does not fit, also while the button is hidden');
+    });
   });
 
   describe('stream and finality from the class', () => {
