@@ -63,4 +63,13 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
       assert.match(r.errors, /EXERCISE\.defaults\.stroom moet een echte waarde zijn/);
     });
   });
+  describe('the task on the stage', () => {
+    test('stretches only the element right after the task, not one deeper in the stage', async () => {
+      const r = await inEngine(`
+        $('stage').innerHTML = '<p class="task">Taak</p><div id="direct">a</div><section><p class="task">Diep</p><div id="deep">b</div></section>';
+        const grow = (id) => getComputedStyle(document.getElementById(id)).flexGrow;
+        return { direct: grow('direct'), deep: grow('deep') };`);
+      assert.deepEqual(r, { direct: '1', deep: '0' });
+    });
+  });
 });

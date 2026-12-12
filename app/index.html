@@ -351,7 +351,7 @@ main.app:where([data-layout='podium']) #start .picture { background: var(--app-s
 #practice .stage:has(> .task) { flex-direction: column; justify-content: flex-start; gap: .6rem; }
 .task { margin: 0; display: flex; align-items: center; gap: .4rem; align-self: center; text-align: center; padding: .1rem .2rem; color: var(--app-ink); font: 700 1rem/1.25 var(--app-font-header); }
 .task svg { flex: none; width: 1.2em; height: 1.2em; color: var(--app-accent); }
-.stage .task + * { flex: 1 1 auto; min-height: 0; }
+.stage > .task + * { flex: 1 1 auto; min-height: 0; }
 
 /* The Check row has a fixed height, so the feedback can take its place after the answer (see "Check and feedback" in the layouts). */
 :root { --check-height: 3rem; }
