@@ -20,6 +20,8 @@ De regels voor een Schoolwijs-app staan in https://www.schoolwijs.be/llms.txt. G
 
 Open daarna `app/index.html` in de browser. De demo werkt ook zonder Schoolwijs.
 
+Wil je eerst een afgewerkte app zien? Kijk dan naar [`app-tafeltrainer`](https://github.com/schoolwijs/app-tafeltrainer). Ze gebruikt de motor van dit sjabloon niet, maar toont hoe een volledige app met tests, README en release eruitziet.
+
 ## Wat erin zit
 
 | Map of bestand | Inhoud |
