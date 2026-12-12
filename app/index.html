@@ -1889,11 +1889,15 @@ function swReserveSpace(item, hint) {
   if (!assessment) return;
   if (tip && !hint) swHintBox(tip, true);
   const slot = document.createElement('div'); slot.className = 'feedback-slot';
-  slot.append(swFeedbackBox(assessment, false, hint || tip || state.explore ? [] : swPredictMessages(item, false), false, true));
+  // The second chance keeps the messages that were predicted when the question showed. The first mistake changed the model (it
+  // ends the quick start), but the space stays that of the question.
+  const kept = hint && state.reserveMessages?.item === item ? state.reserveMessages : null;
+  const predicted = state.reserveMessages = kept ?? { item, wrong: hint || tip || state.explore ? [] : swPredictMessages(item, false), right: null };
+  slot.append(swFeedbackBox(assessment, false, predicted.wrong, false, true));
   // A correct answer with an explanation (EXERCISE.afterCorrect, verdict.read, or the classroom) can be heavier than the feedback for a mistake.
   try {
     const right = EXERCISE.assess(item, EXERCISE.correctAnswer(item)), l = right.read ?? EXERCISE.afterCorrect;
-    if (classroom || l === true || l === 'read' || (l === 'first' && (skillModel(item.skill).explainedCorrect?.[item.level ?? skillModel(item.skill).level] ?? 0) < SW_FIRST)) slot.append(swFeedbackBox(right, true, swPredictMessages(item, true), false, true));
+    if (classroom || l === true || l === 'read' || (l === 'first' && (skillModel(item.skill).explainedCorrect?.[item.level ?? skillModel(item.skill).level] ?? 0) < SW_FIRST)) slot.append(swFeedbackBox(right, true, predicted.right ??= swPredictMessages(item, true), false, true));
   } catch { /* the answer itself reports an error of the app */ }
   panel.append(slot);
 }
