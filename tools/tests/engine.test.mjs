@@ -91,4 +91,63 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
       assert.deepEqual(r, { piece: 'rgb(1, 2, 3)', pieceBackground: 'rgb(4, 5, 6)', card: 'rgb(1, 2, 3)', item: 'rgb(1, 2, 3)' });
     });
   });
+  describe('ui.fitIn', () => {
+    const frames = 'const frames = async (n) => { for (let i = 0; i < n; i++) await new Promise((ok) => requestAnimationFrame(ok)); };';
+    /** Lines of text in an element that is as high as its content, in the stage. */
+    const lines = (n, size = '1.2rem') => `Array.from({ length: ${n} }, (_, i) => '<p style="margin:0;font-size:${size}">Regel ' + i + '</p>').join('')`;
+
+    test('does not give a ResizeObserver error when the fit changes the size of its container', async () => {
+      // The container is a flex column that centers its content and is as high as the content, up to the stage.
+      const r = await inEngine(`${frames}
+        const stage = $('stage'); stage.replaceChildren(); stage.style.flexDirection = 'column'; stage.style.justifyContent = 'center';
+        const wrap = document.createElement('div'); wrap.style.cssText = 'display:flex;flex-direction:column;justify-content:center;max-height:100%;min-height:0;'; stage.append(wrap);
+        const el = document.createElement('div'); el.innerHTML = ${lines(19)}; wrap.append(el);
+        ui.fitIn(el);
+        await frames(10);
+        for (const h of [400, 350, 300, 250, 330]) { stage.style.height = h + 'px'; stage.style.maxHeight = h + 'px'; await frames(6); }
+        await frames(10);
+        return { errors: html.dataset.swErrors, list: html.dataset.swErrorList ?? null, zoom: Number(el.style.zoom) };`);
+      assert.equal(r.errors, '0', r.list);
+      assert.ok(r.zoom > 0 && r.zoom < 1, `the content is not fitted (zoom ${r.zoom})`);
+    });
+
+    test('fits again after the letter size changes', async () => {
+      const r = await inEngine(`
+        const stage = $('stage'); stage.replaceChildren();
+        const el = document.createElement('div'); el.innerHTML = ${lines(17)}; stage.append(el);
+        ui.fitIn(el);
+        const out = [];
+        for (const reading of ['large', 'default', 'large', 'dyslexia']) {
+          html.dataset.swReading = reading; swFitLetters(true);
+          const before = el.style.zoom;
+          for (const fit of swFitters) fit();
+          out.push({ reading, before, after: el.style.zoom });
+        }
+        return out;`);
+      for (const { reading, before, after } of r) assert.equal(before, after, `the zoom was stale after the change to ${reading}`);
+      assert.ok(Number(r[0].after) < Number(r[1].after), 'large letters need a smaller zoom than the normal size');
+    });
+
+    test('does not make text smaller than minLetter, but does with a lower minLetter', async () => {
+      // 40 lines of 0.8 rem do not fit. They are already under the default minimum of 0.85 rem.
+      const zoom = (options) => inEngine(`
+        const stage = $('stage'); stage.replaceChildren();
+        const el = document.createElement('div'); el.innerHTML = ${lines(40, '.8rem')}; stage.append(el);
+        ui.fitIn(el, ${options});
+        return Number(el.style.zoom || 1);`);
+      assert.equal(await zoom('{}'), 1);
+      assert.ok((await zoom('{ minLetter: 0.3 }')) < 1);
+    });
+
+    test('keeps content that is too big at the top of the stage (safe center)', async () => {
+      const r = await inEngine(`
+        const stage = $('stage'); stage.replaceChildren();
+        const el = document.createElement('div'); el.innerHTML = ${lines(60)}; el.style.flex = 'none'; stage.append(el);
+        const st = getComputedStyle(stage);
+        return { justify: st.justifyContent, align: st.alignItems, top: el.getBoundingClientRect().top - stage.getBoundingClientRect().top };`);
+      assert.equal(r.justify, 'safe center');
+      assert.equal(r.align, 'safe center');
+      assert.ok(r.top >= 0, `the content starts ${r.top} px above the stage`);
+    });
+  });
 });

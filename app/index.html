@@ -350,6 +350,8 @@ main.app:where([data-layout='podium']) #start .picture { background: var(--app-s
 /* eigen: the app places everything itself in block 2b. The engine needs only #stage and #panel. */
 
 /* ---------- Components ---------- */
+/* Content that is too big for the stage (or for a column in it) starts at the top and the left, and is not cut off on both sides: safe center. */
+#practice .stage { align-items: safe center; justify-content: safe center; }
 /* task on the stage: tells how the learner answers (for example "Verbind elk getal met zijn woord"). Not a pill: that looked like a button. */
 #practice .stage:has(> .task) { flex-direction: column; justify-content: flex-start; gap: .6rem; }
 .task { margin: 0; display: flex; align-items: center; gap: .4rem; align-self: center; text-align: center; padding: .1rem .2rem; color: var(--app-ink); font: 700 1rem/1.25 var(--app-font-header); }
@@ -368,7 +370,7 @@ main.app:where([data-layout='podium']) #start .picture { background: var(--app-s
 
 /* connect: tap left and then right, or drag a line */
 .connect { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(2.5rem, .5fr) minmax(0, 1fr); width: 100%; align-content: center; }
-.connect .column { display: flex; flex-direction: column; justify-content: center; gap: .55rem; }
+.connect .column { display: flex; flex-direction: column; justify-content: safe center; gap: .55rem; }
 .connect .node { position: relative; display: flex; align-items: center; justify-content: center; text-align: center; min-height: 2.9rem; padding: .4rem .8rem; border: 2px solid var(--app-border); border-radius: min(14px, var(--app-corner)); background: var(--app-card); font: 700 1.1rem/1.2 var(--app-font); color: var(--app-ink); cursor: pointer; touch-action: none; user-select: none; }
 /* the dot only in a column of ui.connect, not in a loose .node (for example in an example) */
 .connect .column > .node::after { content: ''; position: absolute; top: 50%; width: .9rem; height: .9rem; margin-top: -.45rem; border-radius: 50%; background: var(--app-card); border: 3px solid var(--app-accent); }
@@ -408,7 +410,7 @@ main.app:where([data-layout='podium']) #start .picture { background: var(--app-s
 .choices-grid .sw-tile.is-previous .choice-text { text-decoration: line-through; text-decoration-thickness: 2px; }
 
 /* fill in: cards in the open slots of a formula or sentence */
-.fill-in { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .8rem; width: 100%; }
+.fill-in { display: flex; flex-direction: column; align-items: safe center; justify-content: safe center; gap: .8rem; width: 100%; }
 .fill-sentence { margin: 0; text-align: center; font: 700 1.35rem/2.4 var(--app-font-header); color: var(--app-ink); }
 .fill-slot { display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; min-width: 3.6rem; min-height: 3rem; margin: .1rem .15rem; padding: .15rem; border: 2px dashed var(--app-border); border-radius: min(12px, var(--app-corner)); background: var(--app-card); line-height: 1.2; cursor: pointer; }
 .fill-slot.is-over { background: var(--app-soft); border-color: var(--app-accent); }
@@ -416,7 +418,7 @@ main.app:where([data-layout='podium']) #start .picture { background: var(--app-s
 .fill-tray { justify-content: center; padding: .3rem; border-radius: 14px; }
 
 /* slider: a big handle to drag, also with the arrow keys */
-.slider { display: flex; flex-direction: column; justify-content: center; gap: .25rem; width: 100%; max-width: 42rem; align-self: center; --from: 0%; --to: 0%; }
+.slider { display: flex; flex-direction: column; justify-content: safe center; gap: .25rem; width: 100%; max-width: 42rem; align-self: center; --from: 0%; --to: 0%; }
 .slider-readout { margin: 0; text-align: center; font: 800 1.5rem/1.2 var(--app-font-header); color: var(--app-ink); }
 .slider-track { position: relative; padding: 0 .2rem; }
 .slider input[type='range'] { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 3rem; margin: 0; background: none; cursor: pointer; touch-action: none; }
@@ -896,12 +898,14 @@ const SW_LETTERS = { large: [125, 100], dyslexia: [100, 90] }, SW_CLASSROOM = [1
 // The fitIn calls of the stage. At each letter size, they fit again first (and at once): so the result does not depend on the
 // size that came before it, and the letter size is the same for each screen of one question.
 const swFitters = new Set();
-function swSettledTooBig() { for (const fit of swFitters) fit(); return swTooBig(); }
+const swFitAgain = () => { for (const fit of swFitters) fit(); };
+function swSettledTooBig() { swFitAgain(); return swTooBig(); }
 function swFitLetters(restart = true) {
   const [from, to] = matchMedia('(min-width: 1600px) and (min-height: 800px)').matches ? SW_CLASSROOM : SW_LETTERS[html.dataset.swReading] ?? [];
-  if (!from) { html.style.removeProperty('font-size'); return; }
+  if (!from) { html.style.removeProperty('font-size'); swFitAgain(); return; }
   if (restart) html.style.removeProperty('font-size');
   for (let p = (parseInt(html.style.fontSize, 10) || from) - 5; p >= to && swSettledTooBig(); p -= 5) html.style.fontSize = `${p}%`;
+  swFitAgain(); // also at the last letter size: the loop does not check it
 }
 // Own fonts (for example OFL fonts in vendor/ or fonts/) load only when text uses them, so sometimes after the first
 // measurement. The engine loads them at the start and waits at most 1.5 s for them (document.fonts.ready). If more
@@ -1550,9 +1554,13 @@ const ui = {
     };
     // after a new zoom, the engine checks again if the large letters still fit (only smaller, so this stops)
     const refit = () => { fit(); requestAnimationFrame(() => swFitLetters(false)); };
+    // The fit runs in a frame of its own, not in the callback of the observer. The fit can change the size of outer itself (for
+    // example a flex column that centers its content). A change inside the callback makes the browser report "ResizeObserver
+    // loop completed with undelivered notifications". The size that the fit itself made is not a reason to fit again.
     let size = '', scheduled = 0;
-    const later = () => { if (!scheduled) scheduled = requestAnimationFrame(() => { scheduled = 0; refit(); }); };
-    const ro = new ResizeObserver(() => { const m = `${outer?.clientWidth}x${outer?.clientHeight}`; if (m !== size) { size = m; refit(); } });
+    const sizeOfOuter = () => `${outer?.clientWidth}x${outer?.clientHeight}`;
+    const later = () => { if (!scheduled) scheduled = requestAnimationFrame(() => { scheduled = 0; refit(); size = sizeOfOuter(); }); };
+    const ro = new ResizeObserver(() => { if (sizeOfOuter() !== size) later(); });
     if (outer) ro.observe(outer);
     // other content (cards moved, text changed, something shown or hidden): fit again. fitIn itself
     // changes only style, and the observer does not follow that: so it is not a loop.
