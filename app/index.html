@@ -741,7 +741,7 @@ const EXERCISE = {
     } else {
       ui.question(panel, `Welke getallen zijn groter dan ${item.limit}?`);
       ui.task(stage, `Tik alle getallen groter dan ${item.limit} aan`);
-      this._a = ui.tap(stage, { pieces: item.numbers.map((x) => ({ id: String(x), html: String(x) })), buttonIn: panel, start: previous?.split(' '), done: (ids) => answer(ids.map(Number).sort((x, y) => x - y).join(' ')) });
+      this._a = ui.tap(stage, { pieces: item.numbers.map((x) => ({ id: String(x), html: String(x) })), unit: 'getallen', buttonIn: panel, start: previous?.split(' '), done: (ids) => answer(ids.map(Number).sort((x, y) => x - y).join(' ')) });
     }
   },
   // Assess (pure: no DOM). After a mistake, ALWAYS an explanation; optionally a hint for the second chance (do not give away the answer!).
@@ -1437,8 +1437,11 @@ const ui = {
     return { placement, fit: () => fitter?.fit(), mark(isCorrect) { w.querySelectorAll('.bin .card').forEach((k) => swMark(k, isCorrect(k.dataset.id, k.closest('.bin').dataset.id) ? 'good' : 'wrong')); } };
   },
   // Tap: tap words, numbers or pieces (tap again = remove). done(ids) gets the chosen ids.
-  // The status counts neutrally ("2 aangetikt"). With count (how many there are to find), it says "Nog 1 te vinden".
-  tap(el, { pieces, done, min = 1, count = null, multiple = true, buttonIn = el, buttonText = 'Controleer', start = [], readOnly = false }) {
+  // The status counts neutrally and does not suggest an answer: "2 aangetikt", or "1 van 2 aangetikt" if the app gives count (how many there
+  // are to find). unit is the word after the number ('woorden': "1 van 2 woorden aangetikt"). Before min, it says "Nog 1 aan te tikken".
+  // min is how many pieces Check needs. Without min, it is count if the app gives it, otherwise 1.
+  tap(el, { pieces, done, min = null, count = null, unit = '', multiple = true, buttonIn = el, buttonText = 'Controleer', start = [], readOnly = false }) {
+    const minimum = min ?? count ?? 1;
     const w = document.createElement('div'); w.className = 'tap'; w.setAttribute('role', 'group');
     w.innerHTML = pieces.map((x) => `<button type="button" class="piece" aria-pressed="${(start ?? []).includes(x.id)}" data-id="${x.id}">${x.html}</button>`).join('');
     el.append(w);
@@ -1448,8 +1451,8 @@ const ui = {
     const refresh = () => {
       if (!button) return;
       const n = chosen().length;
-      button.disabled = locked || n < min;
-      status(locked ? '' : count != null && n < count ? `Nog ${count - n} te vinden` : n < min ? (min === 1 ? 'Tik eerst iets aan.' : `Tik er minstens ${min} aan.`) : `${n} aangetikt`);
+      button.disabled = locked || n < minimum;
+      status(locked ? '' : n < minimum ? `Nog ${minimum - n} aan te tikken` : `${n}${count != null ? ` van ${count}` : ''}${unit ? ` ${unit}` : ''} aangetikt`);
     };
     w.addEventListener('click', (e) => {
       const b = e.target.closest('.piece'); if (!b || locked) return;

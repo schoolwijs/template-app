@@ -417,4 +417,34 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
       assert.deepEqual(r, { default: 'Nog 2 vakken leeg', pair: 'Nog 2 gaten leeg', one: 'Nog 2 plek leeg', one_left: 'Nog 1 gat leeg' });
     });
   });
+  describe('ui.tap', () => {
+    /** The status and the state of the button after 0, 1, 2 ... taps. */
+    const steps = (options, taps = 3) => inEngine(`
+      const stage = $('stage'); stage.replaceChildren();
+      ui.tap(stage, { pieces: ['a', 'b', 'c'].map((x) => ({ id: x, html: x })), done() {}, ...${JSON.stringify(options)} });
+      const out = [];
+      const read = () => out.push([stage.querySelector('.status').textContent, stage.querySelector('.check-row button').disabled]);
+      read();
+      for (let i = 0; i < ${taps}; i++) { stage.querySelectorAll('.piece')[i].click(); read(); }
+      return out;`);
+
+    test('counts neutrally, without count or unit', async () => {
+      assert.deepEqual(await steps({}), [['Nog 1 aan te tikken', true], ['1 aangetikt', false], ['2 aangetikt', false], ['3 aangetikt', false]]);
+    });
+
+    test('counts "1 van 2" with count, and uses the unit of the app', async () => {
+      assert.deepEqual(await steps({ count: 2, min: 1, unit: 'woorden' }, 3), [
+        ['Nog 1 aan te tikken', true], ['1 van 2 woorden aangetikt', false], ['2 van 2 woorden aangetikt', false], ['3 van 2 woorden aangetikt', false],
+      ]);
+      assert.deepEqual((await steps({ unit: 'woorden' }, 2)).map((x) => x[0]), ['Nog 1 aan te tikken', '1 woorden aangetikt', '2 woorden aangetikt']);
+    });
+
+    test('takes count as the minimum if the app gives no min', async () => {
+      assert.deepEqual(await steps({ count: 2 }, 2), [['Nog 2 aan te tikken', true], ['Nog 1 aan te tikken', true], ['2 van 2 aangetikt', false]]);
+    });
+
+    test('keeps the min of the app, also with count', async () => {
+      assert.deepEqual(await steps({ count: 3, min: 2 }, 3), [['Nog 2 aan te tikken', true], ['Nog 1 aan te tikken', true], ['2 van 3 aangetikt', false], ['3 van 3 aangetikt', false]]);
+    });
+  });
 });
