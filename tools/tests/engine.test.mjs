@@ -53,7 +53,7 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
     });
 
     /** Shows the question, its second chance (tip) and its feedback, and measures each state. */
-    const states = (before = '') => `${before}
+    const states = (before = '', atTip = '') => `${before}
         const wait = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
         const box = (el) => { const r = el?.getBoundingClientRect(); return r ? { top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right), height: Math.round(r.height) } : null; };
         const display = (el) => (el ? getComputedStyle(el).display : null);
@@ -61,11 +61,12 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
         if (${JSON.stringify(before)}) showQuestion(item);
         const measure = () => { const panel = $('panel'); return { stage: box($('stage')), panel: box(panel), font: html.style.fontSize, reserve: $('practice').dataset.reserve ?? 'on', overflow: panel.scrollHeight - panel.clientHeight,
           slot: box(panel.querySelector('.feedback-slot')), slotDisplay: display(panel.querySelector('.feedback-slot')),
-          hint: box(panel.querySelector(':scope > .hint-box')), hintDisplay: display(panel.querySelector(':scope > .hint-box')), hintReserve: !!panel.querySelector(':scope > .hint-box.is-reserve'),
+          hint: box(panel.querySelector(':scope > .hint-box')), hintVisibility: panel.querySelector(':scope > .hint-box') && getComputedStyle(panel.querySelector(':scope > .hint-box')).visibility, hintDisplay: display(panel.querySelector(':scope > .hint-box')), hintReserve: !!panel.querySelector(':scope > .hint-box.is-reserve'),
           shared: box(panel.querySelector('.feedback-slot > .hint-box.is-reserve')), sharedDisplay: display(panel.querySelector('.feedback-slot > .hint-box.is-reserve')),
           feedbackReserve: box(panel.querySelector('.feedback-slot > .feedback-reserve')), check: box(panel.querySelector('.check-row')), question: box(panel.querySelector('.question')) }; };
         await wait(); const question = measure();
-        showQuestion(item, assessment.hint ?? 'Kijk naar de eenheden.', wrong); await wait(); const tip = measure();
+        showQuestion(item, assessment.hint ?? 'Kijk naar de eenheden.', wrong); ${atTip}
+        await wait(); const tip = measure();
         showFeedback(assessment, false, [], false); await wait(); const feedback = measure();`;
 
     test('shares one space for the hint and the feedback from 800 px in podium: the maximum, not the sum', async () => {
@@ -102,6 +103,51 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
       assert.ok(r.feedback.panel.height <= r.question.panel.height + 1);
       for (const state of [r.question, r.tip, r.feedback]) assert.ok(state.overflow <= 0, 'the panel holds its content');
       assert.deepEqual(r.tip.stage, r.question.stage);
+    });
+
+    describe('in gestapeld, from 800 px', () => {
+      const gestapeld = { query: 'scherm=vraag&vaardigheid=ordenen' };
+
+      test('shows the hint in the explanation column at the bottom, where the feedback comes later', async () => {
+        const r = await inEngine(`${states()} return { question, tip, feedback, layout: $('practice').dataset.layout };`, gestapeld);
+        assert.equal(r.layout, 'gestapeld');
+        const near = (a, b, what) => assert.ok(Math.abs(a - b) <= 1, `${what}: ${a} is not ${b}`);
+        assert.ok(r.question.hint.top >= r.question.stage.bottom, 'the copy of the hint is under the stage, not in a row at the top');
+        near(r.question.hint.left, r.question.slot.left, 'the copy of the hint is in the column of the feedback');
+        near(r.question.hint.top, r.question.slot.top, 'the copy of the hint is in the row of the feedback');
+        assert.ok(r.tip.hint.top >= r.tip.stage.bottom, 'the real hint is under the stage');
+        near(r.tip.hint.left, r.question.slot.left, 'the real hint is in the column of the feedback');
+        near(r.tip.hint.top, r.question.slot.top, 'the real hint is in the row of the feedback');
+        assert.equal(r.feedback.hintVisibility, 'hidden', 'the hint is not visible when the feedback shows');
+        for (const state of [r.question, r.tip, r.feedback]) assert.ok(state.overflow <= 0, 'the page holds its content');
+      });
+
+      test('keeps the stage and the letters in place when the hint and the feedback show', async () => {
+        const r = await inEngine(`${states()} return { question, tip, feedback };`, gestapeld);
+        assert.deepEqual(r.tip.stage, r.question.stage);
+        assert.deepEqual(r.feedback.stage, r.question.stage);
+        assert.equal(r.tip.font, r.question.font);
+        assert.equal(r.feedback.font, r.question.font);
+        assert.equal(r.question.reserve, 'on');
+      });
+
+      test('gives the stage the height of the hint row that is gone', async () => {
+        const r = await inEngine(`${states()} return { subBottom: (document.querySelector('.question-sub') ?? document.querySelector('.question')).getBoundingClientRect().bottom, stageTop: $('stage').getBoundingClientRect().top };`, gestapeld);
+        assert.ok(r.stageTop - r.subBottom < 16, `the stage starts under the question (${r.stageTop - r.subBottom} px), without a row for the hint`);
+      });
+
+      test('does not cover Check with the hint when the panel is narrow', async () => {
+        const r = await inEngine(`${states('', "$('practice').dataset.panel = 'narrow';")} return { question, tip };`, gestapeld);
+        assert.ok(r.tip.check && r.tip.hint, 'Check and the hint are both there');
+        const apart = r.tip.hint.left >= r.tip.check.right || r.tip.hint.right <= r.tip.check.left || r.tip.hint.top >= r.tip.check.bottom || r.tip.hint.bottom <= r.tip.check.top;
+        assert.ok(apart, `the hint ${JSON.stringify(r.tip.hint)} is next to Check ${JSON.stringify(r.tip.check)}`);
+      });
+
+      test('keeps the hint row under 800 px', async () => {
+        const r = await inEngine(`${states()} return { question, tip };`, { ...gestapeld, size: [768, 870] });
+        assert.ok(r.question.hint.top < r.question.stage.top, 'the copy of the hint is in the row at the top');
+        assert.ok(r.tip.hint.top < r.tip.stage.top, 'the real hint is in the row at the top');
+      });
     });
 
     test('does not change the space below 800 px: the hint copy stays under the question', async () => {
