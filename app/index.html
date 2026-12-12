@@ -1064,7 +1064,22 @@ const N = EXERCISE.levels ?? 1;
 let model = {};
 async function loadModel() {
   if (!persist) return {};
-  try { const m = await sw.storage.get('model'); return m && typeof m === 'object' ? m : {}; } catch { return {}; }
+  try { return swModelFromStorage(await sw.storage.get('model')); } catch { return {}; }
+}
+// An app that had the engine with Dutch names saved the model with Dutch keys. A learner (leerling) who comes back keeps the level.
+const SW_DUTCH_MODEL_KEYS = { niveau: 'level', reeks: 'streak', foutReeks: 'wrongStreak', juist: 'correct', fout: 'wrong', beheerst: 'mastered', gezien: 'seen', instap: 'quick', uitlegJuist: 'explainedCorrect' };
+function swModelFromStorage(m) {
+  if (!m || typeof m !== 'object') return {};
+  for (const s of Object.values(m)) {
+    if (!s || typeof s !== 'object') continue;
+    for (const [dutch, key] of Object.entries(SW_DUTCH_MODEL_KEYS)) if (dutch in s) { s[key] ??= s[dutch]; delete s[dutch]; }
+  }
+  return m;
+}
+// The wrong items of the last session. The engine with Dutch names saved them as 'herhaal'.
+async function swLoadRepeat() {
+  const list = (await sw.storage.get('repeat').catch(() => null)) ?? (await sw.storage.get('herhaal').catch(() => null));
+  return Array.isArray(list) ? list : [];
 }
 function skillModel(skill) {
   return (model[skill] ??= { level: Math.min(N, Math.max(1, Number(settings().startNiveau) || 1)), streak: 0, wrongStreak: 0, correct: 0, wrong: 0, mastered: false, seen: [], quick: SW_QUICK_START });
@@ -1770,7 +1785,7 @@ function showStart() {
 
 async function startSeries() {
   model = await loadModel();
-  state.repeat = persist ? ((await sw.storage.get('repeat').catch(() => null)) ?? []).slice(-3) : [];
+  state.repeat = persist ? (await swLoadRepeat()).slice(-3) : [];
   Object.assign(state, { step: 0, newCount: 0, retry: [], attempts: new Map(), firstTryCorrect: 0, newCorrect: 0, correctStreak: 0, wrongIds: [], history: [] });
   if (SHOT && SHOT !== 'voorbeeld') for (const s of EXERCISE.skills) for (let n = 1; n <= N; n++) skillModel(s).seen.push(n); // test modes: no examples
   if (SHOT && SHOT_LEVEL) for (const s of EXERCISE.skills) skillModel(s).level = Math.min(N, SHOT_LEVEL);

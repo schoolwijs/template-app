@@ -16,6 +16,29 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
       assert.deepEqual(r, ['vet en tekst', 'Kleiner dan 10 < 20']);
     });
   });
+  describe('the saved progress of the engine with Dutch names', () => {
+    test('reads the Dutch keys of the model with their English names', async () => {
+      const r = await inEngine(`return swModelFromStorage({
+        vergelijken: { niveau: 3, reeks: 1, foutReeks: 0, juist: 7, fout: 2, beheerst: false, gezien: [1, 2], instap: false, uitlegJuist: { 2: 1 } },
+        ordenen: { level: 2, streak: 0, wrongStreak: 1, correct: 4, wrong: 1, mastered: false, seen: [1], quick: false } });`);
+      assert.deepEqual(r, {
+        vergelijken: { level: 3, streak: 1, wrongStreak: 0, correct: 7, wrong: 2, mastered: false, seen: [1, 2], quick: false, explainedCorrect: { 2: 1 } },
+        ordenen: { level: 2, streak: 0, wrongStreak: 1, correct: 4, wrong: 1, mastered: false, seen: [1], quick: false } });
+    });
+
+    test('gives an empty model for nothing or for a value that is not an object', async () => {
+      assert.deepEqual(await inEngine('return [swModelFromStorage(null), swModelFromStorage(undefined), swModelFromStorage(3)];'), [{}, {}, {}]);
+    });
+
+    test('reads the wrong items from herhaal when repeat is missing', async () => {
+      const r = await inEngine(`const stored = { herhaal: ['a1', 'b2'] };
+        sw.storage.get = async (k) => stored[k] ?? null;
+        const old = await swLoadRepeat();
+        stored.repeat = ['c3'];
+        return [old, await swLoadRepeat()];`);
+      assert.deepEqual(r, [['a1', 'b2'], ['c3']]);
+    });
+  });
   describe('stream and finality from the class', () => {
     // An app with the settings stroom and finaliteit, as the manifest has them: the default of the manifest is 'klas', and EXERCISE.defaults
     // holds the real fallback.
