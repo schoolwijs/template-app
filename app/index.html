@@ -1094,11 +1094,26 @@ async function swWaitForVoices() {
   await new Promise((done) => { speechSynthesis.addEventListener('voiceschanged', done, { once: true }); setTimeout(done, 1000); });
 }
 const swPlain = (h) => { const d = document.createElement('div'); d.innerHTML = h; return d.textContent.replace(/\s+/g, ' ').trim(); };
+// A speech engine reads × and : as the letters "x" and "dubbele punt". A Dutch speaker says "maal" and "gedeeld door". So the engine
+// writes the signs out, in Dutch only. A : counts as a division only between numbers with spaces (10:30 is a time).
+function swSpoken(text, language = 'nl-BE') {
+  if (!/^nl/i.test(language)) return text;
+  return String(text)
+    .replace(/\s*×\s*/g, ' maal ')
+    .replace(/\s*÷\s*/g, ' gedeeld door ')
+    .replace(/(?<=[\w)])\s*·\s*(?=[\w(])/g, ' maal ')
+    .replace(/(?<=\d)\s*x\s*(?=\d)/gi, ' maal ')
+    .replace(/(?<=[\d)])\s+:\s+(?=[\d(])/g, ' gedeeld door ')
+    .replace(/(?<=\d)\s*\+\s*(?=\d)/g, ' plus ')
+    .replace(/(?<=\d)\s*−\s*(?=\d)|(?<=\d)\s+-\s+(?=\d)/g, ' min ')
+    .replace(/(?<=\d)\s*=\s*(?=\d)/g, ' is ')
+    .replace(/\s+/g, ' ').trim();
+}
 function swSpeak(text, language = EXERCISE.language ?? 'nl-BE') {
   if (!swCanSpeak(language)) return false;
   try {
     speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text); u.lang = language; u.rate = 0.9;
+    const u = new SpeechSynthesisUtterance(swSpoken(text, language)); u.lang = language; u.rate = 0.9;
     u.voice = swVoice(language);
     speechSynthesis.speak(u);
     return true;
