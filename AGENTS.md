@@ -21,6 +21,8 @@ When you change the template:
 - Keep the demo an example of good work: clear Dutch texts, a good layout on each screen size, and no errors from `tools/check_app.mjs`.
 - Explain each feature in the README, and tell where the demo shows it.
 
+The template is not a finished app. A worked-out app is `schoolwijs/app-rekentrainer`. It is built on this template.
+
 ## Language
 
 - Code is English: identifiers, file and folder names, CSS classes, `localStorage` keys, comments, test names, commit messages and branch names. The motor is `ENGINE` in code, as in the part marker `4. ENGINE`.

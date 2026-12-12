@@ -626,7 +626,7 @@ html[data-sw-reading='dyslexia'] :is(.question, .feedback, .feedback-reserve, .e
   <section class="screen" id="end" hidden aria-labelledby="endTitle">
     <div class="sw-card">
       <p class="sw-eyebrow">Reeks klaar</p>
-      <h1 class="sw-title" id="endTitle">Goed geoefend!</h1>
+      <h1 class="sw-title" id="endTitle">Reeks klaar</h1>
       <p class="score" id="endScore"></p>
       <div id="endText"></div>
       <div class="levels" id="endLevels"></div>
@@ -841,6 +841,11 @@ const EXERCISE = {
      the skills that had too few get their turn, in the order of the learning path
    ============================================================================ */
 const LEVEL_UP = 2, LEVEL_DOWN = 2, MASTERED = 3, RETRY_AFTER = 3, MAX_RETRY = 2;
+// EXERCISE.retry = { max, fixed }: how often a wrong item comes back (default 2), and whether the series keeps its length (default no).
+// With `fixed`, the series has exactly `aantal` questions: a retry takes the place of a new question, and a retry that is not due
+// before the end is dropped. Then state.newCount counts the questions shown, new ones and retries.
+const retryMax = () => EXERCISE.retry?.max ?? MAX_RETRY;
+const fixedSeries = () => Boolean(EXERCISE.retry?.fixed);
 const SW_COVERAGE = 2; // each chosen skill gets ±2 questions per series (see chooseSkill)
 const $ = (id) => document.getElementById(id);
 const html = document.documentElement;
@@ -1172,11 +1177,26 @@ async function swWaitForVoices() {
   await new Promise((done) => { speechSynthesis.addEventListener('voiceschanged', done, { once: true }); setTimeout(done, 1000); });
 }
 const swPlain = (h) => { const d = document.createElement('div'); d.innerHTML = h; return d.textContent.replace(/\s+/g, ' ').trim(); };
+// A speech engine reads × and : as the letters "x" and "dubbele punt". A Dutch speaker says "maal" and "gedeeld door". So the engine
+// writes the signs out, in Dutch only. A : counts as a division only between numbers with spaces (10:30 is a time).
+function swSpoken(text, language = 'nl-BE') {
+  if (!/^nl/i.test(language)) return text;
+  return String(text)
+    .replace(/\s*×\s*/g, ' maal ')
+    .replace(/\s*÷\s*/g, ' gedeeld door ')
+    .replace(/(?<=[\w)])\s*·\s*(?=[\w(])/g, ' maal ')
+    .replace(/(?<=\d)\s*x\s*(?=\d)/gi, ' maal ')
+    .replace(/(?<=[\d)])\s+:\s+(?=[\d(])/g, ' gedeeld door ')
+    .replace(/(?<=\d)\s*\+\s*(?=\d)/g, ' plus ')
+    .replace(/(?<=\d)\s*−\s*(?=\d)|(?<=\d)\s+-\s+(?=\d)/g, ' min ')
+    .replace(/(?<=\d)\s*=\s*(?=\d)/g, ' is ')
+    .replace(/\s+/g, ' ').trim();
+}
 function swSpeak(text, language = EXERCISE.language ?? 'nl-BE') {
   if (!swCanSpeak(language)) return false;
   try {
     speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text); u.lang = language; u.rate = 0.9;
+    const u = new SpeechSynthesisUtterance(swSpoken(text, language)); u.lang = language; u.rate = 0.9;
     u.voice = swVoice(language);
     speechSynthesis.speak(u);
     return true;
@@ -1804,9 +1824,10 @@ async function startSeries() {
 function nextStep() {
   cleanUp();
   if (state.explore) return swExplore({ ...state.explore, screen: 'vraag', fresh: true }); // explore (verkennen): a new question
-  const dueIndex = state.retry.findIndex((t) => t.dueAt <= state.step);
+  const full = fixedSeries() && state.newCount >= questionCount(); // no room left for a retry
+  const dueIndex = full ? -1 : state.retry.findIndex((t) => t.dueAt <= state.step);
   let item = null;
-  if (dueIndex >= 0) item = state.retry.splice(dueIndex, 1)[0].item;
+  if (dueIndex >= 0) { item = state.retry.splice(dueIndex, 1)[0].item; if (fixedSeries()) state.newCount++; }
   else if (state.newCount < questionCount()) {
     const id = SHOT && SHOT_ITEM && state.newCount === 0 ? SHOT_ITEM : state.repeat.shift();
     item = (id && EXERCISE.itemFromId(id)) || null;
@@ -1822,7 +1843,7 @@ function nextStep() {
       for (let i = 0; i < 12 && item && state.attempts.has(item.id); i++) item = EXERCISE.makeItem(skill, m.level, rnd, settings());
     }
     state.newCount++;
-  } else if (state.retry.length) item = state.retry.shift().item;
+  } else if (state.retry.length && !fixedSeries()) item = state.retry.shift().item;
   if (!item) return finish();
   showQuestion(item);
 }
@@ -1963,7 +1984,7 @@ async function handleAnswer(item, response, el) {
     if (correct) { state.correctStreak++; if (attempt === 1) state.firstTryCorrect++; }
     else {
       state.correctStreak = 0; state.wrongIds.push(item.id);
-      if (attempt <= MAX_RETRY) state.retry.push({ item, dueAt: state.step + RETRY_AFTER });
+      if (attempt <= retryMax()) state.retry.push({ item, dueAt: state.step + RETRY_AFTER });
     }
     messages = updateModel(item, correct, attempt === 1);
   }
@@ -1988,7 +2009,7 @@ async function handleAnswer(item, response, el) {
   }
   if (exploring) return;
   reportAnswer({ item: item.id, skills: [item.skill], correct: correct, score: assessment.score, response: response, expected: EXERCISE.correctAnswer(item), errorType: correct ? undefined : (assessment.errorType ?? 'andere'), hints: withHint ? 1 : undefined, ms: time });
-  sw.progress(state.step, state.step + Math.max(0, questionCount() - state.newCount) + state.retry.length);
+  sw.progress(state.step, state.step + Math.max(0, questionCount() - state.newCount) + (fixedSeries() ? 0 : state.retry.length));
   for (const m of EXERCISE.milestones ?? []) if (m.check(stats())) reportMilestone(m.id);
   save();
 }
@@ -2008,7 +2029,7 @@ function swReadExplanation(item, assessment) {
 }
 
 function stats() {
-  return { done: state.newCount >= questionCount() && !state.retry.length, model, correctStreak: state.correctStreak, firstTryCorrect: state.firstTryCorrect, count: questionCount(), wrongIds: state.wrongIds, settings: settings() };
+  return { done: state.newCount >= questionCount() && (fixedSeries() || !state.retry.length), model, correctStreak: state.correctStreak, firstTryCorrect: state.firstTryCorrect, count: questionCount(), wrongIds: state.wrongIds, settings: settings() };
 }
 
 // After the last answer, the stage no longer reacts, until the next question (not at the hint: the second chance still comes).
@@ -2068,7 +2089,7 @@ function swFeedbackBox(assessment, correct, messages, short, reserve = false) {
   f.innerHTML = `<p class="title">${assessment.title ?? (correct ? 'Juist!' : 'Nog niet')}</p>${short ? '' : `<div class="text">${assessment.explanation ?? ''}</div>`}${messages.map((m) => `<p class="level">${m}</p>`).join('')}`;
   if (short) return f;
   const b = document.createElement('button'); b.className = 'sw-button next'; b.type = 'button';
-  b.textContent = state.newCount >= questionCount() && !state.retry.length ? 'Afronden' : 'Volgende';
+  b.textContent = state.newCount >= questionCount() && (fixedSeries() || !state.retry.length) ? 'Afronden' : 'Volgende';
   if (reserve) { f.setAttribute('aria-hidden', 'true'); f.inert = true; } else b.addEventListener('click', nextStep);
   f.append(b); // right under the text of the feedback, not far away at the bottom right
   return f;
@@ -2084,13 +2105,23 @@ function showFeedback(assessment, correct, messages, short = false) {
   measureOverflow(false); // the letter size of the question stays
 }
 
+// An honest title for the end screen: praise only when the score earns it (Bouwgids: "Eerlijke feedbacktitels").
+function swEndTitle(score, max) {
+  const ratio = max ? score / max : 0;
+  if (score >= max) return 'Alles in één keer juist!';
+  if (ratio >= 0.8) return 'Goed gedaan!';
+  if (ratio >= 0.5) return 'Je bent op weg';
+  if (score > 0) return 'Nog even blijven oefenen';
+  return 'Dit lukte nog niet';
+}
+
 async function finish() {
   cleanUp();
   const max = questionCount();
   const score = Math.min(state.firstTryCorrect, max);
   for (const m of EXERCISE.milestones ?? []) if (m.check({ ...stats(), done: true })) reportMilestone(m.id);
   await save();
-  $('endTitle').textContent = classroom ? 'Reeks klaar!' : score === max ? 'Alles in één keer juist!' : 'Goed geoefend!';
+  $('endTitle').textContent = classroom ? 'Reeks klaar!' : swEndTitle(score, max);
   $('endScore').textContent = classroom ? '' : `${score} van de ${max} in één keer juist`;
   $('endText').innerHTML = EXERCISE.endText?.(stats()) ?? '';
   $('endLevels').innerHTML = N > 1 ? chosenSkills().map((s) => `<span class="sw-pill">${EXERCISE.skillLabel?.(s) ?? s}: niveau ${skillModel(s).level}${skillModel(s).mastered ? ' ★' : ''}</span>`).join('') : '';
