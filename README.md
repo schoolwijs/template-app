@@ -98,6 +98,55 @@ Heeft je app geen varianten?
 - Haal `variants` en de functie `variant` weg uit `index.html`. Dan gelden de velden van `EXERCISE` zelf.
 - Haal `cover-1000.svg` weg.
 
+### Stroom en finaliteit uit de klas
+
+In het secundair hangt de leerstof soms af van de stroom (A of B, in het 1ste en 2de jaar) of van de finaliteit (in het 3de tot 6de jaar). Schoolwijs kent die van de klas, in `sw.context.class`. Vraag ze dus niet aan de leerling. Zie `llms.txt` bij `sw.context`.
+
+Geef de app de instelling `stroom`, `finaliteit` of allebei, met de optie `klas` als eerste optie en als standaardwaarde:
+
+```json
+"settings": {
+  "stroom": {
+    "type": "choice",
+    "label": "Stroom",
+    "options": [
+      { "value": "klas", "label": "Zoals de klas" },
+      { "value": "a", "label": "A-stroom" },
+      { "value": "b", "label": "B-stroom" }
+    ],
+    "default": "klas"
+  },
+  "finaliteit": {
+    "type": "choice",
+    "label": "Finaliteit",
+    "options": [
+      { "value": "klas", "label": "Zoals de klas" },
+      { "value": "doorstroom", "label": "Doorstroom" },
+      { "value": "dubbel", "label": "Dubbele finaliteit" },
+      { "value": "arbeidsmarkt", "label": "Arbeidsmarkt" }
+    ],
+    "default": "klas"
+  }
+}
+```
+
+`check.mjs` van Schoolwijs aanvaardt `klas` als standaardwaarde. Zo kiest de leerkracht in de opdracht de klas of een eigen waarde, en blijft een eigen keuze altijd een eigen keuze, ook als ze gelijk is aan de waarde van de klas.
+
+De motor zet `klas` om in de waarde van de klas:
+
+| Instelling | Waarden | Waarde van de klas |
+| - | - | - |
+| `stroom` | `a`, `b` | `sw.context.class.stream` (`"A"` of `"B"`), in kleine letters |
+| `finaliteit` | `doorstroom`, `dubbel`, `arbeidsmarkt` | `sw.context.class.finality` |
+
+Zo gebruik je ze:
+
+- Zet de instelling in `sw-keys`. Zet in `EXERCISE.defaults` een echte waarde, zoals `stroom: 'a'` en `finaliteit: 'doorstroom'`. Dat is de waarde als de klas er geen heeft: een gast, `standalone`, een gemengde groep of een leerjaar zonder stroom of finaliteit (`null`). Een `klas` in `EXERCISE.defaults` meldt de motor als fout.
+- De app krijgt de omgezette waarde en ziet `klas` nooit. Lees ze in deel 3: `makeItem(skill, level, rnd, inst)` krijgt `inst.stroom` en `inst.finaliteit`, en `show` en `assess` krijgen ze in `settings`. Code zoals `settings.finaliteit === 'dubbel'` blijft dus werken.
+- Elke andere waarde is wat de leerkracht koos. De motor laat ze zoals ze is.
+- Heeft de app een keuze op het startscherm (`choices`), dan staat de waarde van de klas er al aan.
+- Test met `instelling.stroom=b` in de URL of met `--set stroom=b` van de checker. Dat wint van de klas. Met `instelling.stroom=klas` test je de omzetting.
+
 ### Componenten (`ui.`)
 
 Elke component werkt met de muis, met een vinger en met het toetsenbord. Een component met een knop Controleer toont die knop pas als het antwoord volledig is. Tot dan staat op die plaats een status die zegt wat nog ontbreekt, zoals "Nog 2 kaarten te leggen". De rij houdt de hoogte van de knop, zodat niets verspringt. `buttonIn` is de plaats van Controleer: standaard vlak onder de component, met `buttonIn: panel` in het paneel. `start` toont een eerder antwoord: geef bij de tweede kans `previous` mee.

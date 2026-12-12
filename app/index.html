@@ -946,7 +946,7 @@ function stub() {
   const report = (m, p) => { log.push({ m, p }); console.info('[standalone]', m, p ?? ''); };
   let n = 0, correct = 0;
   return {
-    context: { protocol: 1, app: { id: 'standalone', version: '0', title: document.title }, mode: 'standalone', variant: PARAMS.get('variant'), locale: 'nl-BE', learner: null, assignment: null, subject: null, settings: {}, preferences: { sound: true, reducedMotion: false, reading: 'default', readAloud: false } },
+    context: { protocol: 1, app: { id: 'standalone', version: '0', title: document.title }, mode: 'standalone', variant: PARAMS.get('variant'), locale: 'nl-BE', learner: null, assignment: null, class: null, subject: null, settings: {}, preferences: { sound: true, reducedMotion: false, reading: 'default', readAloud: false } },
     ready: () => report('ready'), progress: (d, t) => report('progress', { d, t }), exit: () => report('exit'),
     choose: async () => null, on: () => () => {},
     evidence: {
@@ -1585,7 +1585,22 @@ const ui = {
 
 // ---------- Series ----------
 const state = { step: 0, newCount: 0, retry: [], attempts: new Map(), firstTryCorrect: 0, newCorrect: 0, correctStreak: 0, wrongIds: [], history: [], current: null, shownAt: 0, awaiting: false, choice: null, repeat: [], hintFor: null, hint: null, phase: null, answers: 0 };
-const settings = () => ({ ...EXERCISE.defaults, ...(ctx.settings ?? {}), ...(state.choice ?? {}), ...SHOT_SET });
+// Stream (stroom) and finality (finaliteit): the settings 'stroom' ('a' or 'b') and 'finaliteit' ('doorstroom', 'dubbel' or 'arbeidsmarkt') have
+// the option 'klas' ("Zoals de klas") in the manifest, as the first option and as the default. The engine turns that value into the value of the
+// class (sw.context.class), as llms.txt advises. The app never sees 'klas'. Without a value in the class (a guest, standalone, a mixed group, a
+// grade without stream or finality), it takes EXERCISE.defaults, which must hold a real value. Any other value is what the teacher (leerkracht) chose.
+const SW_CLASS_SETTINGS = { stroom: (c) => c.stream?.toLowerCase(), finaliteit: (c) => c.finality };
+const swClassErrors = new Set();
+function swResolveClassSettings(values) {
+  for (const [key, valueOf] of Object.entries(SW_CLASS_SETTINGS)) {
+    if (values[key] !== 'klas') continue;
+    const fallback = EXERCISE.defaults?.[key];
+    values[key] = (ctx.class ? valueOf(ctx.class) : null) ?? (fallback === 'klas' ? undefined : fallback);
+    if (values[key] == null && !swClassErrors.has(key)) { swClassErrors.add(key); registerError(`EXERCISE.defaults.${key} moet een echte waarde zijn, niet 'klas'`); }
+  }
+  return values;
+}
+const settings = () => swResolveClassSettings({ ...EXERCISE.defaults, ...(ctx.settings ?? {}), ...(state.choice ?? {}), ...SHOT_SET });
 const questionCount = () => Math.max(1, Number(settings().aantal) || 8);
 
 // The phase is in data-phase on #practice and main.app, so an app can show something different per phase without :has() chains:
