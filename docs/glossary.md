@@ -55,6 +55,8 @@ Add a row for each new term. An app that starts from this template can keep this
 | beeld | `stage` | The part of the practice screen with the drawing or the scene. On the start screen it is `startPicture`. |
 | paneel | `panel` | The part of the practice screen with the question, the controls and the feedback |
 | indeling | `layout` | How the stage and the panel sit on the screen: `naast`, `gestapeld`, `podium` or `eigen` |
+| verdeling | `data-panel` | How wide the panel is next to the stage: `wide` or `narrow`. The engine decides it once for each question, and the hint and the feedback do not change it. |
+| reservering | `reserve` | The space that the engine keeps for the hint and the feedback, with invisible copies (`.is-reserve`, `.feedback-slot`). So the stage keeps its place and size during one question. `data-reserve="off"` means the engine gave it up for a question. |
 | component | `ui` | A control that the engine builds for an answer, such as `ui.choices` or `ui.sort` |
 | kaart (in een app) | `card` | A card that a learner sorts or fills in (`ui.sort`, `ui.fillIn`). It is not the loginkaart of the platform. |
 | bak | `bin` | A place where a learner puts the cards in `ui.sort` |

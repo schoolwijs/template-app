@@ -220,35 +220,66 @@ body { line-height: 1.45; }
 :is(.sw-button, .sw-tile, .sw-input, a, button, input, select, textarea, [tabindex]):focus-visible:not(.is-chosen) { outline: 2px solid var(--app-accent); outline-offset: 2px; }
 html:not([data-sw-keyboard]) :focus-visible:not(.is-chosen) { outline: none; }
 
+/* ---------- The stage keeps its place and size during one question (see "Layout"). The engine reserves space and keeps the controls
+   the same size. This CSS goes with the engine (part 4). ---------- */
+#practice .panel { --panel-gap: .6rem; gap: var(--panel-gap); }
+/* The feedback fades in, without a move: a move would change the size that the engine and the checker measure. */
+.feedback { animation-name: sw-fade; }
+@keyframes sw-fade { from { opacity: 0; } }
+/* The invisible copy of the hint (.is-reserve) and of the feedback (.feedback-reserve): it keeps the space. The real feedback comes
+   in the same .feedback-slot, over the copy. A rule of the app for .feedback that changes its size must also apply to .feedback-reserve. */
+.feedback-reserve { border-radius: var(--sw-radius-sm); padding: .7rem 1rem; display: flex; flex-direction: column; gap: .35rem; }
+.feedback-reserve .title { margin: 0; font: 900 1.15rem/1.2 var(--sw-font-display); font-family: var(--app-font-header); }
+.feedback-reserve .text p { margin: 0 0 .3rem; }
+.feedback-reserve .text p:last-child { margin: 0; }
+.feedback-reserve .level { margin: 0; font-weight: 700; }
+.is-reserve, .feedback-reserve { visibility: hidden; pointer-events: none; }
+#practice[data-reserve='off'] :is(.is-reserve, .feedback-reserve, .tray-ghost) { display: none; }
+.feedback-slot { display: grid; }
+.check-row + .feedback-slot { min-height: var(--check-height); }
+.feedback-slot > * { grid-area: 1 / 1; align-self: start; }
+/* ui.order: a slot is as high and as wide as a card in it, and the tray keeps the height it has with all the cards (an invisible copy
+   of the cards, in the same place). So the row does not change when the cards go to the slots. */
+.slot { min-height: calc(3.4rem + 4px); display: inline-grid; place-items: center; }
+.slot > *, .slot[data-widest]::before { grid-area: 1 / 1; }
+.slot[data-widest]::before { content: attr(data-widest); visibility: hidden; min-width: 3.2rem; padding: .4rem .8rem; border: 2px solid transparent; font: 800 1.25rem/1 var(--sw-font-display); font-family: var(--app-font-header); }
+.tray { display: grid; }
+.tray > * { grid-area: 1 / 1; }
+.tray-ghost { visibility: hidden; pointer-events: none; }
+
 /* ---------- Layout. The engine sets data-layout on main.app and #practice: naast (default), gestapeld, podium or eigen.
    Fixed for every layout: everything fits without scrolling, and the question, the answer, the feedback and Next show together.
    The buttons stay close to the work: Check under the controls (the status stays in its place until the answer is
    complete), Next in the feedback, under the text, and "Ik snap het" under the example. ---------- */
 .panel .next { margin-top: 0; align-self: flex-start; }
-.feedback .next { margin-top: .35rem; }
+.feedback .next, .feedback-reserve .next { margin-top: .35rem; }
 
-/* naast: stage on the left, panel on the right. Narrow: stage on top, panel below (with EXERCISE.questionOnTop, the question is at the top).
-   Wide: if the learner answers on the stage, the stage gets two thirds and the panel one third. If the controls are
-   in the panel, or the panel shows an example or feedback, each gets half. Own controls get .panel-wide. */
+/* The split between stage and panel is decided once per question (data-panel on #practice, set by the engine): wide if the
+   panel holds controls, an example, or an element with .panel-wide; narrow if the learner answers on the stage. The hint and
+   the feedback do not change it: the stage keeps its place and size during one question (vraag, juist, tip and feedback).
+   The engine also reserves the space of the hint and of the feedback in the panel (.is-reserve, .feedback-slot).
+
+   naast: stage on the left, panel on the right. Narrow: stage on top, panel below (with EXERCISE.questionOnTop, the question is at the top).
+   Wide: with a narrow panel, the stage gets two thirds and the panel one third. With a wide panel, each gets half. */
 @media (max-width: 799px) {
   #practice:where([data-layout='naast']) { grid-template-rows: minmax(0, 1fr) minmax(0, auto); }
 }
 @media (min-width: 800px) {
   #practice:where([data-layout='naast']) { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
-  #practice:where([data-layout='naast']):has(.panel :is(.choices-grid, .sw-tile, .answer, .tap, .connect, .sort, .slider, .stepper, .fill-in, input, textarea, select, .example, .feedback, .panel-wide)) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  #practice:where([data-layout='naast'][data-panel='wide']) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }
 
 /* gestapeld: the question over the full width at the top, the stage wide in the middle, and answer, feedback and button
    at the bottom (wide, side by side). The panel gets display: contents: its children join the grid of #practice,
-   by class: .question, .question-sub and .hint-box at the top; .feedback (with Next) and .example at the bottom middle, with
-   "Ik snap het" (.next) below; all the rest (the controls and Check) at the bottom left, one under the other. */
+   by class: .question, .question-sub and .hint-box at the top; .feedback-slot (the feedback with Next) and .example at the bottom
+   middle, with "Ik snap het" (.next) below; all the rest (the controls and Check) at the bottom left, one under the other.
+   The split of the bottom row (data-panel) does not change during the question. */
 @media (min-width: 800px) {
   #practice:where([data-layout='gestapeld']) {
-    grid-template-columns: [ctrl] minmax(0, 1fr) [explanation] minmax(0, auto) [button] auto [end];
+    grid-template-columns: [ctrl] minmax(0, 1fr) [explanation] minmax(0, 1.3fr) [button] auto [end];
     grid-template-rows: [question] auto [sub] auto [hint] auto [stage] minmax(0, 1fr) [bottom] auto;
     grid-auto-flow: row dense; gap: 0 .9rem;
   }
-  #practice:where([data-layout='gestapeld']):has(.panel > :is(.feedback, .example)) { grid-template-columns: [ctrl] minmax(0, 1fr) [explanation] minmax(0, 1.3fr) [button] auto [end]; }
   #practice:where([data-layout='gestapeld'])::before { content: ''; grid-row: question / bottom; grid-column: ctrl / end; pointer-events: none; }
   #practice:where([data-layout='gestapeld']) .panel { display: contents; overflow: visible; }
   #practice:where([data-layout='gestapeld']) .stage { grid-row: stage; grid-column: ctrl / end; margin-top: .55rem; }
@@ -256,10 +287,10 @@ html:not([data-sw-keyboard]) :focus-visible:not(.is-chosen) { outline: none; }
   #practice:where([data-layout='gestapeld']) .panel > .question { grid-row: question; grid-column: ctrl / end; margin: 0; }
   #practice:where([data-layout='gestapeld']) .panel > .question-sub { grid-row: sub; grid-column: ctrl / end; margin-top: .15rem; }
   #practice:where([data-layout='gestapeld']) .panel > .hint-box { grid-row: hint; grid-column: ctrl / end; margin-top: .4rem; }
-  #practice:where([data-layout='gestapeld']) .panel > .feedback { grid-column: explanation; grid-row-end: span 4; align-self: start; }
-  /* If the panel has no controls (they are on the stage), the left column is empty after the answer: then the
-     feedback gets the full width, so it stays low and the stage keeps its height */
-  #practice:where([data-layout='gestapeld']):not(:has(.panel > :not(.question, .question-sub, .hint-box, .feedback, .example, .next, .check-row))) .panel > .feedback { grid-column: ctrl / end; }
+  #practice:where([data-layout='gestapeld']) .panel > .feedback-slot { grid-column: explanation; grid-row-end: span 4; align-self: start; }
+  /* If the panel has no controls (they are on the stage), the left column stays empty: then the feedback gets the full
+     width, so it stays low and the stage keeps its height */
+  #practice:where([data-layout='gestapeld'][data-panel='narrow']) .panel > .feedback-slot { grid-column: ctrl / end; }
   #practice:where([data-layout='gestapeld']) .panel > .example { grid-column: ctrl / button; }
   #practice:where([data-layout='gestapeld']) .panel > .next { grid-column: ctrl / button; justify-self: start; }
 }
@@ -278,6 +309,22 @@ html:not([data-sw-keyboard]) :focus-visible:not(.is-chosen) { outline: none; }
   #practice:where([data-layout='gestapeld'], [data-layout='naast'][data-question-on-top]) .panel > .hint-box { grid-row: hint; margin-top: .35rem; }
   #practice:where([data-layout='gestapeld'], [data-layout='naast'][data-question-on-top]) .panel > .next { justify-self: start; }
 }
+/* Check and feedback share the space: after the answer, Check is not needed, and the feedback comes in its place. The feedback
+   slot (with the invisible copy of the feedback) goes up over the Check row. naast and podium: the panel is a column.
+   gestapeld and naast with questionOnTop on a narrow screen: the panel children are rows of the grid. gestapeld wide: the
+   feedback is next to the controls, so there is nothing to share, except with a narrow panel (no controls): then the Check
+   row and the feedback share the first row of the bottom. */
+#practice:where([data-layout='naast'], [data-layout='podium']):not([data-reserve='off'][data-phase='feedback']) .panel > .check-row + .feedback-slot { margin-top: calc(-1 * (var(--check-height) + var(--panel-gap))); }
+@media (max-width: 799px) {
+  #practice:where([data-layout='gestapeld'], [data-layout='naast'][data-question-on-top]):not([data-reserve='off'][data-phase='feedback']) .panel > .check-row + .feedback-slot { margin-top: calc(-1 * var(--check-height)); }
+}
+@media (min-width: 800px) {
+  #practice:where([data-layout='gestapeld'][data-panel='narrow']) .panel > :is(.check-row, .feedback-slot) { grid-row: bottom; }
+  #practice:where([data-layout='gestapeld'][data-panel='narrow']) .panel > .check-row { grid-column: ctrl; }
+}
+/* the feedback slot catches no click: Check under it stays usable */
+.feedback-slot { pointer-events: none; }
+.feedback-slot > .feedback { pointer-events: auto; }
 /* gestapeld: a window around the whole practice area, with --app-window (and --app-window-space) in block 2b */
 #practice:where([data-layout='gestapeld']) { background: var(--app-window); padding: var(--app-window-space); border-radius: var(--app-corner); }
 
@@ -291,7 +338,7 @@ html:not([data-sw-keyboard]) :focus-visible:not(.is-chosen) { outline: none; }
 main.app:where([data-layout='podium']) #start .picture { background: var(--app-scene); border-color: transparent; }
 @media (min-width: 800px) {
   #practice:where([data-layout='podium']) { grid-template-columns: minmax(0, 1fr) minmax(16rem, 32%); }
-  #practice:where([data-layout='podium']):has(.panel :is(.choices-grid, .sw-tile, .answer, .tap, .connect, .sort, .slider, .stepper, .fill-in, input, textarea, select, .example, .feedback, .panel-wide)) { grid-template-columns: minmax(0, 1fr) minmax(18rem, 44%); }
+  #practice:where([data-layout='podium'][data-panel='wide']) { grid-template-columns: minmax(0, 1fr) minmax(18rem, 44%); }
 }
 @media (max-width: 799px) {
   #practice:where([data-layout='podium']) { grid-template-rows: minmax(0, 1fr) minmax(0, auto); gap: .5rem; padding: .5rem; }
@@ -306,10 +353,12 @@ main.app:where([data-layout='podium']) #start .picture { background: var(--app-s
 .task svg { flex: none; width: 1.2em; height: 1.2em; color: var(--app-accent); }
 .stage .task + * { flex: 1 1 auto; min-height: 0; }
 
+/* The Check row has a fixed height, so the feedback can take its place after the answer (see "Check and feedback" in the layouts). */
+:root { --check-height: 3rem; }
 /* Check with a status. While the answer is not complete, there is no button (a dead button looked "broken"): in its
    place is the status, which says what is still missing ("Nog 2 te verbinden"). When the answer is complete, the
    button appears there, with the status (for example "2 aangetikt") next to it. The row keeps the height of the button: nothing jumps. */
-.check-row { display: flex; flex-flow: row wrap; justify-content: flex-start; align-items: center; gap: .3rem .6rem; min-height: 3rem; }
+.check-row { display: flex; flex-flow: row wrap; justify-content: flex-start; align-items: center; gap: .3rem .6rem; min-height: var(--check-height); }
 .check-row .sw-button { flex: none; }
 .check-row .sw-button:is(:disabled, [aria-disabled='true']) { display: none; }
 .check-row .status { flex: 0 1 auto; min-width: 0; margin: 0; text-align: left; color: var(--app-ink); font: 700 .92rem/1.25 var(--app-font); }
@@ -419,17 +468,19 @@ main.app:where([data-layout='podium']) #start .picture { background: var(--app-s
 
 /* reading preference dyslexia: more space between letters, words and lines */
 html[data-sw-reading='dyslexia'] body { letter-spacing: .03em; word-spacing: .14em; }
-/* after the answer, the task is not needed any more: more room for the result */
-#practice:has(.feedback) .stage > .task, #practice:has(.feedback) .check-row, #practice:has(.feedback) .hint-box, #practice:has(.feedback) .source-bin:empty { display: none; }
+/* after the answer, the task, Check, the hint and an empty tray are not needed any more. They stay in their place, but you do not
+   see them (visibility, not display): the stage keeps its place and size. */
+#practice:is([data-phase='juist'], [data-phase='feedback']) :is(.stage > .task, .check-row, .hint-box, .source-bin:empty) { visibility: hidden; }
+#practice[data-reserve='off'][data-phase='feedback'] :is(.stage > .task, .check-row, .hint-box, .source-bin:empty) { display: none; }
 /* more compact on small screens */
-@media (max-height: 640px) { .check-row { min-height: 2.75rem; } }
+@media (max-height: 640px) { :root { --check-height: 2.75rem; } }
 @media (max-width: 799px), (max-height: 640px) {
   .connect .column { gap: .35rem; }
   .connect .node { min-height: 2.4rem; padding: .25rem .6rem; font-size: 1rem; }
   .sort { gap: .45rem; }
   .sort .bin-content { min-height: 2.6rem; }
   .tap .piece, .stage .tap .piece { min-height: 2.5rem; padding: .25rem .6rem; font-size: 1.1rem; }
-  .stage .card { font-size: 1.2rem; min-height: 2.6rem; }
+  .stage .card { font-size: 1.2rem; min-height: 2.6rem; padding-inline: .6rem; }
   .sort .bin-title { font-size: 1rem; }
   .task { font-size: .92rem; }
   .fill-sentence { font-size: 1.15rem; line-height: 2.2; }
@@ -437,7 +488,7 @@ html[data-sw-reading='dyslexia'] body { letter-spacing: .03em; word-spacing: .14
   .slider-readout { font-size: 1.25rem; }
   .stepper .step-button { width: 2.8rem; height: 2.8rem; }
 }
-html[data-sw-reading='dyslexia'] .question, html[data-sw-reading='dyslexia'] .feedback, html[data-sw-reading='dyslexia'] .example { line-height: 1.55; }
+html[data-sw-reading='dyslexia'] :is(.question, .feedback, .feedback-reserve, .example) { line-height: 1.55; }
 /* Phone: the title (eyebrow) makes room for skill · level, which is otherwise cut off. The start screen is more compact
    (two choice groups and Start fit, also with large letters), and after the answer and at the second chance, the explanation
    under the question makes room for the feedback and the hint. With ui.sort({ rows: true }), the bins are one under the other: the name
@@ -445,9 +496,9 @@ html[data-sw-reading='dyslexia'] .question, html[data-sw-reading='dyslexia'] .fe
 @media (max-width: 599px) {
   .header .sw-eyebrow { display: none; }
   .header .right { flex: 1 1 auto; justify-content: space-between; }
+  #practice[data-reserve='off']:is([data-phase='tip'], [data-phase='feedback']) .panel .question-sub { display: none; }
   #start .sw-tile { min-height: 2.75rem; padding: .3rem .8rem; font-size: 1rem; }
   #start .picture { max-height: 22vh; }
-  #practice:has(.feedback) .panel .question-sub, #practice[data-phase='tip'] .panel .question-sub { display: none; }
   .hint-box { padding: .35rem .65rem; line-height: 1.3; }
   .sort.is-rows .bins { grid-template-columns: minmax(0, 1fr); gap: .4rem; }
   .sort.is-rows .bin { flex-direction: row; align-items: center; padding: .3rem .45rem; }
@@ -726,6 +777,8 @@ const EXERCISE = {
    - first attempt correct → short ✓ Juist!, and after 1 s it continues by itself (not in the classroom; EXERCISE.afterCorrect/verdict.read: the explanation,
      always ('read') or the first 2 times per skill and level ('first'))
    - first attempt wrong and the app has a hint → first the hint and a second chance, only then the explanation
+   - the stage keeps its place and size during one question: the engine decides the split of stage and panel (data-panel) and
+     reserves the space of the hint and the feedback (swReserveSpace); it fits the letters once for that heaviest state
    - a wrong item comes back after 3 other questions (max 2×) and at the front of the next session
    - first apart, then mixed: a new skill gets a block until the learner can do it apart
      (level 2); then the skills mix, weakest first, never the same one 3× in a row
@@ -797,6 +850,9 @@ function swTooBig() {
   // so small that a graph or grid is unusable: less than 28 % of the height counts as "does not fit".
   const stage = screen.querySelector('.stage');
   if (stage && (W < 800 || $('practice').dataset.layout === 'gestapeld') && stage.getBoundingClientRect().height < 0.28 * H) return true;
+  // The panel (a card with the question, the controls and the feedback) holds all its content, also the reserved space.
+  const panel = screen.querySelector('.panel');
+  if (panel && getComputedStyle(panel).display !== 'contents' && panel.scrollHeight > panel.clientHeight) return true;
   // The start screen: the content of the card (up to and including Start) must fit inside its inner edge, not against the edge.
   const start = screen.querySelector('#start .explanation');
   if (start && start.scrollHeight > start.clientHeight + T) return true;
@@ -804,7 +860,8 @@ function swTooBig() {
   const clipCache = new Map();
   const clips = (a) => { if (!clipCache.has(a)) { const st = getComputedStyle(a); clipCache.set(a, st.display !== 'contents' && /hidden|clip|auto|scroll/.test(st.overflow + st.overflowX + st.overflowY)); } return clipCache.get(a); };
   const outside = (r, q) => r.bottom > q.bottom + T || r.right > q.right + T || r.top < q.top - T || r.left < q.left - T;
-  const isVisible = (el) => { const st = getComputedStyle(el); return st.visibility !== 'hidden' && st.display !== 'none' && Number(st.opacity) !== 0; };
+  // The reserved space (.is-reserve) is hidden, but it is part of the heaviest state of the question: it counts too.
+  const isVisible = (el) => { const st = getComputedStyle(el); return (st.visibility !== 'hidden' || el.closest('.is-reserve, .feedback-slot')) && st.display !== 'none' && Number(st.opacity) !== 0; };
   const DRAGGABLE = '.card, .bin, .slot, .fill-slot, .fill-card, .draggable, .target';
   for (const el of screen.querySelectorAll(`button, input, select, textarea, h1, h2, h3, p, li, label, .feedback, [role=button], ${DRAGGABLE}`)) {
     const r = el.getBoundingClientRect();
@@ -821,7 +878,7 @@ function swTooBig() {
     const r = el.getBoundingClientRect();
     if (!r.width || !r.height || el.ownerSVGElement || el.closest('.sr-only') || !isVisible(el)) continue;
     const st = getComputedStyle(el);
-    if (st.position === 'absolute' || st.position === 'fixed' || st.transform !== 'none') continue;
+    if (st.position === 'absolute' || st.position === 'fixed' || st.transform !== 'none' || el.closest('.is-reserve, .feedback-reserve')) continue;
     tappable.push([el, r]);
     let c = el.parentElement;
     while (c && c !== html && /^(inline|contents)$/.test(getComputedStyle(c).display)) c = c.parentElement;
@@ -838,11 +895,15 @@ function swTooBig() {
 // the normal size to 0.9×; on the classroom screen (1.5×, with any reading preference) to 1.35×. again: start from the beginning.
 // Otherwise only smaller (after a drawing that is ready later).
 const SW_LETTERS = { large: [125, 100], dyslexia: [100, 90] }, SW_CLASSROOM = [150, 135];
+// The fitIn calls of the stage. At each letter size, they fit again first (and at once): so the result does not depend on the
+// size that came before it, and the letter size is the same for each screen of one question.
+const swFitters = new Set();
+function swSettledTooBig() { for (const fit of swFitters) fit(); return swTooBig(); }
 function swFitLetters(restart = true) {
   const [from, to] = matchMedia('(min-width: 1600px) and (min-height: 800px)').matches ? SW_CLASSROOM : SW_LETTERS[html.dataset.swReading] ?? [];
   if (!from) { html.style.removeProperty('font-size'); return; }
   if (restart) html.style.removeProperty('font-size');
-  for (let p = (parseInt(html.style.fontSize, 10) || from) - 5; p >= to && swTooBig(); p -= 5) html.style.fontSize = `${p}%`;
+  for (let p = (parseInt(html.style.fontSize, 10) || from) - 5; p >= to && swSettledTooBig(); p -= 5) html.style.fontSize = `${p}%`;
 }
 // Own fonts (for example OFL fonts in vendor/ or fonts/) load only when text uses them, so sometimes after the first
 // measurement. The engine loads them at the start and waits at most 1.5 s for them (document.fonts.ready). If more
@@ -852,9 +913,22 @@ async function swWaitForFonts() {
   const pending = [...document.fonts].slice(0, 40).map((f) => (f.status === 'unloaded' ? f.load() : f.loaded).catch(() => {}));
   await Promise.race([Promise.all([...pending, document.fonts.ready]), new Promise((ok) => setTimeout(ok, 1500))]);
 }
-document.fonts?.addEventListener('loadingdone', () => { if (document.querySelector('.screen:not([hidden])')) measureOverflow(); });
-function measureOverflow() {
-  swFitLetters();
+// A font that arrives late does not change the letter size of a question that is already answered or in its second chance.
+document.fonts?.addEventListener('loadingdone', () => { if (document.querySelector('.screen:not([hidden])')) measureOverflow(!['tip', 'juist', 'feedback'].includes(document.getElementById('practice').dataset.phase)); });
+// restart: false keeps the letter size of the question and only makes it smaller if needed (after the answer).
+// The reserved space (data-reserve) is part of the fit. If the question does not fit with it, even with the smallest letters
+// that the reading preference allows, the engine gives the reserve up for this question (data-reserve="off"): the stage then
+// changes when the feedback comes, as it did before, and the checker reports that as a warning on a narrow screen.
+let swFitSize = '';
+function measureOverflow(restart = true) {
+  const practice = $('practice');
+  swFitSize = `${innerWidth}×${innerHeight}`;
+  if (restart) delete practice.dataset.reserve;
+  swFitLetters(restart);
+  if (!practice.hidden && practice.dataset.reserve !== 'off' && practice.querySelector('.feedback-slot') && swSettledTooBig()) {
+    practice.dataset.reserve = 'off';
+    swFitLetters(restart);
+  }
   const measure = () => {
     const over = html.scrollHeight > innerHeight + 2 || html.scrollWidth > innerWidth + 2;
     html.dataset.swOverflow = String(over);
@@ -862,7 +936,8 @@ function measureOverflow() {
   measure();
   requestAnimationFrame(() => { swFitLetters(false); measure(); });
 }
-addEventListener('resize', measureOverflow);
+// A resize event with the size of the last fit (some browsers send one after the start) changes nothing.
+addEventListener('resize', () => { if (swFitSize !== `${innerWidth}×${innerHeight}`) measureOverflow(); });
 
 function makeRnd(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 // test modes: always the same questions (12345), or other ones with &toeval=<number> (mixed, so toeval 7 and 8 really differ)
@@ -1158,7 +1233,9 @@ const ui = {
   // start = an earlier order (second chance, example). buttonIn: where Check goes (default under the cards).
   order(el, cards, done, { start = [], buttonIn, buttonText = 'Controleer', readOnly = false } = {}) {
     const w = document.createElement('div'); w.className = 'answer';
-    w.innerHTML = `<div class="slots">${cards.map((_, i) => `<div class="slot target" tabindex="0" aria-label="Plaats ${i + 1}"></div>`).join('')}</div><div class="cards target source-bin" tabindex="0" aria-label="Kaarten">${cards.map((k) => `<div class="card draggable" tabindex="0" role="button">${k}</div>`).join('')}</div>`;
+    // data-widest: the longest card. Each slot is as wide as that card, so a card in a slot does not make the row wider or higher.
+    const widest = swStrip([...cards].sort((a, b) => swPlain(String(b)).length - swPlain(String(a)).length)[0] ?? '');
+    w.innerHTML = `<div class="slots">${cards.map((_, i) => `<div class="slot target" tabindex="0" aria-label="Plaats ${i + 1}" data-widest="${widest}"></div>`).join('')}</div><div class="tray"><div class="cards target source-bin" tabindex="0" aria-label="Kaarten">${cards.map((k) => `<div class="card draggable" tabindex="0" role="button">${k}</div>`).join('')}</div><div class="cards tray-ghost" aria-hidden="true">${cards.map((k) => `<div class="card">${k}</div>`).join('')}</div></div>`;
     el.append(w);
     const slots = [...w.querySelectorAll('.slot')];
     const { button, status } = readOnly ? swNoButton : swCheckButton(buttonIn ?? w, buttonText);
@@ -1479,7 +1556,8 @@ const ui = {
     // changes only style, and the observer does not follow that: so it is not a loop.
     const mo = new MutationObserver(later);
     mo.observe(el, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'class'] });
-    cleanups.push(() => { ro.disconnect(); mo.disconnect(); cancelAnimationFrame(scheduled); });
+    swFitters.add(fit);
+    cleanups.push(() => { ro.disconnect(); mo.disconnect(); cancelAnimationFrame(scheduled); swFitters.delete(fit); });
     fit();
     return { fit: refit };
   },
@@ -1602,6 +1680,7 @@ function showExample(skill, level) {
   if (!state.explore) swOfferExplore(skill, level, 'voorbeeld');
   swSetLayout(skill);
   swPhase('voorbeeld');
+  $('practice').dataset.panel = 'wide'; // the example has its own split: the text needs room
   setPills(skill, level);
   $('stage').classList.remove('is-locked');
   $('stage').innerHTML = v.stage ?? '';
@@ -1644,14 +1723,54 @@ function showQuestion(item, hint = null, previous = hint ? state.previousRespons
   stage.replaceChildren(); panel.replaceChildren();
   setPills(item.skill, item.level ?? skillModel(item.skill).level);
   EXERCISE.show(item, { stage, panel, ui, answer: (r, el) => handleAnswer(item, r, el), settings: settings(), classroom, cleanup: (f) => cleanups.push(f), hint, previous, shot: SHOT, calm: swCalm() });
-  if (hint) {
-    const t = document.createElement('p'); t.className = 'hint-box'; t.innerHTML = `<strong>Nog niet. Tip:</strong> ${hint}`;
-    const anchor = panel.querySelector('.question-sub') ?? panel.querySelector('.question');
-    if (anchor) anchor.after(t); else panel.prepend(t);
-  }
+  if (hint) swHintBox(hint);
+  swReserveSpace(item, hint);
   state.shownAt = performance.now();
   if ('swKeyboard' in html.dataset) swFocusControl(); // with the keyboard: straight to the controls
-  measureOverflow();
+  measureOverflow(!hint && previous == null); // the same question again (the second chance) keeps the letter size
+}
+
+// A hint box under the question, or under its explanation. reserve: an invisible box that only keeps the space.
+function swHintBox(hint, reserve = false) {
+  const t = document.createElement('p'); t.className = 'hint-box'; t.innerHTML = `<strong>Nog niet. Tip:</strong> ${hint}`;
+  if (reserve) { t.classList.add('is-reserve'); t.setAttribute('aria-hidden', 'true'); t.inert = true; }
+  const panel = $('panel'), anchor = panel.querySelector('.question-sub') ?? panel.querySelector('.question');
+  if (anchor) anchor.after(t); else panel.prepend(t);
+}
+
+// The messages that the model would give for a first answer (a new level, mastery): the feedback shows them under its text.
+function swPredictMessages(item, correct) {
+  const m = skillModel(item.skill), backup = structuredClone(m);
+  try { return updateModel(item, correct, true); } finally { for (const k of Object.keys(m)) delete m[k]; Object.assign(m, backup); }
+}
+// The stage (beeld) keeps its place and size during one question: vraag, juist, tip (the second chance, tweede kans) and feedback.
+// The engine decides this once, when the question shows:
+// - The split between the stage and the panel (paneel), in data-panel: 'wide' if the panel holds controls or an element with
+//   .panel-wide, otherwise 'narrow': the learner (leerling) answers on the stage. The hint (tip) and the feedback do not change it.
+// - The space for what comes after the answer: an invisible hint box (if the item has a hint) and an invisible feedback in
+//   .feedback-slot, at the place of the real feedback. Both come from the app itself: assess(item, wrongAnswer(item)), and for a
+//   correct answer with an explanation assess(item, correctAnswer(item)). The real feedback comes in the same slot.
+//   So the layout, and with it the letter size, is that of the heaviest state of the question.
+const SW_PANEL_WIDE = '.choices-grid, .sw-tile, .answer, .tap, .connect, .sort, .slider, .stepper, .fill-in, input, textarea, select, .panel-wide';
+function swReserveSpace(item, hint) {
+  const panel = $('panel');
+  $('practice').dataset.panel = panel.querySelector(SW_PANEL_WIDE) ? 'wide' : 'narrow';
+  let assessment = null, tip = null;
+  try {
+    const wrong = EXERCISE.wrongAnswer(item);
+    assessment = EXERCISE.assess(item, wrong);
+    tip = assessment.hint ?? EXERCISE.hint?.(item, wrong, assessment) ?? null;
+  } catch { /* the answer itself reports an error of the app */ }
+  if (!assessment) return;
+  if (tip && !hint) swHintBox(tip, true);
+  const slot = document.createElement('div'); slot.className = 'feedback-slot';
+  slot.append(swFeedbackBox(assessment, false, hint || tip || state.explore ? [] : swPredictMessages(item, false), false, true));
+  // A correct answer with an explanation (EXERCISE.afterCorrect, verdict.read, or the classroom) can be heavier than the feedback for a mistake.
+  try {
+    const right = EXERCISE.assess(item, EXERCISE.correctAnswer(item)), l = right.read ?? EXERCISE.afterCorrect;
+    if (classroom || l === true || l === 'read' || (l === 'first' && (skillModel(item.skill).explainedCorrect?.[item.level ?? skillModel(item.skill).level] ?? 0) < SW_FIRST)) slot.append(swFeedbackBox(right, true, swPredictMessages(item, true), false, true));
+  } catch { /* the answer itself reports an error of the app */ }
+  panel.append(slot);
 }
 
 // The response and the correct answer go as text to Schoolwijs: the overview of the teacher shows them. An object
@@ -1700,7 +1819,7 @@ async function handleAnswer(item, response, el) {
     swLock($('stage'));
     showFeedback(assessment, correct, messages, advance);
     try { EXERCISE.afterAnswer?.(item, response, assessment, { stage: $('stage'), panel: $('panel'), ui, correct, el, classroom, withHint }); } catch (e) { registerError(e.message); }
-    measureOverflow();
+    measureOverflow(false);
     if (advance) swAdvance(messages.length ? SW_WAIT_MESSAGE : SW_WAIT_CORRECT);
   }
   if (exploring) return;
@@ -1749,14 +1868,14 @@ function swSecondChance(item, response, hint, assessment) {
   try { EXERCISE.afterHint?.(item, response, assessment, { stage, panel, ui, classroom, hint, previous: response }); } catch (e) { registerError(e.message); }
   stage.classList.remove('is-locked'); // the second chance must be usable
   if (withKeyboard) swFocusControl();
-  measureOverflow();
+  measureOverflow(false);
 }
 // With the keyboard: the focus goes to the first control of the question (if it is not there yet).
 function swFocusControl() {
   const practice = $('practice');
   if (practice.contains(document.activeElement)) return;
   const el = [...practice.querySelectorAll('button, input, select, textarea, [tabindex]')]
-    .find((x) => !x.disabled && x.tabIndex >= 0 && !x.classList.contains('read-aloud') && !x.closest('[hidden], .is-read-only') && x.getClientRects().length);
+    .find((x) => !x.disabled && x.tabIndex >= 0 && !x.classList.contains('read-aloud') && !x.closest('[hidden], [inert], .is-read-only') && x.getClientRects().length);
   el?.focus({ preventScroll: true });
 }
 
@@ -1778,20 +1897,27 @@ function swAdvance(ms) {
   if (!SHOT) t = setTimeout(go, ms);
   cleanups.push(stop);
 }
+// The markup of the feedback (also of the invisible copy that reserves the space): the title, the explanation, the messages and Next.
+function swFeedbackBox(assessment, correct, messages, short, reserve = false) {
+  const f = document.createElement('div');
+  f.className = reserve ? 'feedback-reserve is-final is-wrong' : `feedback is-final ${correct ? 'is-good' : 'is-wrong'}${short ? ' is-short' : ''}`;
+  f.innerHTML = `<p class="title">${assessment.title ?? (correct ? 'Juist!' : 'Nog niet')}</p>${short ? '' : `<div class="text">${assessment.explanation ?? ''}</div>`}${messages.map((m) => `<p class="level">${m}</p>`).join('')}`;
+  if (short) return f;
+  const b = document.createElement('button'); b.className = 'sw-button next'; b.type = 'button';
+  b.textContent = state.newCount >= questionCount() && (fixedSeries() || !state.retry.length) ? 'Afronden' : 'Volgende';
+  if (reserve) { f.setAttribute('aria-hidden', 'true'); f.inert = true; } else b.addEventListener('click', nextStep);
+  f.append(b); // right under the text of the feedback, not far away at the bottom right
+  return f;
+}
 // short: correct at the first attempt, and the engine continues by itself: only the title ("Juist!") and a new level, without button.
+// The feedback comes in .feedback-slot, over the invisible copy that keeps the space of the question.
 function showFeedback(assessment, correct, messages, short = false) {
   swPhase(short ? 'juist' : 'feedback');
   const p = $('panel');
-  const f = document.createElement('div');
-  f.className = `feedback is-final ${correct ? 'is-good' : 'is-wrong'}${short ? ' is-short' : ''}`;
-  f.innerHTML = `<p class="title">${assessment.title ?? (correct ? 'Juist!' : 'Nog niet')}</p>${short ? '' : `<div class="text">${assessment.explanation ?? ''}</div>`}${messages.map((m) => `<p class="level">${m}</p>`).join('')}`;
-  p.append(f);
-  if (short) { measureOverflow(); return; }
-  const b = document.createElement('button'); b.className = 'sw-button next'; b.type = 'button';
-  b.textContent = state.newCount >= questionCount() && (fixedSeries() || !state.retry.length) ? 'Afronden' : 'Volgende';
-  b.addEventListener('click', nextStep); f.append(b); // right under the text of the feedback, not far away at the bottom right
-  b.focus({ preventScroll: true });
-  measureOverflow();
+  const f = swFeedbackBox(assessment, correct, messages, short);
+  (p.querySelector(':scope > .feedback-slot') ?? p).append(f);
+  f.querySelector('.next')?.focus({ preventScroll: true });
+  measureOverflow(false); // the letter size of the question stays
 }
 
 async function finish() {

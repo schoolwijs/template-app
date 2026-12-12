@@ -30,6 +30,10 @@ Dynamisch (headless Chrome, uit te schakelen met --statisch):
     andere bedekt, geen JS- of consolefouten; per lay-out (data-layout): gestapeld = beeld ≥ 28 % van de
     hoogte, podium = beeld en paneel overlappen niet; geen groot leeg vlak in #practice (een lege wand van ≥ 25 %
     van de breedte en ≥ 50 % van de hoogte, of ≥ 40 % van het vlak)
+  - het beeld (#stage) blijft tijdens één vraag op dezelfde plaats en even groot, en de letters blijven even groot: vraag, juist,
+    tweede kans en uitleg van dezelfde opgave hebben dezelfde plaats, grootte en letters (meer dan 2 px verschil of andere
+    letters = fout; het voorbeeld telt niet mee). Op een smal scherm (< 800 px) is het een waarschuwing als de motor de reservering voor die vraag
+    opgaf (data-reserve="off"), want dan past de feedback anders niet
   - ?scherm=automatisch: de hele reeks automatisch spelen; complete precies één keer
   - schermafdrukken van ?scherm=feedback op alle formaten in <vakmap>/.check/
   - <vakmap>/screenshot.png = feedback op 1366×550 (voor de notitie)
@@ -331,6 +335,9 @@ function checkDynamic(app, m, r, options, variant = null, first = true) {
     const probs = x.problems ?? [];
     for (const pr of probs.slice(0, shown)) r.error(`${kind}: ${pr}`);
     if (probs.length > shown) r.error(`${kind}: … en nog ${probs.length - shown} probleem/problemen (alle: --alle)`);
+    const warns = x.warnings ?? [];
+    for (const w of warns.slice(0, shown)) r.warn(`${kind}: ${w}`);
+    if (warns.length > shown) r.warn(`${kind}: … en nog ${warns.length - shown} waarschuwing(en) (alle: --alle)`);
     return probs.length;
   };
   // The app shows the skills of its own manifest: Schoolwijs refuses an answer for another skill.
