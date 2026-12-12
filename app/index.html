@@ -990,7 +990,11 @@ const reducedMotionOn = () => html.dataset.swReducedMotion === 'true' || matchMe
 
 // ---------- Evidence (leerbewijs; checks keys against sw-keys) ----------
 function checkKey(kind, k) { if (!KEYS[kind].includes(k)) registerError(`Onbekende ${kind}-sleutel: ${k}`); }
-const clip = (s) => String(s ?? '').replace(/<[^>]*>/g, '').slice(0, 200);
+// The text of a response without its HTML tags. Only a real tag goes (<b>, </span>, <br/>): "1 < 27 < 32" and "a<b and c>d" keep their signs.
+// A tag with one letter has no attributes, so that "i<j and j>k" stays as it is.
+const SW_TAG = /<\/?(?:[biqpsu]\s*\/?|(?:abbr|bdi|bdo|big|blockquote|br|caption|cite|code|col|colgroup|dd|del|div|dl|dt|em|figcaption|figure|font|h[1-6]|hr|img|ins|kbd|label|li|mark|ol|pre|samp|small|span|strike|strong|sub|sup|table|tbody|td|tfoot|th|thead|tr|tt|ul|var|wbr|svg|g|path|circle|ellipse|line|polygon|polyline|rect|text|tspan|use|defs|math|mi|mn|mo|mrow|msup|msub|mfrac|msqrt|mroot|mtext)(?:\s[^<>]*)?\/?)>/gi;
+const swStripTags = (s) => String(s ?? '').replace(SW_TAG, '');
+const clip = (s) => swStripTags(s).slice(0, 200);
 async function reportAnswer(a) {
   (a.skills ?? []).forEach((k) => checkKey('skills', k));
   if (a.errorType) checkKey('errorTypes', a.errorType);
@@ -2014,7 +2018,7 @@ if (PARAMS.get('verken') === '1') window.__swExplore = swExplore;
 // only to a teacher who tries the app, shows the choice settings itself, and ignores the evidence after the
 // first choice. While exploring, the engine does not offer again: the bar keeps the choice of the teacher.
 const SW_SCREENS = [['voorbeeld', 'Voorbeeld'], ['vraag', 'Vraag'], ['tip', 'Tip'], ['uitleg', 'Uitleg'], ['juist', 'Juist']];
-const swClip = (t) => { const x = String(t).replace(/<[^>]*>/g, '').trim(); return x.length > 40 ? `${x.slice(0, 39)}…` : x; };
+const swClip = (t) => { const x = swStripTags(t).trim(); return x.length > 40 ? `${x.slice(0, 39)}…` : x; };
 let swOffered = '';
 function swOfferExplore(skill, level, screen) {
   if (!sw.explore?.offer) return;
