@@ -26,8 +26,10 @@
 //     do not overlap; naast and other layouts: no extra rules
 // Then ?scherm=automatisch (the whole series) and screenshots.
 // Matrix: every skill (vaardigheid) × level × voorbeeld|vraag|juist|feedback (second chance)|uitleg (from data-sw-matrix of the engine),
-// loaded once and measured on the 5 devices by changing the viewport (like turning an iPad).
+// each screen loaded on each of the 5 devices (the engine fits the letters when the question shows, as a learner sees it).
 // Items (--items): each item as vraag, juist, feedback and uitleg, in the same way.
+// In the matrix, the stage (#stage: x, y, width, height) and the root font size must stay the same between vraag, juist, feedback
+// (the second chance) and uitleg of one question: more than 2 px or any other root font size is a problem. voorbeeld is not compared.
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -235,8 +237,14 @@ const MEASURE = `(() => {
     const where = (my < 0.34 ? 'boven' : my > 0.66 ? 'onder' : 'midden') + (mx < 0.34 ? ' links' : mx > 0.66 ? ' rechts' : '');
     layoutErrors.push('groot leeg vlak in #practice, ' + where + ': ' + w.px[0] + '×' + w.px[1] + ' px (' + Math.round(100 * w.widthShare) + ' % van de breedte, ' + Math.round(100 * w.heightShare) + ' % van de hoogte). Zet de vraag dichter bij het werk, of laat het beeld die plaats gebruiken');
   }
+  // The box of the stage and the root font size: the matrix compares them between the screens of one question.
+  const stageEl = document.getElementById('stage');
+  const stageBox = practice && !practice.hidden && stageEl && visible(stageEl)
+    ? (() => { const r = stageEl.getBoundingClientRect(); const n = (v) => Math.round(v * 10) / 10; return { x: n(r.left), y: n(r.top), w: n(r.width), h: n(r.height) }; })()
+    : null;
   const answer = (window.__swLog || []).find((x) => x.m === 'answer');
   return {
+    stageBox, rootFont: parseFloat(getComputedStyle(d).fontSize), reserve: practice && !practice.hidden ? practice.dataset.reserve || null : null,
     ready: d.dataset.swShotReady === '1',
     errors: Number(d.dataset.swErrors || 0),
     errorList: d.dataset.swErrorList || '',
@@ -492,17 +500,35 @@ async function remeasure(p, w, h) {
   try { return await p.remeasure(w, h); } catch { return null; }
 }
 
+// The stage must keep its place, its size and the root font size during one question: vraag, juist, feedback (the second
+// chance, with a hint) and uitleg. The reference is vraag. A difference of more than 2 px, or any change of the root font size, is
+// a problem. If the engine gave up the reserved space for the question (data-reserve="off": with it, the feedback does not fit),
+// the stage changes on a narrow screen (< 800 px) are a warning: keeping the stage would make the feedback not fit.
+const STAGE_TOLERANCE = 2;
+function compareStage(reference, m, width) {
+  const problems = [], warnings = [];
+  if (!reference?.stageBox || !m?.stageBox) return { problems, warnings };
+  const a = reference.stageBox, b = m.stageBox;
+  const differences = [['x', 'x'], ['y', 'y'], ['w', 'breedte'], ['h', 'hoogte']].filter(([k]) => Math.abs(a[k] - b[k]) > STAGE_TOLERANCE);
+  const gaveUp = width < 800 && (reference.reserve === 'off' || m.reserve === 'off');
+  const result = gaveUp ? warnings : problems;
+  if (differences.length) result.push({ stage: differences.map(([k, name]) => `${name} ${Math.round(a[k])} → ${Math.round(b[k])}`).join(', ') });
+  if (Math.abs((reference.rootFont || 0) - (m.rootFont || 0)) > 0.01) result.push({ font: `${Math.round(reference.rootFont * 100) / 100} px → ${Math.round(m.rootFont * 100) / 100} px` });
+  return { problems, warnings };
+}
+
 // One skill × level (or one item): the screens one after the other, each freshly loaded, measured on the 5 devices.
 async function measureGroup(fresh, basis, { label, params, shots }) {
-  const out = { combinations: 0, measurements: 0, problems: [], aborted: false };
+  const out = { combinations: 0, measurements: 0, problems: [], warnings: [], aborted: false };
   const [w0, h0] = DEVICES[1];
   let hint = false;
+  const questions = new Map(); // per device: the measurement of vraag
   for (const shot of shots) {
     if (Date.now() - START > BUDGET) { out.aborted = true; break; }
     if (shot === 'uitleg' && !hint) continue; // only if there was a hint: then the uitleg is a separate screen
     const q = withExtra(`scherm=${shot}&${params}`);
     let where = `${shot} ${label}`;
-    const problems = [];
+    const problems = [], warnings = [];
     let item = null;
     try {
       const p = await fresh();
@@ -513,13 +539,22 @@ async function measureGroup(fresh, basis, { label, params, shots }) {
       if (!first.ready) { problems.push(`${where}: niet klaar`); continue; }
       if (first.errors || first.consoleErrors.length) problems.push(`${where}: JS-fouten ${[first.errorList, ...first.consoleErrors].filter(Boolean).join(' | ')}`);
       for (const [w, h, name] of DEVICES) {
-        const m = await remeasure(p, w, h);
+        // Each device gets its own page load: the engine fits the letters when the question shows, and keeps that size for the
+        // answer. A page that turned from another size fits them again on each screen, which a learner never sees.
+        const m = w === w0 && h === h0 ? first : await visit(await fresh(), basis, q, w, h, { settle: 60 });
+        if (!m.ready) { problems.push(`${where} @ ${name}: niet klaar`); continue; }
         out.measurements++;
-        if (!m) continue;
         if (m.overflowY > 2 || m.overflowX > 2) problems.push(`${where} @ ${name}: overloop ${m.overflowX}×${m.overflowY} px`);
         if (m.width > w + 1) problems.push(`${where} @ ${name}: inhoud te breed, de pagina wordt ${m.width} px i.p.v. ${w} px (gsm zoomt uit)`);
         for (const g of m.clipped) problems.push(`${where} @ ${name}: ${g}`);
         for (const g of [...(m.covered || []), ...(m.layoutErrors || [])]) problems.push(`${where} @ ${name}: ${g}`);
+        if (shot === 'vraag') questions.set(name, m);
+        else if (shot !== 'voorbeeld') {
+          const c = compareStage(questions.get(name), m, w);
+          const from = `vraag en ${shot === 'feedback' && hint ? 'tweede kans' : shot}`;
+          for (const x of c.problems) problems.push(`${where} @ ${name}: ${x.stage ? `Het beeld verspringt tussen ${from} (${x.stage} px)` : `De letters worden groter of kleiner tussen ${from} (${x.font})`}`);
+          for (const x of c.warnings) warnings.push(`${where} @ ${name}: ${x.stage ? `Het beeld verspringt tussen ${from} (${x.stage} px)` : `De letters worden groter of kleiner tussen ${from} (${x.font})`}. Met het gereserveerde vlak past de feedback niet: de motor houdt het beeld niet vast`);
+        }
       }
     } catch (e) {
       problems.push(`${where}: meting mislukt (${String(e?.message || e)})`);
@@ -527,6 +562,7 @@ async function measureGroup(fresh, basis, { label, params, shots }) {
       // The query to replay it (with --foto), with the item as the engine reported it.
       const replay = item && !/(^|&)opgave=/.test(q) ? `${q}&opgave=${encodeURIComponent(item)}` : q;
       for (const pr of problems) out.problems.push(`${pr} [${replay}]`);
+      for (const w of warnings) out.warnings.push(`${w} [${replay}]`);
     }
   }
   return out;
@@ -558,8 +594,8 @@ async function fullTest(chrome, basis, outDir, itemIds) {
   const screenshots = [...done.slice(1), done[0]].map((x) => x.path).filter(Boolean); // per device the screens, then the end
 
   // 2. Matrix over all skills × levels, and the items.
-  const matrix = { combinations: 0, measurements: 0, problems: [] };
-  const items = itemIds ? { ids: itemIds.length, combinations: 0, measurements: 0, problems: [] } : null;
+  const matrix = { combinations: 0, measurements: 0, problems: [], warnings: [] };
+  const items = itemIds ? { ids: itemIds.length, combinations: 0, measurements: 0, problems: [], warnings: [] } : null;
   const groups = [];
   if (!info) matrix.skipped = 'geen data-sw-matrix (motor ouder dan het sjabloon)';
   else {
@@ -575,6 +611,7 @@ async function fullTest(chrome, basis, outDir, itemIds) {
     target.combinations += r.combinations;
     target.measurements += r.measurements;
     target.problems.push(...r.problems);
+    target.warnings.push(...r.warnings);
     if (r.aborted) target.aborted = true;
   });
   const layout = results.find((r) => r.shot === 'vraag' && r.device === 'chromebook')?.layout || null;

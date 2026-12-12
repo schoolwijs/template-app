@@ -255,6 +255,7 @@ node tools/check_app.mjs app
 - het haalt `check.mjs` op van Schoolwijs en voert daarmee dezelfde controles uit als de upload, ook die van de doelcodes. Met `SW_CHECK_MJS=<pad>` gebruikt het een `check.mjs` op je computer;
 - het controleert de sleutels, de cover, de digibord-media query en of de app zonder Schoolwijs werkt;
 - het opent de app op 1920 × 870, 1366 × 550, 1024 × 610, 768 × 870 en 390 × 670 pixels. Het meldt alles wat niet past, wat afgeknipt is en elke fout in de console. Het meldt ook een kaart, bak, vak of knop die buiten haar container valt of een andere bedekt, zoals kaarten die over de bakken schuiven. Delen van een svg-tekening mogen tegen of over elkaar liggen;
+- het vergelijkt van elke opgave het beeld in de vraag met het beeld na een juist antwoord, in de tweede kans en in de uitleg (het voorbeeld niet): de plaats en de grootte van `#stage`, en de grootte van de letters. Meer dan 2 px verschil, of andere letters, is een fout. Op een smal scherm (kleiner dan 800 px) is het een waarschuwing als de motor de reservering voor die vraag opgaf (`data-reserve="off"`), want dan past de feedback anders niet;
 - het volgt de lay-out van elke vaardigheid. Bij `gestapeld` is het beeld minstens 28 % van de hoogte. Bij `podium` overlappen beeld en paneel niet;
 - het meldt een groot leeg vlak in `#practice`, waar niets te zien is: een wand van minstens een kwart van de breedte en de helft van de hoogte, zoals een lege wand boven de kaart in `podium`, of een rechthoek van minstens 40 % van `#practice`. Te zien is tekst, een bediening, een afbeelding of canvas, een svg-tekening, en elk vlak met een achtergrond, rand of schaduw: de lege onderkant van een witte kaart telt dus niet, en buiten `podium` ook niets in een `#practice` met een eigen achtergrond (een venster). De ruimte boven en onder een kaart in het midden telt niet, een lage band boven en onder inhoud in het midden ook niet, en de korte bevestiging na een juist antwoord ook niet;
 - het doet dat voor elke vaardigheid, elk niveau, het voorbeeld, de vraag, het scherm na een juist antwoord, de feedback en de uitleg. Heeft de vraag een tip, dan is de feedback na een eerste fout de tweede kans: de vraag opnieuw, met de tip en het vorige antwoord. De meldingen noemen dat scherm "tweede kans";
@@ -288,7 +289,7 @@ Met `--lees`, `--geluid-uit`, `--set` of `--layout` komen de schermafdrukken in 
 
 Met de omgevingsvariabele `SW_QUERY` komt een parameter bij elke meting, bv. `SW_QUERY=toeval=7` voor andere vragen.
 
-De test gebruikt één Chrome en meet 4 schermen tegelijk. Kies een ander aantal met `SW_PARALLEL`, bv. `SW_PARALLEL=2`. Elk scherm wordt opnieuw geladen, met lege storage.
+De test gebruikt één Chrome en meet 4 schermen tegelijk. Kies een ander aantal met `SW_PARALLEL`, bv. `SW_PARALLEL=2`. Elk scherm wordt opnieuw geladen, met lege storage, op elk formaat apart: de motor kiest de letters als de vraag verschijnt.
 
 Een eigen schermafdruk maak je zo:
 
