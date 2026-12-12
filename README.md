@@ -160,7 +160,7 @@ Elke component werkt met de muis, met een vinger en met het toetsenbord. Een com
 | `tap(el, { pieces, done, min, count, multiple, buttonIn, start })` | Stukken aantikken. Controleer verschijnt vanaf `min` stukken (standaard 1). De status telt: "2 aangetikt". Geef je `count` (hoeveel er te vinden zijn), dan zegt ze "Nog 1 te vinden". |
 | `connect(el, { left, right, done, buttonIn, start })` | Verbinden met een lijn, of eerst links en dan rechts tikken. Een element is `{ id, html, label? }`: `label` is wat een schermlezer zegt, bv. bij een tekening. |
 | `sort(el, { cards, bins, done, onChange, buttonIn, start, rows, fit })` | Kaarten in bakken sorteren. `onChange(placement)` krijgt na elke zet de stand `{ cardId: binId }`, bv. om het beeld mee te laten bewegen; `placement()` geeft ze ook. Een kaart `{ id, html, fixed: true }` schuift niet: ze blijft waar `start` ze legt, of in de lade, bv. als voorbeeld, en telt niet mee als nog te sorteren. Met `rows: true` staan de bakken op een gsm onder elkaar, de naam links en de kaarten rechts: dat werkt beter dan drie smalle kolommen. Past het geheel niet, dan wordt het kleiner, zoals met `fitIn`, maar de letters niet kleiner dan 0,85 rem. Met `fit: false` zet je dat uit. `sort` geeft ook `fit()`, zoals `fitIn`: roep het op als je de inhoud verandert, zodat het geheel opnieuw past. |
-| `order(el, cards, done, { start, buttonIn })` | Een volgorde leggen |
+| `order(el, cards, done, { start, buttonIn })` | Een volgorde leggen. Geeft het element, met `mark(isCorrect)` (zie [Het antwoord nakijken met `mark`](#het-antwoord-nakijken-met-mark)). |
 | `fillIn(el, { template, cards, slotLabels, done, cssClass, buttonIn, start })` | Kaarten in de open vakken van een formule of zin slepen of tikken. `template` is HTML met `{naam}` voor elk vak, bv. `'y = {a} · x + {b}'`. Een kaart is `{ id, html, label?, repeatable?, cssClass? }`; met `repeatable` blijft ze liggen en sleept de leerling een kopie (bv. een + of −). `cssClass` geeft elke kaart een eigen klasse (bv. `'bl-woord'`), ook een kopie. `done` krijgt `{ vak: cardId }`. |
 | `slider(el, { min, max, step, value, zeroInMiddle, label, unit, done, buttonIn, start })` | Een schuifregelaar met een grote knop en de pijltjestoetsen. `done` krijgt een getal; `mark(isCorrect, correct)` toont daarna ook de juiste plaats. |
 | `stepper(el, { value, min, max, step, label, unit, typing, done, buttonIn, start })` | Een getal kiezen met − en +, of typen (met `typing: true`, ook met een komma) |
@@ -173,9 +173,9 @@ Elke component werkt met de muis, met een vinger en met het toetsenbord. Een com
 
 #### Het antwoord nakijken met `mark`
 
-Roep `mark(isCorrect)` van de component op in `afterAnswer`, om te tonen wat juist en fout was. `sort` krijgt `isCorrect(cardId, binId)`, `connect` `isCorrect(leftId, rightId)`, `tap` `isCorrect(pieceId)` en `fillIn` `isCorrect(slot, cardId)`.
+Roep `mark(isCorrect)` van de component op in `afterAnswer`, om te tonen wat juist en fout was. `sort` krijgt `isCorrect(cardId, binId)`, `connect` `isCorrect(leftId, rightId)`, `tap` `isCorrect(pieceId)`, `fillIn` `isCorrect(slot, cardId)` en `order` `isCorrect(slotIndex, cardText)`. Bij `order` is `slotIndex` het nummer van het vak, vanaf 0, en `cardText` de tekst van de kaart in dat vak. Een leeg vak telt niet mee.
 
-Een kleur alleen volstaat niet voor wie kleuren slecht ziet. Elke gemarkeerde kaart, elk stuk, item of vak krijgt daarom ook:
+Een kleur alleen volstaat niet voor wie kleuren slecht ziet. Elke gemarkeerde kaart, elk stuk, item of vak (bij `order` het vak) krijgt daarom ook:
 
 - een ✓ of ✗ in een rondje op de hoek;
 - een streeprand bij een fout antwoord, even dik als de gewone rand;

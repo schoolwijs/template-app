@@ -715,7 +715,7 @@ const EXERCISE = {
     } else if (item.skill === 'ordenen') {
       stage.innerHTML = '<svg viewBox="0 0 240 120" aria-hidden="true"><path class="dm-line" d="M20 90 L220 90" stroke-width="10" stroke-linecap="round"/><path class="dm-arrow" d="M200 70 l20 20 l-20 20" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><text class="dm-soft" x="20" y="60" font-size="22">klein</text><text class="dm-soft" x="220" y="60" font-size="22" text-anchor="end">groot</text></svg>';
       ui.question(panel, 'Sleep de getallen van klein naar groot.', 'Of tik een getal en dan een vak.');
-      ui.order(panel, item.numbers.map(String), (order) => answer(order.join(' ')), { start: previous?.split(' '), buttonIn: panel });
+      this._o = ui.order(panel, item.numbers.map(String), (order) => answer(order.join(' ')), { start: previous?.split(' '), buttonIn: panel });
     } else if (item.skill === 'koppelen') {
       ui.question(panel, 'Welk woord hoort bij welk getal?');
       ui.task(stage, 'Verbind elk getal met zijn woord');
@@ -762,9 +762,10 @@ const EXERCISE = {
     const limitIncluded = r.includes(String(item.limit));
     return { score: 0, errorType: limitIncluded ? 'grens-meegeteld' : 'andere', hint: limitIncluded ? `Is ${item.limit} groter dan ${item.limit}?` : `Vergelijk elk getal met ${item.limit}, één voor één.`, explanation: `<p>${limitIncluded ? `${item.limit} is niet groter dan zichzelf. ` : ''}Groter dan ${item.limit}: <strong>${item.correct.split(' ').join(', ')}</strong>.</p>` };
   },
-  // After the answer (also in the test modes): color connections, cards and pieces.
+  // After the answer (also in the test modes): mark the slots, connections, cards and pieces (a color, ✓ or ✗, and for a wrong one a dashed border).
   afterAnswer(item) {
     const j = pairs(item.correct);
+    if (item.skill === 'ordenen') this._o?.mark((i, text) => text === item.correct.split(' ')[i]);
     if (item.skill === 'koppelen') this._v?.mark((l, r) => j[l] === r);
     if (item.skill === 'sorteren') this._s?.mark((k, b) => j[k] === b);
     if (item.skill === 'aantikken') this._a?.mark((id) => Number(id) > item.limit);
@@ -1262,7 +1263,7 @@ const ui = {
     }
   },
   // Make an order: drag the cards into the slots (or tap a card and then a slot). done(order) gets the texts.
-  // start = an earlier order (second chance, example). buttonIn: where Check goes (default under the cards).
+  // start = an earlier order (second chance, example). buttonIn: where Check goes (default under the cards). Gives the element, with mark(isCorrect(slotIndex, cardText)).
   order(el, cards, done, { start = [], buttonIn, buttonText = 'Controleer', readOnly = false } = {}) {
     const w = document.createElement('div'); w.className = 'answer';
     // data-widest: the longest card. Each slot is as wide as that card, so a card in a slot does not make the row wider or higher.
@@ -1290,6 +1291,11 @@ const ui = {
     refresh();
     button?.addEventListener('click', () => { locked = true; refresh(); done(slots.map((v) => v.textContent.trim())); });
     if (readOnly) swReadOnly(w);
+    // mark(isCorrect(slotIndex, cardText)): a ✓ or ✗ on each slot that holds a card (the first slot is 0). The component is still the element, with mark() on it.
+    w.mark = (isCorrect) => slots.forEach((v, i) => {
+      const k = v.querySelector('.card');
+      if (k) swMark(v, isCorrect(i, k.textContent.trim()) ? 'good' : 'wrong', `${v.getAttribute('aria-label')}: ${k.textContent.trim()}`);
+    });
     return w;
   },
   // Connect: link each element on the left to one element on the right. Tap left and then right (or the other way round),

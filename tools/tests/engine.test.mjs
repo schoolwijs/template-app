@@ -231,6 +231,22 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
       assert.ok(r.every((x) => Math.round(parseFloat(x.dot)) === 14), 'the dot of the item is not the badge');
     });
 
+    test('ui.order has a mark(isCorrect(slotIndex, cardText)) with the badge on the slots, and is still the element', async () => {
+      const r = await run(`
+        const order = ui.order(stage, ['5', '12', '9'], () => {}, { start: ['5', '9', '12'] });
+        const slots = [...stage.querySelectorAll('.slot')]; watch(slots);
+        const asked = [];
+        order.mark((i, text) => { asked.push([i, text]); return text === ['5', '9', '12'][i] && i !== 2; });
+        return { isElement: order instanceof HTMLElement, asked, slots: slots.map((v) => look(v)) };`);
+      assert.equal(r.isElement, true);
+      assert.deepEqual(r.asked, [[0, '5'], [1, '9'], [2, '12']]);
+      assert.deepEqual(r.slots.map((x) => [x.good, x.wrong, x.name, x.border, x.badge, x.sameSize]), [
+        [true, false, 'Plaats 1: 5, juist', 'solid', '"✓"', true],
+        [true, false, 'Plaats 2: 9, juist', 'solid', '"✓"', true],
+        [false, true, 'Plaats 3: 12, fout', 'dashed', '"✗"', true],
+      ]);
+    });
+
     test('ui.fillIn shows the badge on the slots', async () => {
       const r = await run(`
         const fill = ui.fillIn(stage, { template: '{a} + {b}', cards: [{ id: '1', html: '1' }, { id: '2', html: '2' }], slotLabels: { a: 'eerste', b: 'tweede' }, start: { a: '1', b: '2' }, done() {} });
