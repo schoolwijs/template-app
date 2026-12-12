@@ -393,6 +393,13 @@ main.app:where([data-layout='podium']) #start .picture { background: var(--app-s
 .connect .right > .node::after { left: -.6rem; }
 .connect .node.is-chosen { outline: 3px solid var(--app-chosen); outline-offset: 2px; }
 .connect .node.is-connected { border-color: #5b6f86; background: #eef2f7; }
+/* after a first tap, the items of the other column light up as places to tap. A border color, a background and a shadow: no size changes. */
+.connect .node.is-target { border-color: var(--app-accent); background: var(--app-soft); box-shadow: 0 0 0 .2rem color-mix(in srgb, var(--app-accent) 28%, transparent); }
+/* The same number of items on both sides: each row is a row of the grid of .connect, and the columns are subgrids of it. So row 1 on the left is as
+   high as row 1 on the right. With another number of items, the columns stay flex columns. */
+.connect.is-aligned { grid-template-rows: repeat(var(--rows), auto); row-gap: .55rem; }
+.connect.is-aligned > .column { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: subgrid; grid-row: 1 / span var(--rows); row-gap: normal; justify-content: normal; }
+.connect.is-aligned > div[aria-hidden] { grid-row: 1 / span var(--rows); }
 .connect .column > .node.is-connected::after { background: #5b6f86; border-color: #5b6f86; }
 .connect svg.lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 .connect svg.lines line { stroke: #5b6f86; stroke-width: 4; stroke-linecap: round; } /* neutral: green and red only after Check */
@@ -496,6 +503,7 @@ html[data-sw-reading='dyslexia'] body { letter-spacing: .03em; word-spacing: .14
 @media (max-height: 640px) { :root { --check-height: 2.75rem; } }
 @media (max-width: 799px), (max-height: 640px) {
   .connect .column { gap: .35rem; }
+  .connect.is-aligned { row-gap: .35rem; }
   .connect .node { min-height: 2.4rem; padding: .25rem .6rem; font-size: 1rem; }
   .sort { gap: .45rem; }
   .sort .bin-content { min-height: 2.6rem; }
@@ -1301,11 +1309,15 @@ const ui = {
   // Connect: link each element on the left to one element on the right. Tap left and then right (or the other way round),
   // or drag a line. Tapping a connected element again unlinks it. Keyboard: Tab + Enter.
   // An element is { id, html, label? }: label is what a screen reader says (default the text of html).
-  // done(pairs) gets { leftId: rightId }. Gives { mark(isCorrect(l, r)) } to color the lines.
+  // done(pairs) gets { leftId: rightId }. Gives { pairs, mark(isCorrect(l, r)) } to mark the lines and the items.
+  // After a first tap, the items of the other column light up and the status says what to do next. A tap on an item with a line removes the
+  // line (the item is not chosen). With the same number of items in both columns, the rows have the same height.
   connect(el, { left, right, done, buttonIn = el, buttonText = 'Controleer', start = {}, readOnly = false }) {
     const w = document.createElement('div'); w.className = 'connect';
     const col = (list, side) => `<div class="column ${side}">${list.map((x) => `<button type="button" class="node" data-side="${side}" data-id="${x.id}" aria-label="${swStrip(x.label ?? x.html)}"><span>${x.html}</span></button>`).join('')}</div>`;
     w.innerHTML = `${col(left, 'left')}<div aria-hidden="true"></div>${col(right, 'right')}<svg class="lines" aria-hidden="true"></svg>`;
+    // Two columns with the same number of items: row 1 on the left is as high as row 1 on the right (a subgrid, see the CSS).
+    if (left.length && left.length === right.length) { w.classList.add('is-aligned'); w.style.setProperty('--rows', String(left.length)); }
     el.append(w);
     const svg = w.querySelector('svg.lines');
     const pairs = new Map();
@@ -1327,17 +1339,27 @@ const ui = {
       }
       const rightTaken = new Set(pairs.values());
       w.querySelectorAll('.node').forEach((k) => k.classList.toggle('is-connected', k.dataset.side === 'left' ? pairs.has(k.dataset.id) : rightTaken.has(k.dataset.id)));
+      refresh();
+    };
+    // The button and the status: after a first tap, the status says what to do next. The items of the other column light up (is-target).
+    const refresh = () => {
       const open = left.length - pairs.size;
-      if (button) { button.disabled = locked || open > 0; status(locked || open <= 0 ? '' : `Nog ${open} te verbinden`); }
+      w.querySelectorAll('.node').forEach((k) => k.classList.toggle('is-target', Boolean(chosen) && !locked && k.dataset.side !== chosen.dataset.side));
+      if (button) {
+        button.disabled = locked || open > 0;
+        status(locked ? '' : chosen ? `Tik nu ${chosen.dataset.side === 'left' ? 'rechts' : 'links'} iets aan.` : open <= 0 ? '' : `Nog ${open} te verbinden`);
+      }
     };
     const unlink = (k) => { if (k.dataset.side === 'left') pairs.delete(k.dataset.id); else for (const [a, b] of pairs) if (b === k.dataset.id) pairs.delete(a); };
     const link = (a, b) => { const [l, r] = a.dataset.side === 'left' ? [a, b] : [b, a]; unlink(l); unlink(r); pairs.set(l.dataset.id, r.dataset.id); };
-    const choose = (k) => { chosen?.classList.remove('is-chosen'); chosen = k; k?.classList.add('is-chosen'); };
+    const choose = (k) => { chosen?.classList.remove('is-chosen'); chosen = k; k?.classList.add('is-chosen'); refresh(); };
+    const isLinked = (k) => (k.dataset.side === 'left' ? pairs.has(k.dataset.id) : [...pairs.values()].includes(k.dataset.id));
     const onTap = (k) => {
       if (locked) return;
       if (chosen === k) { choose(null); return; }
       if (chosen && chosen.dataset.side !== k.dataset.side) { link(chosen, k); choose(null); draw(); return; }
-      unlink(k); choose(k); draw();
+      if (isLinked(k)) { unlink(k); draw(); return; } // a tap on an item with a line removes the line: the item is not chosen
+      choose(k); draw();
     };
     w.addEventListener('click', (e) => { const k = e.target.closest('.node'); if (!k) return; if (dragged) { dragged = false; return; } onTap(k); });
     w.addEventListener('pointerdown', (e) => { const k = e.target.closest('.node'); if (!k || locked) return; dragState = { k, x: e.clientX, y: e.clientY, isOn: false }; });

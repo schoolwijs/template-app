@@ -259,4 +259,66 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
       ]);
     });
   });
+  describe('ui.connect', () => {
+    const SETUP = `
+      const stage = $('stage'); stage.replaceChildren();
+      const items = (side, n) => Array.from({ length: n }, (_, i) => ({ id: side + i, html: side + i }));
+      const connect = (left, right, options = {}) => ui.connect(stage, { left: items('l', left), right: items('r', right), done() {}, ...options });
+      const node = (id) => stage.querySelector('.node[data-id="' + id + '"]');
+      const lit = () => [...stage.querySelectorAll('.node.is-target')].map((n) => n.dataset.id);
+      const chosen = () => [...stage.querySelectorAll('.node.is-chosen')].map((n) => n.dataset.id);
+      const status = () => stage.querySelector('.status').textContent;
+      const tap = async (id) => { node(id).click(); await new Promise((ok) => requestAnimationFrame(ok)); };`;
+
+    test('lights up the other column after a first tap, and the status says what to do next', async () => {
+      const r = await inEngine(`${SETUP}
+        connect(3, 3);
+        const steps = [{ step: 'start', lit: lit(), status: status() }];
+        await tap('l1'); steps.push({ step: 'after l1', lit: lit(), chosen: chosen(), status: status() });
+        await tap('r2'); steps.push({ step: 'after r2', lit: lit(), chosen: chosen(), status: status() });
+        await tap('r0'); steps.push({ step: 'after r0', lit: lit(), chosen: chosen(), status: status() });
+        await tap('r0'); steps.push({ step: 'r0 again', lit: lit(), chosen: chosen(), status: status() });
+        return steps;`);
+      assert.deepEqual(r, [
+        { step: 'start', lit: [], status: 'Nog 3 te verbinden' },
+        { step: 'after l1', lit: ['r0', 'r1', 'r2'], chosen: ['l1'], status: 'Tik nu rechts iets aan.' },
+        { step: 'after r2', lit: [], chosen: [], status: 'Nog 2 te verbinden' },
+        { step: 'after r0', lit: ['l0', 'l1', 'l2'], chosen: ['r0'], status: 'Tik nu links iets aan.' },
+        { step: 'r0 again', lit: [], chosen: [], status: 'Nog 2 te verbinden' },
+      ]);
+    });
+
+    test('does not keep an item chosen after its line is removed', async () => {
+      const r = await inEngine(`${SETUP}
+        const c = connect(2, 2);
+        await tap('l0'); await tap('r1');
+        const linked = [...c.pairs];
+        await tap('r1'); // an item with a line: the tap removes the line
+        return { linked, after: [...c.pairs], chosen: chosen(), lit: lit(), status: status(), connected: stage.querySelectorAll('.node.is-connected').length };`);
+      assert.deepEqual(r, { linked: [['l0', 'r1']], after: [], chosen: [], lit: [], status: 'Nog 2 te verbinden', connected: 0 });
+    });
+
+    test('lights up nothing after the answer', async () => {
+      const r = await inEngine(`${SETUP}
+        const c = connect(1, 1, { start: { l0: 'r0' } });
+        stage.querySelector('.check-row button').click();
+        await tap('l0');
+        return { lit: lit(), chosen: chosen(), pairs: [...c.pairs] };`);
+      assert.deepEqual(r, { lit: [], chosen: [], pairs: [['l0', 'r0']] });
+    });
+
+    test('gives both columns rows of the same height when they have the same number of items', async () => {
+      const r = await inEngine(`${SETUP}
+        ui.connect(stage, { left: [{ id: 'a', html: '1' }, { id: 'b', html: '12<br>twee regels' }, { id: 'c', html: '3' }], right: [{ id: 'x', html: 'een' }, { id: 'y', html: 'twaalf' }, { id: 'z', html: 'drie<br>drie<br>drie' }], done() {} });
+        const heights = (side) => [...stage.querySelectorAll('.node[data-side=' + side + ']')].map((n) => Math.round(n.getBoundingClientRect().height));
+        const aligned = stage.querySelector('.connect').classList.contains('is-aligned'), left = heights('left'), right = heights('right');
+        stage.replaceChildren();
+        ui.connect(stage, { left: [{ id: 'a', html: '1' }], right: [{ id: 'x', html: 'een' }, { id: 'y', html: 'twee' }], done() {} });
+        return { aligned, left, right, other: stage.querySelector('.connect').classList.contains('is-aligned') };`);
+      assert.deepEqual(r.left, r.right);
+      assert.ok(r.left[1] > r.left[0] && r.left[2] > r.left[1], `the rows have different heights: ${r.left}`);
+      assert.equal(r.aligned, true);
+      assert.equal(r.other, false);
+    });
+  });
 });
