@@ -277,8 +277,10 @@ html:not([data-sw-keyboard]) :focus-visible:not(.is-chosen) { outline: none; }
 
 /* gestapeld: the question over the full width at the top, the stage wide in the middle, and answer, feedback and button
    at the bottom (wide, side by side). The panel gets display: contents: its children join the grid of #practice,
-   by class: .question, .question-sub and .hint-box at the top; .feedback-slot (the feedback with Next) and .example at the bottom
-   middle, with "Ik snap het" (.next) below; all the rest (the controls and Check) at the bottom left, one under the other.
+   by class: .question and .question-sub at the top; .hint-box (the real hint and its invisible copy) and .feedback-slot (the feedback
+   with Next) in the same cell at the bottom middle, so they share one space; .example at the bottom middle, with "Ik snap het" (.next)
+   below; all the rest (the controls and Check) at the bottom left, one under the other. The hint row at the top stays empty, so the
+   stage is higher. The hint and the feedback never show together; the cell is as high as the heaviest of them.
    The split of the bottom row (data-panel) does not change during the question. */
 @media (min-width: 800px) {
   #practice:where([data-layout='gestapeld']) {
@@ -292,11 +294,12 @@ html:not([data-sw-keyboard]) :focus-visible:not(.is-chosen) { outline: none; }
   #practice:where([data-layout='gestapeld']) .panel > * { grid-column: ctrl; margin: .55rem 0 0; }
   #practice:where([data-layout='gestapeld']) .panel > .question { grid-row: question; grid-column: ctrl / end; margin: 0; }
   #practice:where([data-layout='gestapeld']) .panel > .question-sub { grid-row: sub; grid-column: ctrl / end; margin-top: .15rem; }
-  #practice:where([data-layout='gestapeld']) .panel > .hint-box { grid-row: hint; grid-column: ctrl / end; margin-top: .4rem; }
-  #practice:where([data-layout='gestapeld']) .panel > .feedback-slot { grid-column: explanation; grid-row-end: span 4; align-self: start; }
+  #practice:where([data-layout='gestapeld']) .panel > :is(.hint-box, .feedback-slot) { grid-column: explanation; grid-row: bottom / span 4; align-self: start; }
   /* If the panel has no controls (they are on the stage), the left column stays empty: then the feedback gets the full
-     width, so it stays low and the stage keeps its height */
+     width, so it stays low and the stage keeps its height. The Check row is in the left column, in the same row: the hint stays in
+     the middle column, next to Check, and does not cover it. */
   #practice:where([data-layout='gestapeld'][data-panel='narrow']) .panel > .feedback-slot { grid-column: ctrl / end; }
+  #practice:where([data-layout='gestapeld'][data-panel='narrow']) .panel > .hint-box { grid-row: bottom; }
   #practice:where([data-layout='gestapeld']) .panel > .example { grid-column: ctrl / button; }
   #practice:where([data-layout='gestapeld']) .panel > .next { grid-column: ctrl / button; justify-self: start; }
 }
@@ -328,7 +331,7 @@ html:not([data-sw-keyboard]) :focus-visible:not(.is-chosen) { outline: none; }
   #practice:where([data-layout='gestapeld'][data-panel='narrow']) .panel > :is(.check-row, .feedback-slot) { grid-row: bottom; }
   #practice:where([data-layout='gestapeld'][data-panel='narrow']) .panel > .check-row { grid-column: ctrl; }
 }
-/* The hint and the feedback never show together, so from 800 px they share one space (naast and podium; gestapeld is below). The real
+/* The hint and the feedback never show together, so from 800 px they share one space (naast and podium; see gestapeld above). The real
    hint is under the question, at the second chance. Its invisible copy is not under the question, but in the .feedback-slot, in the
    same grid cell as the copies of the feedback: the slot is as high as the heaviest of them, and so the space is the maximum, not the
    sum. At the second chance, the hint takes the place of the slot, and Check is there too: with a Check row, the copy is as much
