@@ -110,14 +110,17 @@ test('swBuildWorksheetPdf builds valid A4 worksheets with and without answer key
 
 test('swDrawSchoolwijsBrand draws the Schoolwijs owl and schoolwijs.be vector wordmark', () => {
   const paths = [];
+  const ellipses = [];
   const circles = [];
   const fakePage = {
     drawSvgPath: (path, opts) => paths.push({ path, opts }),
+    drawEllipse: (opts) => ellipses.push(opts),
     drawCircle: (opts) => circles.push(opts),
   };
   const width = helpers.swDrawSchoolwijsBrand(fakePage, PDFLib, { x: 34, y: 18, height: 15 });
-  assert.equal(paths.length, 3, 'expected owl body, beak, and wordmark paths');
-  assert.equal(circles.length, 4, 'expected 2 eyes and 2 pupils');
+  assert.equal(ellipses.length, 2, 'expected owl body and belly ellipses');
+  assert.equal(paths.length, 4, 'expected owl ears, beak, belly feathers, and wordmark paths');
+  assert.equal(circles.length, 6, 'expected 2 eyes, 2 pupils, and 2 eye glints');
   assert.ok(width > 60 && width < 200, `unexpected brand width ${width}`);
 });
 
