@@ -11,7 +11,7 @@ const pdfLibSource = readFileSync(join(root, 'libraries', 'pdf-lib.min.js'), 'ut
 function loadPrintHelpers() {
   const m = html.match(/\/\* >>> PRINT-PDF \*\/([\s\S]*?)\/\* <<< PRINT-PDF \*\//);
   assert.ok(m, 'PRINT-PDF block missing in app/index.html');
-  return new Function(`${m[1]}\nreturn { SW_MM, SW_A4_W_MM, SW_A4_H_MM, SW_CARD_PRESETS, SW_WORKSHEET_PRESETS, swPdfText, swHexRgb, swCardCellRect, swBuildCardsPdf, swBuildWorksheetPdf };`)();
+  return new Function(`${m[1]}\nreturn { SW_MM, SW_A4_W_MM, SW_A4_H_MM, SW_CARD_PRESETS, SW_WORKSHEET_PRESETS, swPdfText, swHexRgb, swCardCellRect, swDrawSchoolwijsBrand, swBuildCardsPdf, swBuildWorksheetPdf };`)();
 }
 
 function loadPdfLib() {
@@ -106,4 +106,52 @@ test('swBuildWorksheetPdf builds valid A4 worksheets with and without answer key
   });
   assert.equal(new TextDecoder().decode(noKey.slice(0, 5)), '%PDF-');
   assert.equal((await PDFLib.PDFDocument.load(noKey)).getPageCount(), 1);
+});
+
+test('swDrawSchoolwijsBrand draws the Schoolwijs owl and schoolwijs.be vector wordmark', () => {
+  const paths = [];
+  const circles = [];
+  const fakePage = {
+    drawSvgPath: (path, opts) => paths.push({ path, opts }),
+    drawCircle: (opts) => circles.push(opts),
+  };
+  const width = helpers.swDrawSchoolwijsBrand(fakePage, PDFLib, { x: 34, y: 18, height: 15 });
+  assert.equal(paths.length, 3, 'expected owl body, beak, and wordmark paths');
+  assert.equal(circles.length, 4, 'expected 2 eyes and 2 pupils');
+  assert.ok(width > 60 && width < 200, `unexpected brand width ${width}`);
+});
+
+test('swBuildCardsPdf draws solid black cut lines equal to the outer border on front and back', async () => {
+  const items = Array.from({ length: 45 }, (_, i) => ({ front: `${i + 1} × 2 = .`, back: String((i + 1) * 2) }));
+  const rects = [];
+  const lines = [];
+  const patchedPDFLib = {
+    ...PDFLib,
+    PDFDocument: {
+      create: async () => {
+        const inner = await PDFLib.PDFDocument.create();
+        const add = inner.addPage.bind(inner);
+        inner.addPage = (...args) => {
+          const p = add(...args);
+          const origRect = p.drawRectangle.bind(p);
+          const origLine = p.drawLine.bind(p);
+          p.drawRectangle = (opts) => { if (opts.borderColor) rects.push(opts); return origRect(opts); };
+          p.drawLine = (opts) => { lines.push(opts); return origLine(opts); };
+          return p;
+        };
+        return inner;
+      },
+    },
+  };
+  await helpers.swBuildCardsPdf(patchedPDFLib, { title: 'Tafels', subtitle: 'Test', presetId: '5x9', items });
+  assert.equal(rects.length, 2, 'front and back grid borders');
+  assert.equal(lines.length, (4 + 8) * 2, 'front and back internal 5x9 cut lines');
+  for (const r of rects) {
+    assert.deepEqual(r.borderColor, PDFLib.rgb(0, 0, 0));
+    assert.equal(r.borderWidth, 0.85);
+  }
+  for (const l of lines) {
+    assert.deepEqual(l.color, PDFLib.rgb(0, 0, 0));
+    assert.equal(l.thickness, 0.85);
+  }
 });
