@@ -130,7 +130,7 @@ function checkUpload(app, checkMjs, r) {
 }
 
 /** The fields of a variant that the rules of the template use. A variant replaces a field completely. */
-const VARIANT_FIELDS = ['cover', 'skills', 'errorTypes', 'milestones', 'settings'];
+const VARIANT_FIELDS = ['cover', 'skills', 'errorTypes', 'milestones', 'settings', 'modes'];
 
 const variantList = (m) => (Array.isArray(m?.variants) ? m.variants.filter((v) => v !== null && typeof v === 'object') : []);
 

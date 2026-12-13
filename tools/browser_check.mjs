@@ -593,6 +593,24 @@ async function fullTest(chrome, basis, outDir, itemIds) {
   const results = done.slice(1).map((x) => x.r);
   const screenshots = [...done.slice(1), done[0]].map((x) => x.path).filter(Boolean); // per device the screens, then the end
 
+  if (info?.print) {
+    const printJobs = DEVICES.map(([w, h, name]) => ({ shot: 'print', w, h, name }));
+    const printDone = await pool(chrome, printJobs, async ({ shot, w, h, name }, fresh) => {
+      const query = withExtra(`scherm=${shot}`);
+      try {
+        const p = await fresh();
+        const r = { shot, w, h, ...(await visit(p, basis, query, w, h)), device: name, query };
+        let path = null;
+        if (name === 'chromebook') { path = join(outDir, `print-${name}-${w}x${h}.png`); await p.screenshot(path); }
+        return { r, path };
+      } catch (e) {
+        return { r: { shot, w, h, ready: false, device: name, query, consoleErrors: [`meting mislukt: ${String(e?.message || e)}`] }, path: null };
+      }
+    });
+    results.push(...printDone.map((x) => x.r));
+    screenshots.push(...printDone.map((x) => x.path).filter(Boolean));
+  }
+
   // 2. Matrix over all skills × levels, and the items.
   const matrix = { combinations: 0, measurements: 0, problems: [], warnings: [] };
   const items = itemIds ? { ids: itemIds.length, combinations: 0, measurements: 0, problems: [], warnings: [] } : null;

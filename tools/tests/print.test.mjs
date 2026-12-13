@@ -1,0 +1,109 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const html = readFileSync(join(root, 'app', 'index.html'), 'utf8');
+const pdfLibSource = readFileSync(join(root, 'libraries', 'pdf-lib.min.js'), 'utf8');
+
+function loadPrintHelpers() {
+  const m = html.match(/\/\* >>> PRINT-PDF \*\/([\s\S]*?)\/\* <<< PRINT-PDF \*\//);
+  assert.ok(m, 'PRINT-PDF block missing in app/index.html');
+  return new Function(`${m[1]}\nreturn { SW_MM, SW_A4_W_MM, SW_A4_H_MM, SW_CARD_PRESETS, SW_WORKSHEET_PRESETS, swPdfText, swHexRgb, swCardCellRect, swBuildCardsPdf, swBuildWorksheetPdf };`)();
+}
+
+function loadPdfLib() {
+  const host = {};
+  new Function('window', 'self', 'globalThis', pdfLibSource).call(host, host, host, host);
+  assert.ok(host.PDFLib?.PDFDocument, 'libraries/pdf-lib.min.js did not expose PDFLib');
+  return host.PDFLib;
+}
+
+const helpers = loadPrintHelpers();
+const PDFLib = loadPdfLib();
+
+test('swCardCellRect mirrors front and back cells identically for long-edge duplex printing', () => {
+  for (const [presetId, preset] of Object.entries(helpers.SW_CARD_PRESETS)) {
+    for (let r = 0; r < preset.rows; r++) {
+      for (let c = 0; c < preset.cols; c++) {
+        const front = helpers.swCardCellRect(presetId, r, c, 'front');
+        const back = helpers.swCardCellRect(presetId, r, c, 'back');
+        assert.equal(back.col, preset.cols - 1 - c);
+        assert.equal(back.row, front.row);
+        assert.ok(Math.abs(back.yMm - front.yMm) < 1e-9, `${presetId} (${r},${c}) vertical mismatch`);
+        assert.ok(Math.abs(back.hMm - front.hMm) < 1e-9);
+        assert.ok(Math.abs(back.wMm - front.wMm) < 1e-9);
+        // Flipping A4 (210 mm) along the long edge maps front [x, x+w] to [210 - (x+w), 210 - x]
+        const mirroredX = helpers.SW_A4_W_MM - (front.xMm + front.wMm);
+        assert.ok(Math.abs(back.xMm - mirroredX) < 1e-9, `${presetId} (${r},${c}) horizontal mismatch: ${back.xMm} vs ${mirroredX}`);
+      }
+    }
+  }
+});
+
+test('swPdfText converts mathematical minus and non-breaking spaces to WinAnsi-safe text', () => {
+  assert.equal(helpers.swPdfText('10 \u2212 3 = .'), '10 \u2013 3 = .');
+  assert.equal(helpers.swPdfText('7\u00a0×\u00a06 = .'), '7 × 6 = .');
+  assert.equal(helpers.swPdfText('Reeks één… ✓'), 'Reeks één... ');
+});
+
+test('swBuildCardsPdf builds valid duplex A4 PDFs for 1 and 2 sheets', async () => {
+  const makeItems = (n) => Array.from({ length: n }, (_, i) => ({
+    front: `${i + 1} \u2212 1 = .`,
+    back: String(i),
+  }));
+
+  const bytes1 = await helpers.swBuildCardsPdf(PDFLib, {
+    title: 'Rekentrainer',
+    subtitle: 'Tafels van 2, 3, 4',
+    presetId: '5x9',
+    items: makeItems(45),
+    accent: '#28543e',
+  });
+  assert.equal(new TextDecoder().decode(bytes1.slice(0, 5)), '%PDF-');
+  const doc1 = await PDFLib.PDFDocument.load(bytes1);
+  assert.equal(doc1.getPageCount(), 2);
+  const { width, height } = doc1.getPage(0).getSize();
+  assert.ok(Math.abs(width - 210 * helpers.SW_MM) < 0.1);
+  assert.ok(Math.abs(height - 297 * helpers.SW_MM) < 0.1);
+
+  const bytes2 = await helpers.swBuildCardsPdf(PDFLib, {
+    title: 'Rekentrainer',
+    subtitle: '2 bladen',
+    presetId: '5x9',
+    items: makeItems(90),
+  });
+  const doc2 = await PDFLib.PDFDocument.load(bytes2);
+  assert.equal(doc2.getPageCount(), 4);
+});
+
+test('swBuildWorksheetPdf builds valid A4 worksheets with and without answer key', async () => {
+  const items = Array.from({ length: 45 }, (_, i) => ({
+    front: `${i + 1} × 2 = .`,
+    worksheet: `${i + 1} × 2 =`,
+    back: String((i + 1) * 2),
+  }));
+
+  const withKey = await helpers.swBuildWorksheetPdf(PDFLib, {
+    title: 'Tafeltrainer',
+    subtitle: 'Tafel van 2',
+    presetId: '3x15',
+    items,
+    includeKey: true,
+    accent: '#28543e',
+  });
+  assert.equal(new TextDecoder().decode(withKey.slice(0, 5)), '%PDF-');
+  assert.equal((await PDFLib.PDFDocument.load(withKey)).getPageCount(), 2);
+
+  const noKey = await helpers.swBuildWorksheetPdf(PDFLib, {
+    title: 'Tafeltrainer',
+    subtitle: 'Tafel van 2',
+    presetId: '2x15',
+    items: items.slice(0, 30),
+    includeKey: false,
+  });
+  assert.equal(new TextDecoder().decode(noKey.slice(0, 5)), '%PDF-');
+  assert.equal((await PDFLib.PDFDocument.load(noKey)).getPageCount(), 1);
+});

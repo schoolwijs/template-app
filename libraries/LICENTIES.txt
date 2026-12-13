@@ -7,5 +7,9 @@ three.js r187 — MIT License — Copyright © 2010-2026 three.js authors — ht
 interact.js 1.10.29 — MIT License — Copyright (c) 2012-present Taye Adeyemi — https://interactjs.io
   interact.min.js: officiële UMD-build (globale variabele interact).
 
+pdf-lib 1.17.1 — MIT License — Copyright (c) 2019 Andrew Dillon — https://pdf-lib.js.org
+  pdf-lib.min.js: officiële UMD-build (globale variabele PDFLib) voor het maken van afdrukbare PDF's
+  (drilkaartjes, invulbladen). Gebruik samen met sw.print.pdf({ bytes, filename }).
+
 Gebruik: kopieer enkel wat je app nodig heeft naar <vakmap>/app/vendor/ en laad het met
   <script src="./vendor/interact.min.js"></script>  (klassiek script, geen type="module")
