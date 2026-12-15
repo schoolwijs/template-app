@@ -1,0 +1,16 @@
+# Dependabot updates the actions of template.yml once a month. Did you make a repository from the template? Then you can
+# delete this file.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    commit-message:
+      # The space at the end stops Dependabot from adding a colon.
+      prefix: '. e '
+    groups:
+      actions:
+        patterns: ['*']
