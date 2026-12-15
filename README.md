@@ -441,7 +441,7 @@ git clone https://github.com/schoolwijs/template-app ../template-app
 node tools/upgrade_motor.mjs ../template-app/app app
 ```
 
-Het script vervangt deel 4 en het blok `TEMPLATE-COMPONENTS`. De rest van je app blijft zoals ze was, ook de lay-out: zonder `EXERCISE.layout` is dat `naast`. Een kopie van het origineel staat in `.check/index.before-upgrade.html`. Controleer de app daarna opnieuw.
+Het script vervangt deel 4 en het blok `TEMPLATE-COMPONENTS`. De rest van je app blijft zoals ze was, ook de lay-out: zonder `EXERCISE.layout` is dat `naast`. Een kopie van het origineel staat in `.check/index.before-upgrade.html`. Het script toont ook de versie van de motor, bv. `motor 1 → 2`. In je app staat die in `SW_ENGINE_VERSION`, bovenaan deel 4. Controleer de app daarna opnieuw.
 
 ## Het sjabloon zelf aanpassen
 

@@ -884,12 +884,15 @@ const EXERCISE = {
    - coverage: if the remaining questions are just enough to give each chosen skill ±2 questions, then
      the skills that had too few get their turn, in the order of the learning path
    ============================================================================ */
+// The version of part 4 and TEMPLATE-COMPONENTS. An app takes it over with tools/upgrade_motor.mjs. Raise it when you change them.
+const SW_ENGINE_VERSION = 1;
 const LEVEL_UP = 2, LEVEL_DOWN = 2, MASTERED = 3, RETRY_AFTER = 3, MAX_RETRY = 2;
 // EXERCISE.retry = { max }: how often a wrong item comes back in the series (default 2).
 const retryMax = () => EXERCISE.retry?.max ?? MAX_RETRY;
 const SW_COVERAGE = 2; // each chosen skill gets ±2 questions per series (see chooseSkill)
 const $ = (id) => document.getElementById(id);
 const html = document.documentElement;
+html.dataset.swEngine = String(SW_ENGINE_VERSION);
 const PARAMS = new URLSearchParams(location.search);
 const SHOT = PARAMS.get('scherm'); // start|voorbeeld|vraag|juist|feedback (= tweede: the second chance, or the feedback without a hint)|uitleg|einde|automatisch
 const SHOT_SKILL = PARAMS.get('vaardigheid'); // test modes: force a skill, for example ?scherm=vraag&vaardigheid=ordenen

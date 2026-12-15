@@ -57,6 +57,12 @@ describe('upgrade_motor.mjs', () => {
     assert.equal(index(a), OWN);
   });
 
+  test('tells from which version of the engine to which one', () => {
+    const VERSION = /^const SW_ENGINE_VERSION = (\d+);\n/m, now = VERSION.exec(TEMPLATE)[1];
+    assert.match(upgrade(join(ROOT, 'app'), app(OLD.replace(VERSION, 'const SW_ENGINE_VERSION = 0;\n'))).out, new RegExp(`✓ .*: motor 0 → ${now}\n`));
+    assert.match(upgrade(join(ROOT, 'app'), app(OLD.replace(VERSION, ''))).out, new RegExp(`✓ .*: motor zonder versie → ${now}\n`));
+  });
+
   test('keeps the original in .check next to the app', () => {
     const a = app(OLD);
     upgrade(join(ROOT, 'app'), a);
