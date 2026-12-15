@@ -1,0 +1,57 @@
+// Tests of the series in the engine of app/index.html, in headless Chrome: how many questions come, which ones, and the score.
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+import { CHROME, HAS_CHROME, context, inEngine } from './engine-helper.mjs';
+
+// play(wrong) plays a whole series as a learner (leerling). wrong(item, n) says if question n gets a wrong answer first; the answer
+// after a hint (tip) is always correct. `asked` has the ids in the order of the questions, `done` what evidence.complete got.
+// pool(skill, ids) lets makeItem draw from these ids only.
+const PLAY = `
+  const saved = {}, progress = []; let done = null;
+  sw.storage.get = async (k) => saved[k] ?? null; sw.storage.set = async (k, v) => { saved[k] = structuredClone(v); };
+  sw.evidence.complete = async (c) => { done = c; return {}; };
+  sw.progress = (d, t) => { progress.push([d, t]); };
+  const pools = {}, pool = (skill, ids) => { pools[skill] = ids; };
+  const make = EXERCISE.makeItem;
+  EXERCISE.makeItem = function (skill, level, rnd, inst) { const ids = pools[skill]; return ids ? this.itemFromId(ids[Math.floor(rnd() * ids.length)]) : make.call(this, skill, level, rnd, inst); };
+  const play = async (wrong = () => false) => {
+    const asked = [], examples = []; completed = false; done = null; progress.length = 0;
+    await startSeries();
+    for (let i = 0; i < 500 && !$('practice').hidden; i++) {
+      if (!state.awaiting) { nextStep(); continue; }
+      const item = state.current, hint = state.hintFor === item.id;
+      if (!hint) asked.push(item.id);
+      await handleAnswer(item, !hint && wrong(item, asked.length) ? EXERCISE.wrongAnswer(item) : EXERCISE.correctAnswer(item));
+    }
+    while (!done) await new Promise((ok) => setTimeout(ok, 0)); // the engine saves first, and then reports the end
+    return asked;
+  };`;
+const pairs = (n) => JSON.stringify(Array.from({ length: n }, (_, i) => `v1-1-${i + 2}`));
+const run = (code, settings = {}) => inEngine(`${PLAY}\n${code}`, {
+  query: '', ctx: context({ variant: 'sjabloon-demo-tot-100', settings: { skills: ['vergelijken'], aantal: 10, ...settings } }),
+});
+
+describe('a series in Chrome', { skip: HAS_CHROME ? false : `Chrome not found at ${CHROME} (set CHROME_BIN)` }, () => {
+  describe('the length', () => {
+    test('is exactly aantal, also with mistakes', async () => {
+      const r = await run(`const asked = await play((item, n) => n % 3 === 1); return { n: asked.length, done, last: progress.at(-1) };`);
+      assert.equal(r.n, 10);
+      assert.equal(r.done.max, 10);
+      assert.deepEqual(r.last, [10, 10]);
+    });
+
+    test('a wrong item comes back after 3 other questions, in the place of a new one', async () => {
+      const r = await run(`return play((item, n) => n === 1);`);
+      assert.equal(r.length, 10);
+      assert.equal(r[4], r[0]);
+      assert.equal(new Set(r).size, 9);
+    });
+
+    test('a mistake at the end does not come back in this series, but at the front of the next session', async () => {
+      const r = await run(`const first = await play((item, n) => n >= 9); return { first, repeat: saved.repeat, second: await play() };`);
+      assert.equal(r.first.length, 10);
+      assert.deepEqual(r.repeat, r.first.slice(8));
+      assert.deepEqual(r.second.slice(0, 2), r.first.slice(8));
+    });
+  });
+});
