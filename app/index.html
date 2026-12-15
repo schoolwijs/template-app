@@ -883,7 +883,7 @@ const EXERCISE = {
 const LEVEL_UP = 2, LEVEL_DOWN = 2, MASTERED = 3, RETRY_AFTER = 3, MAX_RETRY = 2;
 // EXERCISE.retry = { max, fixed }: how often a wrong item comes back (default 2), and whether the series keeps its length (default no).
 // With `fixed`, the series has exactly `aantal` questions: a retry takes the place of a new question, and a retry that is not due
-// before the end is dropped. Then state.newCount counts the questions shown, new ones and retries.
+// before the end is dropped. Then state.shown counts the questions shown, new ones and retries.
 const retryMax = () => EXERCISE.retry?.max ?? MAX_RETRY;
 const fixedSeries = () => Boolean(EXERCISE.retry?.fixed);
 const SW_COVERAGE = 2; // each chosen skill gets ±2 questions per series (see chooseSkill)
@@ -1190,7 +1190,7 @@ function chooseSkill() {
   const per = Math.max(1, Math.min(SW_COVERAGE, Math.floor(questionCount() / list.length)));
   const gehad = (s) => state.history.filter((x) => x === s).length;
   const shortfall = list.filter((s) => gehad(s) < per);
-  if (list.length > 1 && shortfall.length && questionCount() - state.newCount <= shortfall.reduce((t, s) => t + per - gehad(s), 0)) return shortfall[0];
+  if (list.length > 1 && shortfall.length && questionCount() - state.shown <= shortfall.reduce((t, s) => t + per - gehad(s), 0)) return shortfall[0];
   // first apart: a released skill that the learner cannot do apart yet gets a block (max. 6 in a row)
   const block = unlocked.find((s) => !swCanSeparate(s) && !(state.history.length >= 6 && state.history.slice(-6).every((x) => x === s)));
   if (block) return block;
@@ -2081,7 +2081,7 @@ async function swBuildWorksheetPdf(PDFLib, { title, subtitle = '', presetId = '2
 /* <<< PRINT-PDF */
 
 // ---------- Series ----------
-const state = { step: 0, newCount: 0, retry: [], attempts: new Map(), firstTryCorrect: 0, newCorrect: 0, correctStreak: 0, wrongIds: [], history: [], current: null, shownAt: 0, awaiting: false, choice: null, repeat: [], hintFor: null, hint: null, phase: null, answers: 0 };
+const state = { step: 0, shown: 0, retry: [], attempts: new Map(), firstTryCorrect: 0, newCorrect: 0, correctStreak: 0, wrongIds: [], history: [], current: null, shownAt: 0, awaiting: false, choice: null, repeat: [], hintFor: null, hint: null, phase: null, answers: 0 };
 // Stream (stroom) and finality (finaliteit): the settings 'stroom' ('a' or 'b') and 'finaliteit' ('doorstroom', 'dubbel' or 'arbeidsmarkt') have
 // the option 'klas' ("Zoals de klas") in the manifest, as the first option and as the default. The engine turns that value into the value of the
 // class (sw.context.class), as llms.txt advises. The app never sees 'klas'. Without a value in the class (a guest, standalone, a mixed group, a
@@ -2298,7 +2298,7 @@ function showStart() {
 async function startSeries() {
   model = await loadModel();
   state.repeat = persist ? ((await sw.storage.get('repeat').catch(() => null)) ?? []).slice(-3) : [];
-  Object.assign(state, { step: 0, newCount: 0, retry: [], attempts: new Map(), firstTryCorrect: 0, newCorrect: 0, correctStreak: 0, wrongIds: [], history: [] });
+  Object.assign(state, { step: 0, shown: 0, retry: [], attempts: new Map(), firstTryCorrect: 0, newCorrect: 0, correctStreak: 0, wrongIds: [], history: [] });
   if (SHOT && SHOT !== 'voorbeeld') for (const s of EXERCISE.skills) for (let n = 1; n <= N; n++) skillModel(s).seen.push(n); // test modes: no examples
   if (SHOT && SHOT_LEVEL) for (const s of EXERCISE.skills) skillModel(s).level = Math.min(N, SHOT_LEVEL);
   showScreen('practice');
@@ -2309,14 +2309,14 @@ async function startSeries() {
 function nextStep() {
   cleanUp();
   if (state.explore) return swExplore({ ...state.explore, screen: 'vraag', fresh: true }); // explore (verkennen): a new question
-  const full = fixedSeries() && state.newCount >= questionCount(); // no room left for a retry
+  const full = fixedSeries() && state.shown >= questionCount(); // no room left for a retry
   const dueIndex = full ? -1 : state.retry.findIndex((t) => t.dueAt <= state.step);
   let item = null;
-  if (dueIndex >= 0) { item = state.retry.splice(dueIndex, 1)[0].item; if (fixedSeries()) state.newCount++; }
-  else if (state.newCount < questionCount()) {
-    const id = SHOT && SHOT_ITEM && state.newCount === 0 ? SHOT_ITEM : state.repeat.shift();
+  if (dueIndex >= 0) { item = state.retry.splice(dueIndex, 1)[0].item; if (fixedSeries()) state.shown++; }
+  else if (state.shown < questionCount()) {
+    const id = SHOT && SHOT_ITEM && state.shown === 0 ? SHOT_ITEM : state.repeat.shift();
     item = (id && EXERCISE.itemFromId(id)) || null;
-    if (SHOT && SHOT_ITEM && state.newCount === 0 && !item) registerError(`itemFromId gaf niets voor ${SHOT_ITEM}`);
+    if (SHOT && SHOT_ITEM && state.shown === 0 && !item) registerError(`itemFromId gaf niets voor ${SHOT_ITEM}`);
     if (!item) {
       const skill = chooseSkill();
       const m = skillModel(skill);
@@ -2327,7 +2327,7 @@ function nextStep() {
       item = EXERCISE.makeItem(skill, m.level, rnd, settings());
       for (let i = 0; i < 12 && item && state.attempts.has(item.id); i++) item = EXERCISE.makeItem(skill, m.level, rnd, settings());
     }
-    state.newCount++;
+    state.shown++;
   } else if (state.retry.length && !fixedSeries()) item = state.retry.shift().item;
   if (!item) return finish();
   showQuestion(item);
@@ -2365,7 +2365,7 @@ function setPills(skill, level) {
   const visible = [label, withLevel ? (typeof SW_HEADER.level === 'function' ? SW_HEADER.level(level, N, skill) : `niveau ${level}`) : ''].filter(Boolean).join(' · ');
   $('levelPill').hidden = N <= 1 || !visible;
   swSetPill($('levelPill'), visible, [label, withLevel ? `niveau ${level} van ${N}` : ''].filter(Boolean).join(', '));
-  const num = Math.min(state.newCount, questionCount());
+  const num = Math.min(state.shown, questionCount());
   $('progress').hidden = SW_HEADER.progress === false;
   swSetPill($('progress'), typeof SW_HEADER.progress === 'function' ? SW_HEADER.progress(num, questionCount()) : `${num} / ${questionCount()}`, `Vraag ${num} van ${questionCount()}`);
 }
@@ -2494,7 +2494,7 @@ async function handleAnswer(item, response, el) {
   }
   if (exploring) return;
   reportAnswer({ item: item.id, skills: [item.skill], correct: correct, score: assessment.score, response: response, expected: EXERCISE.correctAnswer(item), errorType: correct ? undefined : (assessment.errorType ?? 'andere'), hints: withHint ? 1 : undefined, ms: time });
-  sw.progress(state.step, state.step + Math.max(0, questionCount() - state.newCount) + (fixedSeries() ? 0 : state.retry.length));
+  sw.progress(state.step, state.step + Math.max(0, questionCount() - state.shown) + (fixedSeries() ? 0 : state.retry.length));
   for (const m of EXERCISE.milestones ?? []) if (m.check(stats())) reportMilestone(m.id);
   save();
 }
@@ -2514,7 +2514,7 @@ function swReadExplanation(item, assessment) {
 }
 
 function stats() {
-  return { done: state.newCount >= questionCount() && (fixedSeries() || !state.retry.length), model, correctStreak: state.correctStreak, firstTryCorrect: state.firstTryCorrect, count: questionCount(), wrongIds: state.wrongIds, settings: settings() };
+  return { done: state.shown >= questionCount() && (fixedSeries() || !state.retry.length), model, correctStreak: state.correctStreak, firstTryCorrect: state.firstTryCorrect, count: questionCount(), wrongIds: state.wrongIds, settings: settings() };
 }
 
 // After the last answer, the stage no longer reacts, until the next question (not at the hint: the second chance still comes).
@@ -2574,7 +2574,7 @@ function swFeedbackBox(assessment, correct, messages, short, reserve = false) {
   f.innerHTML = `<p class="title">${assessment.title ?? (correct ? 'Juist!' : 'Nog niet')}</p>${short ? '' : `<div class="text">${assessment.explanation ?? ''}</div>`}${messages.map((m) => `<p class="level">${m}</p>`).join('')}`;
   if (short) return f;
   const b = document.createElement('button'); b.className = 'sw-button next'; b.type = 'button';
-  b.textContent = state.newCount >= questionCount() && (fixedSeries() || !state.retry.length) ? 'Afronden' : 'Volgende';
+  b.textContent = state.shown >= questionCount() && (fixedSeries() || !state.retry.length) ? 'Afronden' : 'Volgende';
   if (reserve) { f.setAttribute('aria-hidden', 'true'); f.inert = true; } else b.addEventListener('click', nextStep);
   f.append(b); // right under the text of the feedback, not far away at the bottom right
   return f;
