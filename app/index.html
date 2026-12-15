@@ -767,11 +767,12 @@ const EXERCISE = {
     if (!rest.some((x) => x > limit)) rest[0] = limit + 1 + Math.floor(rnd() * 5);
     return this.itemFromId(`a${n}-${limit}-${[...rest, limit].sort((x, y) => (x * 7) % 11 - (y * 7) % 11).join('-')}`);
   },
-  // Rebuild an item from its id (for repetition across sessions).
+  // Rebuild an item from its id (for repetition across sessions). key says what the item asks, when two ids can ask the same:
+  // 3 and 7, or 7 and 3. Then a series does not ask both.
   itemFromId(id) {
     const [prefix, ...rest] = id.split('-'); const kind = prefix[0], level = Number(prefix.slice(1)); const g = rest.map(Number);
     if (!level || g.some(isNaN)) return null;
-    if (kind === 'v' && g.length === 2) return { id, skill: 'vergelijken', level, a: g[0], b: g[1], correct: String(Math.max(...g)) };
+    if (kind === 'v' && g.length === 2) return { id, key: `v-${Math.min(...g)}-${Math.max(...g)}`, skill: 'vergelijken', level, a: g[0], b: g[1], correct: String(Math.max(...g)) };
     if (kind === 'o') return { id, skill: 'ordenen', level, numbers: g, correct: [...g].sort((x, y) => x - y).join(' ') };
     if (kind === 'k') return { id, skill: 'koppelen', level, numbers: g, correct: asText(Object.fromEntries(g.map((x) => [x, WORDS[x]]))) };
     if (kind === 's') return { id, skill: 'sorteren', level, numbers: g, correct: asText(Object.fromEntries(g.map((x) => [x, x % 2 ? 'oneven' : 'even']))) };
@@ -872,7 +873,10 @@ const EXERCISE = {
    - first attempt wrong and the app has a hint → first the hint and a second chance, only then the explanation
    - the stage keeps its place and size during one question: the engine decides the split of stage and panel (data-panel) and
      reserves the space of the hint and the feedback (swReserveSpace); it fits the letters once for that heaviest state
-   - a wrong item comes back after 3 other questions (max 2×) and at the front of the next session
+   - a series has exactly `aantal` questions: a wrong item comes back after 3 other questions (max 2×), in the place of a new
+     one. A wrong item that has no place left comes at the front of the next session.
+   - an item comes again as a new question only when every item of the chosen skills, at their level, was asked; then the oldest comes first
+   - the score is the number of questions with a correct answer without a hint, out of `aantal`; a retry counts like any other question
    - first apart, then mixed: a new skill gets a block until the learner can do it apart
      (level 2); then the skills mix, weakest first, never the same one 3× in a row
    - variants: the fields of EXERCISE.variants[sw.context.variant] replace those of EXERCISE (standalone:
@@ -880,15 +884,15 @@ const EXERCISE = {
    - coverage: if the remaining questions are just enough to give each chosen skill ±2 questions, then
      the skills that had too few get their turn, in the order of the learning path
    ============================================================================ */
+// The version of part 4 and TEMPLATE-COMPONENTS. An app takes it over with tools/upgrade_motor.mjs. Raise it when you change them.
+const SW_ENGINE_VERSION = 1;
 const LEVEL_UP = 2, LEVEL_DOWN = 2, MASTERED = 3, RETRY_AFTER = 3, MAX_RETRY = 2;
-// EXERCISE.retry = { max, fixed }: how often a wrong item comes back (default 2), and whether the series keeps its length (default no).
-// With `fixed`, the series has exactly `aantal` questions: a retry takes the place of a new question, and a retry that is not due
-// before the end is dropped. Then state.newCount counts the questions shown, new ones and retries.
+// EXERCISE.retry = { max }: how often a wrong item comes back in the series (default 2).
 const retryMax = () => EXERCISE.retry?.max ?? MAX_RETRY;
-const fixedSeries = () => Boolean(EXERCISE.retry?.fixed);
 const SW_COVERAGE = 2; // each chosen skill gets ±2 questions per series (see chooseSkill)
 const $ = (id) => document.getElementById(id);
 const html = document.documentElement;
+html.dataset.swEngine = String(SW_ENGINE_VERSION);
 const PARAMS = new URLSearchParams(location.search);
 const SHOT = PARAMS.get('scherm'); // start|voorbeeld|vraag|juist|feedback (= tweede: the second chance, or the feedback without a hint)|uitleg|einde|automatisch
 const SHOT_SKILL = PARAMS.get('vaardigheid'); // test modes: force a skill, for example ?scherm=vraag&vaardigheid=ordenen
@@ -1190,7 +1194,7 @@ function chooseSkill() {
   const per = Math.max(1, Math.min(SW_COVERAGE, Math.floor(questionCount() / list.length)));
   const gehad = (s) => state.history.filter((x) => x === s).length;
   const shortfall = list.filter((s) => gehad(s) < per);
-  if (list.length > 1 && shortfall.length && questionCount() - state.newCount <= shortfall.reduce((t, s) => t + per - gehad(s), 0)) return shortfall[0];
+  if (list.length > 1 && shortfall.length && questionCount() - state.shown <= shortfall.reduce((t, s) => t + per - gehad(s), 0)) return shortfall[0];
   // first apart: a released skill that the learner cannot do apart yet gets a block (max. 6 in a row)
   const block = unlocked.find((s) => !swCanSeparate(s) && !(state.history.length >= 6 && state.history.slice(-6).every((x) => x === s)));
   if (block) return block;
@@ -2081,7 +2085,7 @@ async function swBuildWorksheetPdf(PDFLib, { title, subtitle = '', presetId = '2
 /* <<< PRINT-PDF */
 
 // ---------- Series ----------
-const state = { step: 0, newCount: 0, retry: [], attempts: new Map(), firstTryCorrect: 0, newCorrect: 0, correctStreak: 0, wrongIds: [], history: [], current: null, shownAt: 0, awaiting: false, choice: null, repeat: [], hintFor: null, hint: null, phase: null, answers: 0 };
+const state = { step: 0, shown: 0, retry: [], asked: new Map(), attempts: new Map(), firstTryCorrect: 0, points: 0, correctStreak: 0, wrongIds: [], history: [], current: null, shownAt: 0, awaiting: false, choice: null, repeat: [], hintFor: null, hint: null, phase: null, answers: 0 };
 // Stream (stroom) and finality (finaliteit): the settings 'stroom' ('a' or 'b') and 'finaliteit' ('doorstroom', 'dubbel' or 'arbeidsmarkt') have
 // the option 'klas' ("Zoals de klas") in the manifest, as the first option and as the default. The engine turns that value into the value of the
 // class (sw.context.class), as llms.txt advises. The app never sees 'klas'. Without a value in the class (a guest, standalone, a mixed group, a
@@ -2298,38 +2302,61 @@ function showStart() {
 async function startSeries() {
   model = await loadModel();
   state.repeat = persist ? ((await sw.storage.get('repeat').catch(() => null)) ?? []).slice(-3) : [];
-  Object.assign(state, { step: 0, newCount: 0, retry: [], attempts: new Map(), firstTryCorrect: 0, newCorrect: 0, correctStreak: 0, wrongIds: [], history: [] });
+  Object.assign(state, { step: 0, shown: 0, retry: [], asked: new Map(), attempts: new Map(), firstTryCorrect: 0, points: 0, correctStreak: 0, wrongIds: [], history: [] });
   if (SHOT && SHOT !== 'voorbeeld') for (const s of EXERCISE.skills) for (let n = 1; n <= N; n++) skillModel(s).seen.push(n); // test modes: no examples
   if (SHOT && SHOT_LEVEL) for (const s of EXERCISE.skills) skillModel(s).level = Math.min(N, SHOT_LEVEL);
   showScreen('practice');
   nextStep();
 }
 
-// Choose what comes now: a retry that is due, a repetition from the previous session, or a new item.
+// What an item asks. Two items with the same key are the same question for the learner, for example with other wrong choices.
+const swKey = (item) => item.key ?? item.id;
+// A new item that this series did not ask yet, or null. A series is short, so many draws find the last free item of a small
+// pool, and in a big pool the first draw is almost always free.
+const SW_DRAWS = 200;
+function swNewItem(skill) {
+  const level = skillModel(skill).level;
+  for (let i = 0; i < SW_DRAWS; i++) {
+    const item = EXERCISE.makeItem(skill, level, rnd, settings());
+    if (!item) return null;
+    if (!state.asked.has(swKey(item))) return item;
+  }
+  return null;
+}
+// Every item was asked: the one of the longest time ago comes again. A retry of it that was not due yet is no longer needed.
+function swOldestItem() {
+  const item = state.asked.values().next().value ?? null;
+  if (item) state.retry = state.retry.filter((t) => t.item.id !== item.id);
+  return item;
+}
+// Choose what comes now: a retry that is due, a repetition from the previous session, a new item, or else the oldest item again.
 function nextStep() {
   cleanUp();
   if (state.explore) return swExplore({ ...state.explore, screen: 'vraag', fresh: true }); // explore (verkennen): a new question
-  const full = fixedSeries() && state.newCount >= questionCount(); // no room left for a retry
-  const dueIndex = full ? -1 : state.retry.findIndex((t) => t.dueAt <= state.step);
+  if (state.shown >= questionCount()) return finish();
+  const dueIndex = state.retry.findIndex((t) => t.dueAt <= state.step);
   let item = null;
-  if (dueIndex >= 0) { item = state.retry.splice(dueIndex, 1)[0].item; if (fixedSeries()) state.newCount++; }
-  else if (state.newCount < questionCount()) {
-    const id = SHOT && SHOT_ITEM && state.newCount === 0 ? SHOT_ITEM : state.repeat.shift();
+  if (dueIndex >= 0) item = state.retry.splice(dueIndex, 1)[0].item;
+  else {
+    const id = SHOT && SHOT_ITEM && state.shown === 0 ? SHOT_ITEM : state.repeat.shift();
     item = (id && EXERCISE.itemFromId(id)) || null;
-    if (SHOT && SHOT_ITEM && state.newCount === 0 && !item) registerError(`itemFromId gaf niets voor ${SHOT_ITEM}`);
+    if (SHOT && SHOT_ITEM && state.shown === 0 && !item) registerError(`itemFromId gaf niets voor ${SHOT_ITEM}`);
+    if (item && state.asked.has(swKey(item))) item = null;
     if (!item) {
-      const skill = chooseSkill();
-      const m = skillModel(skill);
-      if (!m.seen.includes(m.level) && !(m.quick && m.level > 1) && EXERCISE.example?.(skill, m.level, settings())) {
+      // the chosen skill, or another chosen skill when everything of that one was asked
+      const first = chooseSkill();
+      const skill = [first, ...chosenSkills().filter((s) => s !== first)].find((s) => (item = swNewItem(s)));
+      const m = skill && skillModel(skill);
+      if (m && !m.seen.includes(m.level) && !(m.quick && m.level > 1) && EXERCISE.example?.(skill, m.level, settings())) {
         m.seen.push(m.level);
         return showExample(skill, m.level);
       }
-      item = EXERCISE.makeItem(skill, m.level, rnd, settings());
-      for (let i = 0; i < 12 && item && state.attempts.has(item.id); i++) item = EXERCISE.makeItem(skill, m.level, rnd, settings());
+      item ??= swOldestItem();
     }
-    state.newCount++;
-  } else if (state.retry.length && !fixedSeries()) item = state.retry.shift().item;
+  }
   if (!item) return finish();
+  state.asked.delete(swKey(item)); state.asked.set(swKey(item), item); // the Map keeps the order: the oldest first
+  state.shown++;
   showQuestion(item);
 }
 
@@ -2365,7 +2392,7 @@ function setPills(skill, level) {
   const visible = [label, withLevel ? (typeof SW_HEADER.level === 'function' ? SW_HEADER.level(level, N, skill) : `niveau ${level}`) : ''].filter(Boolean).join(' · ');
   $('levelPill').hidden = N <= 1 || !visible;
   swSetPill($('levelPill'), visible, [label, withLevel ? `niveau ${level} van ${N}` : ''].filter(Boolean).join(', '));
-  const num = Math.min(state.newCount, questionCount());
+  const num = Math.min(state.shown, questionCount());
   $('progress').hidden = SW_HEADER.progress === false;
   swSetPill($('progress'), typeof SW_HEADER.progress === 'function' ? SW_HEADER.progress(num, questionCount()) : `${num} / ${questionCount()}`, `Vraag ${num} van ${questionCount()}`);
 }
@@ -2466,7 +2493,7 @@ async function handleAnswer(item, response, el) {
   if (!withHint && !exploring) {
     attempt++; state.attempts.set(item.id, attempt);
     state.step++; state.history.push(item.skill);
-    if (correct) { state.correctStreak++; if (attempt === 1) state.firstTryCorrect++; }
+    if (correct) { state.points++; state.correctStreak++; if (attempt === 1) state.firstTryCorrect++; }
     else {
       state.correctStreak = 0; state.wrongIds.push(item.id);
       if (attempt <= retryMax()) state.retry.push({ item, dueAt: state.step + RETRY_AFTER });
@@ -2494,7 +2521,7 @@ async function handleAnswer(item, response, el) {
   }
   if (exploring) return;
   reportAnswer({ item: item.id, skills: [item.skill], correct: correct, score: assessment.score, response: response, expected: EXERCISE.correctAnswer(item), errorType: correct ? undefined : (assessment.errorType ?? 'andere'), hints: withHint ? 1 : undefined, ms: time });
-  sw.progress(state.step, state.step + Math.max(0, questionCount() - state.newCount) + (fixedSeries() ? 0 : state.retry.length));
+  sw.progress(state.step, questionCount());
   for (const m of EXERCISE.milestones ?? []) if (m.check(stats())) reportMilestone(m.id);
   save();
 }
@@ -2514,7 +2541,7 @@ function swReadExplanation(item, assessment) {
 }
 
 function stats() {
-  return { done: state.newCount >= questionCount() && (fixedSeries() || !state.retry.length), model, correctStreak: state.correctStreak, firstTryCorrect: state.firstTryCorrect, count: questionCount(), wrongIds: state.wrongIds, settings: settings() };
+  return { done: state.shown >= questionCount(), model, correctStreak: state.correctStreak, firstTryCorrect: state.firstTryCorrect, count: questionCount(), wrongIds: state.wrongIds, settings: settings() };
 }
 
 // After the last answer, the stage no longer reacts, until the next question (not at the hint: the second chance still comes).
@@ -2574,7 +2601,7 @@ function swFeedbackBox(assessment, correct, messages, short, reserve = false) {
   f.innerHTML = `<p class="title">${assessment.title ?? (correct ? 'Juist!' : 'Nog niet')}</p>${short ? '' : `<div class="text">${assessment.explanation ?? ''}</div>`}${messages.map((m) => `<p class="level">${m}</p>`).join('')}`;
   if (short) return f;
   const b = document.createElement('button'); b.className = 'sw-button next'; b.type = 'button';
-  b.textContent = state.newCount >= questionCount() && (fixedSeries() || !state.retry.length) ? 'Afronden' : 'Volgende';
+  b.textContent = state.shown >= questionCount() ? 'Afronden' : 'Volgende';
   if (reserve) { f.setAttribute('aria-hidden', 'true'); f.inert = true; } else b.addEventListener('click', nextStep);
   f.append(b); // right under the text of the feedback, not far away at the bottom right
   return f;
@@ -2603,11 +2630,11 @@ function swEndTitle(score, max) {
 async function finish() {
   cleanUp();
   const max = questionCount();
-  const score = Math.min(state.firstTryCorrect, max);
+  const score = state.points; // one point for each question that is correct without a hint, also for a retry
   for (const m of EXERCISE.milestones ?? []) if (m.check({ ...stats(), done: true })) reportMilestone(m.id);
   await save();
   $('endTitle').textContent = classroom ? 'Reeks klaar!' : swEndTitle(score, max);
-  $('endScore').textContent = classroom ? '' : `${score} van de ${max} in één keer juist`;
+  $('endScore').textContent = classroom ? '' : `${score} van de ${max} juist`;
   $('endText').innerHTML = EXERCISE.endText?.(stats()) ?? '';
   $('endLevels').innerHTML = N > 1 ? chosenSkills().map((s) => `<span class="sw-pill">${EXERCISE.skillLabel?.(s) ?? s}: niveau ${skillModel(s).level}${skillModel(s).mastered ? ' ★' : ''}</span>`).join('') : '';
   $('progress').hidden = true; $('levelPill').hidden = true;
@@ -2648,7 +2675,8 @@ async function playAuto() {
     await handleAnswer(item, wrong ? EXERCISE.wrongAnswer(item) : EXERCISE.correctAnswer(item));
     await new Promise((r) => setTimeout(r, 0));
   }
-  html.dataset.swAutoplay = JSON.stringify({ steps, answers: log.filter((x) => x.m === 'answer').length, hints: log.filter((x) => x.m === 'answer' && x.p?.hints).length, complete: log.filter((x) => x.m === 'complete').length, order: log.filter((x) => x.m === 'answer').map((x) => `${x.p.skills[0]}${x.p.correct === false || (x.p.score ?? 1) < 1 ? '✗' : '✓'}${x.p.hints ? '(tip)' : ''}`).join(' '), milestones: log.filter((x) => x.m === 'milestone').map((x) => x.p), model: Object.fromEntries(Object.entries(model).map(([k, v]) => [k, v.level])) });
+  const first = log.filter((x) => x.m === 'answer' && !x.p?.hints);
+  html.dataset.swAutoplay = JSON.stringify({ steps, questions: first.length, correct: first.filter((x) => x.p.correct ?? x.p.score === 1).length, ...log.find((x) => x.m === 'complete')?.p, answers: log.filter((x) => x.m === 'answer').length, hints: log.filter((x) => x.m === 'answer' && x.p?.hints).length, complete: log.filter((x) => x.m === 'complete').length, order: log.filter((x) => x.m === 'answer').map((x) => `${x.p.skills[0]}${x.p.correct === false || (x.p.score ?? 1) < 1 ? '✗' : '✓'}${x.p.hints ? '(tip)' : ''}`).join(' '), milestones: log.filter((x) => x.m === 'milestone').map((x) => x.p), model: Object.fromEntries(Object.entries(model).map(([k, v]) => [k, v.level])) });
 }
 
 // ---------- Explore (verkennen): the teacher chooses a skill, level and screen in the bar of Schoolwijs ----------

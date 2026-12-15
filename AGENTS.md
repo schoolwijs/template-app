@@ -41,4 +41,6 @@ These rules apply to all copy: code comments, the README and the texts of the de
 
 ## Other rules
 
+Do you change part 4 or the block `TEMPLATE-COMPONENTS` of `app/index.html`? Then raise `SW_ENGINE_VERSION`, once per pull request, and update `tools/engine-version.json`. A test checks this and gives the new hash.
+
 Follow `AGENTS.md` of `schoolwijs/platform` for commits. Its section "Other repositories" tells how a change of the platform reaches this repository.

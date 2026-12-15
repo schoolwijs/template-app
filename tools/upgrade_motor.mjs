@@ -28,11 +28,15 @@ function cssBlock(s) {
   return j < 0 ? null : s.slice(i, j + CSS_END.length);
 }
 
+/** The version of the engine. An engine from before the version numbers has none. */
+const version = (s) => /^const SW_ENGINE_VERSION = (\d+);/m.exec(s)?.[1] ?? 'zonder versie';
+
 function upgrade(source, app) {
   const f = join(app, 'index.html');
   let s = readFileSync(f, 'utf8');
   if (s.split(ENGINE).length !== 2) return `✗ ${f}: markering van deel 4 (ENGINE) niet (precies één keer) gevonden`;
   const out = join(dirname(app), '.check');
+  const from = version(s);
   mkdirSync(out, { recursive: true });
   copyFileSync(f, join(out, 'index.before-upgrade.html'));
   s = s.slice(0, s.indexOf(ENGINE)) + source.slice(source.indexOf(ENGINE));
@@ -46,7 +50,7 @@ function upgrade(source, app) {
     s = `${s.slice(0, k)}${newCss}\n${s.slice(k)}`;
   }
   writeFileSync(f, s);
-  return `✓ ${f}`;
+  return `✓ ${f}: motor ${from} → ${version(s)}`;
 }
 
 const [templateArg, ...apps] = process.argv.slice(2);

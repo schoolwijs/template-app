@@ -312,14 +312,11 @@ describe('check_app.mjs in Chrome', { skip: existsSync(CHROME) ? false : `Chrome
     }
   });
 
-  test('with retry.fixed the series keeps its length: a retry takes the place of a new question', { timeout: 1200000 }, () => {
-    const app = copyApp({ 'index.html': (html) => html.replace('const EXERCISE = {', 'const EXERCISE = {\n  retry: { max: 1, fixed: true },') });
-    const { code, out } = check([app]);
-    assert.equal(code, 0, out);
-    // The autoplay answers wrongly a few times. Without the option it needs 15 questions for aantal 10 (a second chance after a tip is no new question).
-    const m = /· variant sjabloon-demo-tot-100: autoplay: (\d+) antwoorden \((\d+) na een tip\)/.exec(out);
-    assert.ok(m, out);
-    assert.equal(Number(m[1]) - Number(m[2]), 10, out);
+  test('reports a score that does not match the answers', { timeout: 600000 }, () => {
+    const app = copyApp({ 'schoolwijs.json': singleApp, 'index.html': (html) => html.replace('const score = state.points;', 'const score = 1;') });
+    const { code, out } = check([app, '--geen-schermafdruk']);
+    assert.equal(code, 1, out);
+    assert.match(out, /autoplay: de score is 1 van 10, maar \d+ van de 10 vragen waren juist zonder tip/);
   });
 
   test('reports a variant that is not in EXERCISE.variants', { timeout: 600000 }, () => {

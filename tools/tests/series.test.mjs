@@ -1,0 +1,108 @@
+// Tests of the series in the engine of app/index.html, in headless Chrome: how many questions come, which ones, and the score.
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+import { CHROME, HAS_CHROME, context, inEngine } from './engine-helper.mjs';
+
+// play(wrong) plays a whole series as a learner (leerling). wrong(item, n) says if question n gets a wrong answer first; the answer
+// after a hint (tip) is always correct. `asked` has the ids in the order of the questions, `done` what evidence.complete got.
+// pool(skill, ids) lets makeItem draw from these ids only.
+const PLAY = `
+  const saved = {}, progress = []; let done = null;
+  sw.storage.get = async (k) => saved[k] ?? null; sw.storage.set = async (k, v) => { saved[k] = structuredClone(v); };
+  sw.evidence.complete = async (c) => { done = c; return {}; };
+  sw.progress = (d, t) => { progress.push([d, t]); };
+  const pools = {}, pool = (skill, ids) => { pools[skill] = ids; };
+  const make = EXERCISE.makeItem;
+  EXERCISE.makeItem = function (skill, level, rnd, inst) { const ids = pools[skill]; return ids ? this.itemFromId(ids[Math.floor(rnd() * ids.length)]) : make.call(this, skill, level, rnd, inst); };
+  const play = async (wrong = () => false) => {
+    const asked = [], examples = []; completed = false; done = null; progress.length = 0;
+    await startSeries();
+    for (let i = 0; i < 500 && !$('practice').hidden; i++) {
+      if (!state.awaiting) { nextStep(); continue; }
+      const item = state.current, hint = state.hintFor === item.id;
+      if (!hint) asked.push(item.id);
+      await handleAnswer(item, !hint && wrong(item, asked.length) ? EXERCISE.wrongAnswer(item) : EXERCISE.correctAnswer(item));
+    }
+    while (!done) await new Promise((ok) => setTimeout(ok, 0)); // the engine saves first, and then reports the end
+    return asked;
+  };`;
+const pairs = (n) => JSON.stringify(Array.from({ length: n }, (_, i) => `v1-1-${i + 2}`));
+const run = (code, settings = {}) => inEngine(`${PLAY}\n${code}`, {
+  query: '', ctx: context({ variant: 'sjabloon-demo-tot-100', settings: { skills: ['vergelijken'], aantal: 10, ...settings } }),
+});
+
+describe('a series in Chrome', { skip: HAS_CHROME ? false : `Chrome not found at ${CHROME} (set CHROME_BIN)` }, () => {
+  describe('the length', () => {
+    test('is exactly aantal, also with mistakes', async () => {
+      const r = await run(`const asked = await play((item, n) => n % 3 === 1); return { n: asked.length, done, last: progress.at(-1) };`);
+      assert.equal(r.n, 10);
+      assert.equal(r.done.max, 10);
+      assert.deepEqual(r.last, [10, 10]);
+    });
+
+    test('a wrong item comes back after 3 other questions, in the place of a new one', async () => {
+      const r = await run(`return play((item, n) => n === 1);`);
+      assert.equal(r.length, 10);
+      assert.equal(r[4], r[0]);
+      assert.equal(new Set(r).size, 9);
+    });
+
+    test('a mistake at the end does not come back in this series, but at the front of the next session', async () => {
+      const r = await run(`const first = await play((item, n) => n >= 9); return { first, repeat: saved.repeat, second: await play() };`);
+      assert.equal(r.first.length, 10);
+      assert.deepEqual(r.repeat, r.first.slice(8));
+      assert.deepEqual(r.second.slice(0, 2), r.first.slice(8));
+    });
+  });
+
+  describe('the score', () => {
+    const end = "{ ...done, text: $('endScore').textContent, title: $('endTitle').textContent }";
+
+    test('each question is one point, also a retry: one mistake in 10 gives 9 of 10', async () => {
+      const r = await run(`await play((item, n) => n === 1); return ${end};`);
+      assert.deepEqual(r, { score: 9, max: 10, text: '9 van de 10 juist', title: 'Goed gedaan!' });
+    });
+
+    test('a correct answer after a hint gives no point', async () => {
+      const r = await run(`const hints = []; sw.evidence.answer = async (a) => { if (a.hints) hints.push(a.correct); return {}; };
+        await play(() => true); return { hints, end: ${end} };`);
+      assert.ok(r.hints.length > 0 && r.hints.every(Boolean), 'the learner answered correctly after each hint');
+      assert.deepEqual(r.end, { score: 0, max: 10, text: '0 van de 10 juist', title: 'Dit lukte nog niet' });
+    });
+
+    test('everything correct is the maximum', async () => {
+      const r = await run(`await play(); return ${end};`);
+      assert.deepEqual(r, { score: 10, max: 10, text: '10 van de 10 juist', title: 'Alles in één keer juist!' });
+    });
+  });
+
+  describe('the choice of the questions', () => {
+    test('asks each item of a small pool once, before one comes again', async () => {
+      const r = await run(`pool('vergelijken', ${pairs(10)}); const all = []; for (let i = 0; i < 20; i++) all.push(await play()); return all;`);
+      for (const asked of r) assert.equal(new Set(asked).size, 10, asked.join(' '));
+    });
+
+    test('keeps its length when the pool is empty: then the item of the longest time ago comes again, and it can score', async () => {
+      const r = await run(`pool('vergelijken', ${pairs(4)}); return { asked: await play(), done };`);
+      assert.equal(new Set(r.asked.slice(0, 4)).size, 4);
+      assert.deepEqual(r.asked.slice(4), [...r.asked.slice(0, 4), ...r.asked.slice(0, 2)]);
+      assert.deepEqual(r.done, { score: 10, max: 10 });
+    });
+
+    test('never shows the same item twice in a row, also with mistakes in a very small pool', async () => {
+      const r = await run(`pool('vergelijken', ${pairs(2)}); const all = []; for (let i = 0; i < 5; i++) all.push(await play((item, n) => n % 2 === 0)); return all;`);
+      for (const asked of r) { assert.equal(asked.length, 10); asked.forEach((id, i) => assert.notEqual(id, asked[i - 1], asked.join(' '))); }
+    });
+
+    test('takes another chosen skill (vaardigheid) when the pool of one skill is empty', async () => {
+      const r = await run(`pool('vergelijken', ${pairs(3)}); return play();`, { skills: ['vergelijken', 'ordenen'] });
+      assert.equal(r.length, 10);
+      assert.equal(new Set(r).size, 10, r.join(' '));
+    });
+
+    test('a key says that two items ask the same: 3 and 7 is the same question as 7 and 3', async () => {
+      const r = await run(`pool('vergelijken', ['v1-3-7', 'v1-7-3', 'v2-3-7', 'v1-4-9']); return (await play()).slice(0, 2);`);
+      assert.ok(r.includes('v1-4-9'), r.join(' '));
+    });
+  });
+});

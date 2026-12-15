@@ -325,6 +325,10 @@ function checkDynamic(app, m, r, options, variant = null, first = true) {
   if (!auto || !Object.keys(auto).length) r.error('autoplay: de reeks liep niet tot het einde (data-sw-autoplay ontbreekt)');
   else {
     if (auto.complete !== 1) r.error(`autoplay: evidence.complete werd ${text(auto.complete)} keer opgeroepen (moet 1 zijn)`);
+    // An engine without a version does not give `questions`.
+    if (auto.questions !== undefined && (auto.score !== auto.correct || auto.max !== auto.questions)) {
+      r.error(`autoplay: de score is ${text(auto.score)} van ${text(auto.max)}, maar ${text(auto.correct)} van de ${text(auto.questions)} vragen waren juist zonder tip`);
+    }
     if (a.errors || a.consoleErrors?.length) r.error(`autoplay: fouten ${text(a.errorList)} ${text(a.consoleErrors)}`);
     r.info.push(`autoplay: ${text(auto.answers)} antwoorden (${auto.hints ?? 0} na een tip) in ${text(auto.steps)} stappen, complete=${text(auto.complete)}, ` +
       `mijlpalen=${text(auto.milestones)}, eindniveaus=${text(auto.model)}`);
