@@ -54,4 +54,25 @@ describe('a series in Chrome', { skip: HAS_CHROME ? false : `Chrome not found at
       assert.deepEqual(r.second.slice(0, 2), r.first.slice(8));
     });
   });
+
+  describe('the score', () => {
+    const end = "{ ...done, text: $('endScore').textContent, title: $('endTitle').textContent }";
+
+    test('each question is one point, also a retry: one mistake in 10 gives 9 of 10', async () => {
+      const r = await run(`await play((item, n) => n === 1); return ${end};`);
+      assert.deepEqual(r, { score: 9, max: 10, text: '9 van de 10 juist', title: 'Goed gedaan!' });
+    });
+
+    test('a correct answer after a hint gives no point', async () => {
+      const r = await run(`const hints = []; sw.evidence.answer = async (a) => { if (a.hints) hints.push(a.correct); return {}; };
+        await play(() => true); return { hints, end: ${end} };`);
+      assert.ok(r.hints.length > 0 && r.hints.every(Boolean), 'the learner answered correctly after each hint');
+      assert.deepEqual(r.end, { score: 0, max: 10, text: '0 van de 10 juist', title: 'Dit lukte nog niet' });
+    });
+
+    test('everything correct is the maximum', async () => {
+      const r = await run(`await play(); return ${end};`);
+      assert.deepEqual(r, { score: 10, max: 10, text: '10 van de 10 juist', title: 'Alles in één keer juist!' });
+    });
+  });
 });

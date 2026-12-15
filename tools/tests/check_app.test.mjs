@@ -312,6 +312,13 @@ describe('check_app.mjs in Chrome', { skip: existsSync(CHROME) ? false : `Chrome
     }
   });
 
+  test('reports a score that does not match the answers', { timeout: 600000 }, () => {
+    const app = copyApp({ 'schoolwijs.json': singleApp, 'index.html': (html) => html.replace('const score = state.points;', 'const score = 1;') });
+    const { code, out } = check([app, '--geen-schermafdruk']);
+    assert.equal(code, 1, out);
+    assert.match(out, /autoplay: de score is 1 van 10, maar \d+ van de 10 vragen waren juist zonder tip/);
+  });
+
   test('reports a variant that is not in EXERCISE.variants', { timeout: 600000 }, () => {
     const app = copyApp({ 'schoolwijs.json': singleApp });
     const { code, out } = check([app, '--geen-schermafdruk'], { SW_QUERY: 'variant=weg' });
