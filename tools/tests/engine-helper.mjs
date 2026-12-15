@@ -77,13 +77,14 @@ export async function inEngine(code, { ctx = context(), query = 'scherm=vraag&va
     }
     assert.fail('no result from Chrome within 30 s');
   } finally {
-    try { socket?.close(); } catch {}
-    // Wait until Chrome has stopped: it can still write in its profile folder, and then rmSync fails with ENOTEMPTY.
+    // Let Chrome stop by itself, with its child processes: after a SIGKILL they can still write in the profile folder.
     if (chrome && chrome.exitCode === null) {
-      const stopped = new Promise((ok) => chrome.once('exit', ok));
-      try { chrome.kill('SIGKILL'); } catch {}
-      await Promise.race([stopped, sleep(5000)]);
+      const stopped = new Promise((ok) => chrome.once('exit', () => ok(true)));
+      try { socket.send(JSON.stringify({ id: 0, method: 'Browser.close' })); } catch {}
+      if (!(await Promise.race([stopped, sleep(5000)]))) { chrome.kill('SIGKILL'); await Promise.race([stopped, sleep(5000)]); }
     }
-    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    try { socket?.close(); } catch {}
+    // A temporary folder that stays behind must not fail a test, or hide why it failed.
+    try { rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); } catch (e) { console.warn(`${dir}: ${e.message}`); }
   }
 }
