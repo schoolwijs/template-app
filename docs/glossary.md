@@ -19,7 +19,7 @@ Add a row for each new term. An app that starts from this template can keep this
 | versie | `version` | One upload or release of a bundle. It never changes. |
 | maker | `owner` | The teacher who uploaded the app. An app of a vertrouwde bron has no maker. |
 | bibliotheek | `published` | Apps that the platformbeheerders reviewed. Every school can use them. Alle apps says "Publiek". |
-| vaardigheid | `skill` | What an app practises. Mastery in Resultaten is per vaardigheid. Its label is the leerdoel of the app. |
+| vaardigheid | `skill` | What an app practises. Mastery in Resultaten is per vaardigheid. Its label is the leerdoel of the app. In `goals`, it has the doelcodes of the onderwijsdoelen that it practises. The Bibliotheek finds an app through those doelcodes. |
 | fouttype | `errorType` | A kind of mistake that an app reports. Resultaten shows the most frequent ones. |
 | leerbewijs | `evidence` | What an app reports about the answers of a learner |
 | mijlpaal | `milestone` | An achievement that an app rewards once |
