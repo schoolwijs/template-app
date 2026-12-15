@@ -38,6 +38,8 @@ Add a row for each new term. An app that starts from this template can keep this
 | doelcode | `goal id` | The set and the block ID of one goal, such as `lo:l6-2-1-5`. The official code of that goal is `LO 6 · 2.1.5`. |
 | doelencatalogus | `goal catalog` | The onderwijsdoelen that an app can put in `goals`. Schoolwijs publishes them on `/doelen/llms.txt`. |
 | leerdoel, lesdoel | `skills.*.label` | What the teacher wants to reach in one lesson or series. It comes from leerplandoelen and is not a legal term. In an app, the label of a skill has this role. |
+| finaliteit | `finality` | Doorstroom, dubbele finaliteit or arbeidsmarkt, in the 2de and 3de graad. A class has one. Gemengd: a group with learners of more finaliteiten. The code stores null. |
+| stroom | `stream` | A-stroom or B-stroom, in the 1ste graad. A class has one. |
 
 ## Of the template
 
@@ -65,3 +67,7 @@ Add a row for each new term. An app that starts from this template can keep this
 | sleutels | `sw-keys` | The list of keys that the code uses. It must be equal to the keys in `schoolwijs.json`. |
 | sjabloon | `template-app` | This repository. Most apps start from it. |
 | bibliotheek (map) | `libraries/` | The folder with the JavaScript files of other makers, such as three.js. It is not the bibliotheek of the platform. |
+| klas (in de motor) | `class` | The class that plays or teaches, from `sw.context.class`: the grade, the `stream` and the `finality`. It is `null` for a guest and standalone. The engine turns the option `klas` of the settings `stroom` and `finaliteit` into the value of the class. |
+| markering | `mark` | The result of an answer on a card, piece, item or slot, after the answer: a color, a ✓ or ✗ badge, and a dashed border for a wrong one (`mark()`, `.mark-good`, `.mark-wrong`, `.mark-missed`). |
+| rondje (✓ of ✗) | `badge` | The small ✓ or ✗ on the corner of a marked card, piece, item or slot. It is a pseudo-element, so the size does not change. |
+| plek (voor een kaart) | `target` | A place where a chosen card can go: a bin, a slot or the tray. It lights up after a tap (`is-target`). |

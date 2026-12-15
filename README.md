@@ -65,7 +65,7 @@ Begin een eigen naam in deel 3 niet met `sw`. Gebruik ook geen `$`, `html`, `ui`
 | `example(skill, level, inst)` | `{ stage, html, after? }` met een uitgewerkt voorbeeld, of `null`. Toon ook hoe de bediening werkt. |
 | `makeItem(skill, level, rnd, inst)` | Een nieuwe vraag `{ id, skill, level, … }`. Gebruik `rnd()`, nooit `Math.random()`: zo geven de testmodi telkens dezelfde vragen. |
 | `itemFromId(id)` | Dezelfde vraag uit haar `id`, voor de herhaling in een volgende sessie. Zet alles in het `id`, hoogstens 64 tekens. |
-| `show(item, { stage, panel, ui, answer, hint, previous, … })` | Toont de vraag. Roep `answer(response)` op met tekst: het overzicht van de leerkracht toont die. `ui.sort`, `ui.connect` en `ui.fillIn` geven een object aan `done`: maak er tekst van, bv. `'a=even b=oneven'`. Een object of niets meldt de motor als fout. Bij de tweede kans geef je `previous` mee als `start` aan de component. |
+| `show(item, { stage, panel, ui, answer, hint, previous, … })` | Toont de vraag. Roep `answer(response)` op met tekst: het overzicht van de leerkracht toont die. De motor haalt er HTML-tags uit. Een `<` of `>` die geen tag is, zoals in `1 < 27 < 32`, blijft staan. `ui.sort`, `ui.connect` en `ui.fillIn` geven een object aan `done`: maak er tekst van, bv. `'a=even b=oneven'`. Een object of niets meldt de motor als fout. Bij de tweede kans geef je `previous` mee als `start` aan de component. |
 | `assess(item, response)` | Zonder DOM: `{ correct \| score, errorType?, explanation, title?, hint?, read? }`. Geef bij een fout altijd uitleg, en liefst een tip die het antwoord niet verklapt. Met `read: true` toont de motor de uitleg ook na een juist antwoord, met Volgende; met `read: 'first'` enkel de eerste 2 keer per vaardigheid en niveau; met `read: false` nooit. `read` wint van `afterCorrect`. |
 | `afterCorrect` | Niet verplicht: `'read'` toont na elk juist antwoord de uitleg, met Volgende; `'first'` doet dat de eerste 2 keer per vaardigheid en niveau, en gaat daarna zelf verder. Standaard toont de motor kort ✓ Juist! en gaat hij zelf verder (zie [Wat de motor doet](#wat-de-motor-doet)). Kies `'first'` als een leerling juist kan gokken (bv. bij twee keuzes) en de regel toch moet lezen, en `'read'` als de uitleg van een juist antwoord altijd iets nieuws leert. |
 | `retry` | Niet verplicht: `{ max, fixed }`. `max` is hoe vaak een foute vraag terugkomt (standaard 2). Met `fixed: true` heeft de reeks precies `aantal` vragen: een herhaling neemt de plaats van een nieuwe vraag in, en de teller telt ze mee. Een herhaling die voor het einde niet meer aan de beurt komt, vervalt. Standaard komt een herhaling bovenop `aantal`. |
@@ -101,6 +101,55 @@ Heeft je app geen varianten?
 - Haal `variants` en de functie `variant` weg uit `index.html`. Dan gelden de velden van `EXERCISE` zelf.
 - Haal `cover-1000.svg` weg.
 
+### Stroom en finaliteit uit de klas
+
+In het secundair hangt de leerstof soms af van de stroom (A of B, in het 1ste en 2de jaar) of van de finaliteit (in het 3de tot 6de jaar). Schoolwijs kent die van de klas, in `sw.context.class`. Vraag ze dus niet aan de leerling. Zie `llms.txt` bij `sw.context`.
+
+Geef de app de instelling `stroom`, `finaliteit` of allebei, met de optie `klas` als eerste optie en als standaardwaarde:
+
+```json
+"settings": {
+  "stroom": {
+    "type": "choice",
+    "label": "Stroom",
+    "options": [
+      { "value": "klas", "label": "Zoals de klas" },
+      { "value": "a", "label": "A-stroom" },
+      { "value": "b", "label": "B-stroom" }
+    ],
+    "default": "klas"
+  },
+  "finaliteit": {
+    "type": "choice",
+    "label": "Finaliteit",
+    "options": [
+      { "value": "klas", "label": "Zoals de klas" },
+      { "value": "doorstroom", "label": "Doorstroom" },
+      { "value": "dubbel", "label": "Dubbele finaliteit" },
+      { "value": "arbeidsmarkt", "label": "Arbeidsmarkt" }
+    ],
+    "default": "klas"
+  }
+}
+```
+
+`check.mjs` van Schoolwijs aanvaardt `klas` als standaardwaarde. Zo kiest de leerkracht in de opdracht de klas of een eigen waarde, en blijft een eigen keuze altijd een eigen keuze, ook als ze gelijk is aan de waarde van de klas.
+
+De motor zet `klas` om in de waarde van de klas:
+
+| Instelling | Waarden | Waarde van de klas |
+| - | - | - |
+| `stroom` | `a`, `b` | `sw.context.class.stream` (`"A"` of `"B"`), in kleine letters |
+| `finaliteit` | `doorstroom`, `dubbel`, `arbeidsmarkt` | `sw.context.class.finality` |
+
+Zo gebruik je ze:
+
+- Zet de instelling in `sw-keys`. Zet in `EXERCISE.defaults` een echte waarde, zoals `stroom: 'a'` en `finaliteit: 'doorstroom'`. Dat is de waarde als de klas er geen heeft: een gast, `standalone`, een gemengde groep of een leerjaar zonder stroom of finaliteit (`null`). Een `klas` in `EXERCISE.defaults` meldt de motor als fout.
+- De app krijgt de omgezette waarde en ziet `klas` nooit. Lees ze in deel 3: `makeItem(skill, level, rnd, inst)` krijgt `inst.stroom` en `inst.finaliteit`, en `show` en `assess` krijgen ze in `settings`. Code zoals `settings.finaliteit === 'dubbel'` blijft dus werken.
+- Elke andere waarde is wat de leerkracht koos. De motor laat ze zoals ze is.
+- Heeft de app een keuze op het startscherm (`choices`), dan staat de waarde van de klas er al aan.
+- Test met `instelling.stroom=b` in de URL of met `--set stroom=b` van de checker. Dat wint van de klas. Met `instelling.stroom=klas` test je de omzetting.
+
 ### Componenten (`ui.`)
 
 Elke component werkt met de muis, met een vinger en met het toetsenbord. Een component met een knop Controleer toont die knop pas als het antwoord volledig is. Tot dan staat op die plaats een status die zegt wat nog ontbreekt, zoals "Nog 2 kaarten te leggen". De rij houdt de hoogte van de knop, zodat niets verspringt. `buttonIn` is de plaats van Controleer: standaard vlak onder de component, met `buttonIn: panel` in het paneel. `start` toont een eerder antwoord: geef bij de tweede kans `previous` mee.
@@ -111,19 +160,31 @@ Elke component werkt met de muis, met een vinger en met het toetsenbord. Een com
 | `task(stage, text)` | Een korte opdracht op het beeld: wat de leerling doet |
 | `choices(el, options, choose, { start }?)` | Meerkeuze, ook met de toetsen 1 tot 9. Met `start` (geef `previous` mee bij de tweede kans) krijgt de vorige keuze een ✗ en is ze niet meer te kiezen. |
 | `input(el, { label, inputmode, placeholder }, choose)` | Een open antwoord |
-| `tap(el, { pieces, done, min, count, multiple, buttonIn, start })` | Stukken aantikken. Controleer verschijnt vanaf `min` stukken (standaard 1). De status telt: "2 aangetikt". Geef je `count` (hoeveel er te vinden zijn), dan zegt ze "Nog 1 te vinden". |
-| `connect(el, { left, right, done, buttonIn, start })` | Verbinden met een lijn, of eerst links en dan rechts tikken. Een element is `{ id, html, label? }`: `label` is wat een schermlezer zegt, bv. bij een tekening. |
-| `sort(el, { cards, bins, done, onChange, buttonIn, start, rows, fit })` | Kaarten in bakken sorteren. `onChange(placement)` krijgt na elke zet de stand `{ cardId: binId }`, bv. om het beeld mee te laten bewegen; `placement()` geeft ze ook. Een kaart `{ id, html, fixed: true }` schuift niet: ze blijft waar `start` ze legt, of in de lade, bv. als voorbeeld, en telt niet mee als nog te sorteren. Met `rows: true` staan de bakken op een gsm onder elkaar, de naam links en de kaarten rechts: dat werkt beter dan drie smalle kolommen. Past het geheel niet, dan wordt het kleiner, zoals met `fitIn`, maar de letters niet kleiner dan 0,85 rem. Met `fit: false` zet je dat uit. |
-| `order(el, cards, done, { start, buttonIn })` | Een volgorde leggen |
-| `fillIn(el, { template, cards, slotLabels, done, cssClass, buttonIn, start })` | Kaarten in de open vakken van een formule of zin slepen of tikken. `template` is HTML met `{naam}` voor elk vak, bv. `'y = {a} · x + {b}'`. Een kaart is `{ id, html, label?, repeatable?, cssClass? }`; met `repeatable` blijft ze liggen en sleept de leerling een kopie (bv. een + of −). `cssClass` geeft elke kaart een eigen klasse (bv. `'bl-woord'`), ook een kopie. `done` krijgt `{ vak: cardId }`. |
+| `tap(el, { pieces, done, min, count, unit, multiple, buttonIn, start })` | Stukken aantikken. Controleer verschijnt vanaf `min` stukken. Zonder `min` is dat `count` (hoeveel er te vinden zijn), en zonder `count` is het 1. De status telt neutraal en verklapt geen antwoord: "2 aangetikt", of met `count` "1 van 2 aangetikt". Met `unit: 'woorden'` komt het woord erbij: "1 van 2 woorden aangetikt". Onder `min` zegt de status "Nog 1 aan te tikken". |
+| `connect(el, { left, right, done, buttonIn, start })` | Verbinden met een lijn, of eerst links en dan rechts tikken. Na de eerste tik lichten de items van de andere kolom op, en de status zegt wat de leerling nu doet: "Tik nu rechts iets aan." Een tik op een item met een lijn haalt die lijn weg: het item is dan niet gekozen. Staan er links en rechts evenveel items, dan zijn de rijen even hoog. Een element is `{ id, html, label? }`: `label` is wat een schermlezer zegt, bv. bij een tekening. Geeft `{ pairs, mark }`. |
+| `sort(el, { cards, bins, done, onChange, buttonIn, start, rows, fit })` | Kaarten in bakken sorteren. `onChange(placement)` krijgt na elke zet de stand `{ cardId: binId }`, bv. om het beeld mee te laten bewegen; `placement()` geeft ze ook. Een kaart `{ id, html, fixed: true }` schuift niet: ze blijft waar `start` ze legt, of in de lade, bv. als voorbeeld, en telt niet mee als nog te sorteren. Tikt de leerling een kaart aan, dan lichten de bakken op en zegt de status "Tik nu een bak aan." Met `rows: true` staan de bakken op een gsm onder elkaar, de naam links en de kaarten rechts: dat werkt beter dan drie smalle kolommen. Past het geheel niet, dan wordt het kleiner, zoals met `fitIn`, maar de letters niet kleiner dan 0,85 rem. Met `fit: false` zet je dat uit. `sort` geeft ook `fit()`, zoals `fitIn`: roep het op als je de inhoud verandert, zodat het geheel opnieuw past. |
+| `order(el, cards, done, { start, buttonIn })` | Een volgorde leggen. Tikt de leerling een kaart aan, dan lichten de vakken op en zegt de status "Tik nu een vak aan." Geeft het element, met `mark(isCorrect)` (zie [Het antwoord nakijken met `mark`](#het-antwoord-nakijken-met-mark)). |
+| `fillIn(el, { template, cards, slotLabels, slotWord, done, cssClass, buttonIn, start })` | Kaarten in de open vakken van een formule of zin slepen of tikken. Tikt de leerling een kaart aan, dan lichten de vakken op en zegt de status "Tik nu een vak aan." `slotLabels` (`{ vak: 'tekst' }`) zijn de namen voor een schermlezer en staan klein in een leeg vak: houd ze kort, want een lange naam wordt afgekapt. `slotWord` is het woord in de status "Nog 2 vakken leeg": `['gat', 'gaten']`, of één woord voor allebei. `template` is HTML met `{naam}` voor elk vak, bv. `'y = {a} · x + {b}'`. Een kaart is `{ id, html, label?, repeatable?, cssClass? }`; met `repeatable` blijft ze liggen en sleept de leerling een kopie (bv. een + of −). `cssClass` geeft elke kaart een eigen klasse (bv. `'bl-woord'`), ook een kopie. `done` krijgt `{ vak: cardId }`. |
 | `slider(el, { min, max, step, value, zeroInMiddle, label, unit, done, buttonIn, start })` | Een schuifregelaar met een grote knop en de pijltjestoetsen. `done` krijgt een getal; `mark(isCorrect, correct)` toont daarna ook de juiste plaats. |
 | `stepper(el, { value, min, max, step, label, unit, typing, done, buttonIn, start })` | Een getal kiezen met − en +, of typen (met `typing: true`, ook met een komma) |
-| `fitIn(el, { minLetter })` | Laat `el` passen in het beeld: past het niet, dan maakt de motor eerst de witruimte in `el` kleiner (`gap` en `padding`, tot 30 %), en pas dan `el` zelf. Hij past opnieuw als het scherm draait, als de feedback eronder komt en als de inhoud van `el` verandert. Tekst wordt nooit kleiner dan `minLetter` rem (standaard 0,85); enkel zichtbare tekst telt. Met `letters: '.card, .bin-title'` tellen enkel die elementen voor die ondergrens. |
-| `drag(container, { source, target, place })` | Een eigen sleepoefening, met interact.js |
+| `fitIn(el, { minLetter })` | Laat `el` passen in het beeld: past het niet, dan maakt de motor eerst de witruimte in `el` kleiner (`gap` en `padding`, tot 30 %), en pas dan `el` zelf. Hij past opnieuw als het scherm draait, als de letters groter of kleiner worden, als de feedback eronder komt en als de inhoud van `el` verandert. Dat gebeurt in een eigen frame, zodat de browser geen "ResizeObserver loop"-fout meldt. Wat te groot blijft, begint bovenaan en links van het beeld en wordt niet aan twee kanten afgeknipt (`justify-content: safe center`). Tekst wordt nooit kleiner dan `minLetter` rem (standaard 0,85); enkel zichtbare tekst telt. Met `letters: '.card, .bin-title'` tellen enkel die elementen voor die ondergrens. |
+| `drag(container, { source, target, place, onChoose })` | Een eigen sleepoefening, met interact.js. Na een tik op een element krijgen de doelen waar het heen kan de klasse `is-target` (een rand, achtergrond en schaduw: geen andere grootte), en `onChoose(element)` meldt het gekozen element, of `null`. Geeft `{ clear() }`. |
 | `checkButton(el, text?)` | Een knop Controleer met status voor een eigen interactie: `const { button, status } = ui.checkButton(panel)`. Met `button.disabled = true` is de knop weg en staat de status op zijn plaats: zeg daar wat ontbreekt. Is het antwoord volledig, zet dan `button.disabled = false` en `status('')`. Schrijf geen "Klaar? Controleer.": de knop zegt genoeg. |
 | `scene3d(el, { background, rotate })` | Een 3D-scène met three.js. Zonder WebGL geeft ze `null`: toon dan een tekening in SVG. |
 | `listen(el, text, { language, label })`, `speak(text, language)` | Een luisteroefening met de stem van de browser |
 | `canSpeak(language?)` | `true` als de browser een stem heeft voor die taal (standaard `EXERCISE.language`) en het geluid niet uit staat. Toon een eigen luidspreker enkel dan. |
+
+#### Het antwoord nakijken met `mark`
+
+Roep `mark(isCorrect)` van de component op in `afterAnswer`, om te tonen wat juist en fout was. `sort` krijgt `isCorrect(cardId, binId)`, `connect` `isCorrect(leftId, rightId)`, `tap` `isCorrect(pieceId)`, `fillIn` `isCorrect(slot, cardId)` en `order` `isCorrect(slotIndex, cardText)`. Bij `order` is `slotIndex` het nummer van het vak, vanaf 0, en `cardText` de tekst van de kaart in dat vak. Een leeg vak telt niet mee.
+
+Een kleur alleen volstaat niet voor wie kleuren slecht ziet. Elke gemarkeerde kaart, elk stuk, item of vak (bij `order` het vak) krijgt daarom ook:
+
+- een ✓ of ✗ in een rondje op de hoek;
+- een streeprand bij een fout antwoord, even dik als de gewone rand;
+- het resultaat in de naam voor een schermlezer: "7, juist" of "7, fout".
+
+Bij `tap` krijgt een stuk dat de leerling miste een holle ✓, een streeprand en de naam "3, gemist". Bij `connect` staat het rondje op beide items van een lijn. De klassen zijn `mark-good`, `mark-wrong` en `mark-missed`. Het rondje is een pseudo-element met `position: absolute`: de kaart, het stuk, het item of het vak verandert niet van grootte, en het beeld blijft staan. De demo doet dit in `afterAnswer`, bij `ordenen`, `koppelen`, `sorteren` en `aantikken`.
 
 `connect`, `sort`, `tap`, `order`, `fillIn`, `slider` en `stepper` hebben ook `readOnly: true`: dan tonen ze `start`, zonder Controleren, en reageren ze niet. Gebruik dat in een uitgewerkt voorbeeld, in `example(…).after`.
 
@@ -215,6 +276,7 @@ Zet deze variabelen op `:root` in blok 2b. Wat je weglaat, blijft de stijl van S
 | `--app-accent`, `--app-accent-ink` | Knoppen, wat gekozen is, de focusring; en de tekst op het accent |
 | `--app-ink`, `--app-muted` | De tekst, en de uitleg onder de vraag |
 | `--app-soft` | Een zachte achtergrond: pillen, een gekozen tegel |
+| `--app-chosen`, `--app-chosen-soft` | Wat de leerling koos: de ring om een gekozen kaart, stuk of item, en de rand en de achtergrond van een aangetikt stuk (`ui.tap`). Standaard het goud van Schoolwijs. |
 | `--app-font-header`, `--app-font` | De letters van titels, knoppen en tegels, en van de tekst. Met de leesvoorkeur dyslexie wint Verdana. |
 
 ```css
