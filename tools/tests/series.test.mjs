@@ -75,4 +75,34 @@ describe('a series in Chrome', { skip: HAS_CHROME ? false : `Chrome not found at
       assert.deepEqual(r, { score: 10, max: 10, text: '10 van de 10 juist', title: 'Alles in één keer juist!' });
     });
   });
+
+  describe('the choice of the questions', () => {
+    test('asks each item of a small pool once, before one comes again', async () => {
+      const r = await run(`pool('vergelijken', ${pairs(10)}); const all = []; for (let i = 0; i < 20; i++) all.push(await play()); return all;`);
+      for (const asked of r) assert.equal(new Set(asked).size, 10, asked.join(' '));
+    });
+
+    test('keeps its length when the pool is empty: then the item of the longest time ago comes again, and it can score', async () => {
+      const r = await run(`pool('vergelijken', ${pairs(4)}); return { asked: await play(), done };`);
+      assert.equal(new Set(r.asked.slice(0, 4)).size, 4);
+      assert.deepEqual(r.asked.slice(4), [...r.asked.slice(0, 4), ...r.asked.slice(0, 2)]);
+      assert.deepEqual(r.done, { score: 10, max: 10 });
+    });
+
+    test('never shows the same item twice in a row, also with mistakes in a very small pool', async () => {
+      const r = await run(`pool('vergelijken', ${pairs(2)}); const all = []; for (let i = 0; i < 5; i++) all.push(await play((item, n) => n % 2 === 0)); return all;`);
+      for (const asked of r) { assert.equal(asked.length, 10); asked.forEach((id, i) => assert.notEqual(id, asked[i - 1], asked.join(' '))); }
+    });
+
+    test('takes another chosen skill (vaardigheid) when the pool of one skill is empty', async () => {
+      const r = await run(`pool('vergelijken', ${pairs(3)}); return play();`, { skills: ['vergelijken', 'ordenen'] });
+      assert.equal(r.length, 10);
+      assert.equal(new Set(r).size, 10, r.join(' '));
+    });
+
+    test('a key says that two items ask the same: 3 and 7 is the same question as 7 and 3', async () => {
+      const r = await run(`pool('vergelijken', ['v1-3-7', 'v1-7-3', 'v2-3-7', 'v1-4-9']); return (await play()).slice(0, 2);`);
+      assert.ok(r.includes('v1-4-9'), r.join(' '));
+    });
+  });
 });

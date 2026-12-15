@@ -767,11 +767,12 @@ const EXERCISE = {
     if (!rest.some((x) => x > limit)) rest[0] = limit + 1 + Math.floor(rnd() * 5);
     return this.itemFromId(`a${n}-${limit}-${[...rest, limit].sort((x, y) => (x * 7) % 11 - (y * 7) % 11).join('-')}`);
   },
-  // Rebuild an item from its id (for repetition across sessions).
+  // Rebuild an item from its id (for repetition across sessions). key says what the item asks, when two ids can ask the same:
+  // 3 and 7, or 7 and 3. Then a series does not ask both.
   itemFromId(id) {
     const [prefix, ...rest] = id.split('-'); const kind = prefix[0], level = Number(prefix.slice(1)); const g = rest.map(Number);
     if (!level || g.some(isNaN)) return null;
-    if (kind === 'v' && g.length === 2) return { id, skill: 'vergelijken', level, a: g[0], b: g[1], correct: String(Math.max(...g)) };
+    if (kind === 'v' && g.length === 2) return { id, key: `v-${Math.min(...g)}-${Math.max(...g)}`, skill: 'vergelijken', level, a: g[0], b: g[1], correct: String(Math.max(...g)) };
     if (kind === 'o') return { id, skill: 'ordenen', level, numbers: g, correct: [...g].sort((x, y) => x - y).join(' ') };
     if (kind === 'k') return { id, skill: 'koppelen', level, numbers: g, correct: asText(Object.fromEntries(g.map((x) => [x, WORDS[x]]))) };
     if (kind === 's') return { id, skill: 'sorteren', level, numbers: g, correct: asText(Object.fromEntries(g.map((x) => [x, x % 2 ? 'oneven' : 'even']))) };
@@ -874,6 +875,7 @@ const EXERCISE = {
      reserves the space of the hint and the feedback (swReserveSpace); it fits the letters once for that heaviest state
    - a series has exactly `aantal` questions: a wrong item comes back after 3 other questions (max 2×), in the place of a new
      one. A wrong item that has no place left comes at the front of the next session.
+   - an item comes again as a new question only when every item of the chosen skills, at their level, was asked; then the oldest comes first
    - the score is the number of questions with a correct answer without a hint, out of `aantal`; a retry counts like any other question
    - first apart, then mixed: a new skill gets a block until the learner can do it apart
      (level 2); then the skills mix, weakest first, never the same one 3× in a row
@@ -2080,7 +2082,7 @@ async function swBuildWorksheetPdf(PDFLib, { title, subtitle = '', presetId = '2
 /* <<< PRINT-PDF */
 
 // ---------- Series ----------
-const state = { step: 0, shown: 0, retry: [], attempts: new Map(), firstTryCorrect: 0, points: 0, correctStreak: 0, wrongIds: [], history: [], current: null, shownAt: 0, awaiting: false, choice: null, repeat: [], hintFor: null, hint: null, phase: null, answers: 0 };
+const state = { step: 0, shown: 0, retry: [], asked: new Map(), attempts: new Map(), firstTryCorrect: 0, points: 0, correctStreak: 0, wrongIds: [], history: [], current: null, shownAt: 0, awaiting: false, choice: null, repeat: [], hintFor: null, hint: null, phase: null, answers: 0 };
 // Stream (stroom) and finality (finaliteit): the settings 'stroom' ('a' or 'b') and 'finaliteit' ('doorstroom', 'dubbel' or 'arbeidsmarkt') have
 // the option 'klas' ("Zoals de klas") in the manifest, as the first option and as the default. The engine turns that value into the value of the
 // class (sw.context.class), as llms.txt advises. The app never sees 'klas'. Without a value in the class (a guest, standalone, a mixed group, a
@@ -2297,14 +2299,34 @@ function showStart() {
 async function startSeries() {
   model = await loadModel();
   state.repeat = persist ? ((await sw.storage.get('repeat').catch(() => null)) ?? []).slice(-3) : [];
-  Object.assign(state, { step: 0, shown: 0, retry: [], attempts: new Map(), firstTryCorrect: 0, points: 0, correctStreak: 0, wrongIds: [], history: [] });
+  Object.assign(state, { step: 0, shown: 0, retry: [], asked: new Map(), attempts: new Map(), firstTryCorrect: 0, points: 0, correctStreak: 0, wrongIds: [], history: [] });
   if (SHOT && SHOT !== 'voorbeeld') for (const s of EXERCISE.skills) for (let n = 1; n <= N; n++) skillModel(s).seen.push(n); // test modes: no examples
   if (SHOT && SHOT_LEVEL) for (const s of EXERCISE.skills) skillModel(s).level = Math.min(N, SHOT_LEVEL);
   showScreen('practice');
   nextStep();
 }
 
-// Choose what comes now: a retry that is due, a repetition from the previous session, or a new item.
+// What an item asks. Two items with the same key are the same question for the learner, for example with other wrong choices.
+const swKey = (item) => item.key ?? item.id;
+// A new item that this series did not ask yet, or null. A series is short, so many draws find the last free item of a small
+// pool, and in a big pool the first draw is almost always free.
+const SW_DRAWS = 200;
+function swNewItem(skill) {
+  const level = skillModel(skill).level;
+  for (let i = 0; i < SW_DRAWS; i++) {
+    const item = EXERCISE.makeItem(skill, level, rnd, settings());
+    if (!item) return null;
+    if (!state.asked.has(swKey(item))) return item;
+  }
+  return null;
+}
+// Every item was asked: the one of the longest time ago comes again. A retry of it that was not due yet is no longer needed.
+function swOldestItem() {
+  const item = state.asked.values().next().value ?? null;
+  if (item) state.retry = state.retry.filter((t) => t.item.id !== item.id);
+  return item;
+}
+// Choose what comes now: a retry that is due, a repetition from the previous session, a new item, or else the oldest item again.
 function nextStep() {
   cleanUp();
   if (state.explore) return swExplore({ ...state.explore, screen: 'vraag', fresh: true }); // explore (verkennen): a new question
@@ -2316,18 +2338,21 @@ function nextStep() {
     const id = SHOT && SHOT_ITEM && state.shown === 0 ? SHOT_ITEM : state.repeat.shift();
     item = (id && EXERCISE.itemFromId(id)) || null;
     if (SHOT && SHOT_ITEM && state.shown === 0 && !item) registerError(`itemFromId gaf niets voor ${SHOT_ITEM}`);
+    if (item && state.asked.has(swKey(item))) item = null;
     if (!item) {
-      const skill = chooseSkill();
-      const m = skillModel(skill);
-      if (!m.seen.includes(m.level) && !(m.quick && m.level > 1) && EXERCISE.example?.(skill, m.level, settings())) {
+      // the chosen skill, or another chosen skill when everything of that one was asked
+      const first = chooseSkill();
+      const skill = [first, ...chosenSkills().filter((s) => s !== first)].find((s) => (item = swNewItem(s)));
+      const m = skill && skillModel(skill);
+      if (m && !m.seen.includes(m.level) && !(m.quick && m.level > 1) && EXERCISE.example?.(skill, m.level, settings())) {
         m.seen.push(m.level);
         return showExample(skill, m.level);
       }
-      item = EXERCISE.makeItem(skill, m.level, rnd, settings());
-      for (let i = 0; i < 12 && item && state.attempts.has(item.id); i++) item = EXERCISE.makeItem(skill, m.level, rnd, settings());
+      item ??= swOldestItem();
     }
   }
   if (!item) return finish();
+  state.asked.delete(swKey(item)); state.asked.set(swKey(item), item); // the Map keeps the order: the oldest first
   state.shown++;
   showQuestion(item);
 }
