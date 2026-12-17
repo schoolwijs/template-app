@@ -391,6 +391,23 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
       assert.deepEqual(r.after, r.before);
     });
 
+    test('ui.sort with fit keeps its zoom after the answer, at any height', async () => {
+      const r = await inEngine(`${SETUP}
+        const zoom = () => Number(stage.querySelector('.sort').style.zoom || 1), practice = $('practice'), out = [];
+        host.style.display = 'flex'; host.style.flexDirection = 'column'; host.style.flex = 'none';
+        for (let height = 11; height <= 22; height += 0.5) {
+          host.style.height = height + 'rem'; practice.dataset.phase = 'vraag';
+          sort({ answers: [right, wrong], fit: true, buttonIn: $('panel') }); swFitAgain();
+          const before = [zoom(), sizes(PARTS)].join(' ');
+          for (const [k, b] of Object.entries(right)) stage.querySelector('.bin[data-id="' + b + '"] .bin-content').append(stage.querySelector('.card[data-id="' + k + '"]'));
+          practice.dataset.phase = 'juist'; swFitAgain();
+          const after = [zoom(), sizes(PARTS)].join(' ');
+          if (before !== after) out.push(height + ': ' + before + ' → ' + after);
+        }
+        return out;`, { size: [1366, 900] });
+      assert.deepEqual(r, []);
+    });
+
     test('ui.fillIn keeps the size of its slots and its tray', async () => {
       const r = await inEngine(`${SETUP}
         const PIECES = '.fill-slot, .fill-tray';
@@ -443,9 +460,9 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
       assert.equal(r.room, 'off');
     });
 
-    test('keeps the room on a wide screen when only the feedback does not fit', async () => {
-      const options = { query: 'scherm=vraag&vaardigheid=sorteren&niveau=3', size: [1366, 550] };
-      assert.deepEqual(await inEngine(ROOM, { ...options, edit: tooTall }), { reserve: 'off', room: true });
+    test('keeps the room on a wide screen when only the question has no space for the feedback', async () => {
+      const options = { query: 'scherm=vraag&vaardigheid=sorteren&niveau=3', size: [1920, 870] };
+      assert.deepEqual(await inEngine(ROOM, { ...options, edit: withNote(24) }), { reserve: 'off', room: true });
     });
   });
   describe('marks', () => {

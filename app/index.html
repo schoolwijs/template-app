@@ -1297,6 +1297,7 @@ const swNoButton = { button: null, status: () => {} };
 // Gives a function that measures and sets the sizes, or null without answers.
 // data-room on #practice is 'on' while the engine keeps this room, and 'off' after it gave the room up (see measureOverflow).
 const swRooms = new Set();
+const swAnswered = () => ['juist', 'feedback'].includes($('practice').dataset.phase);
 function swKeepRoom(w, answers, { targets, tray, pairs, width = false }) {
   const list = (answers ?? []).filter((a) => a && typeof a === 'object');
   if (!list.length) return null;
@@ -1325,7 +1326,7 @@ function swKeepRoom(w, answers, { targets, tray, pairs, width = false }) {
   swRooms.add(w); cleanups.push(() => swRooms.delete(w));
   return () => {
     if (!w.isConnected || !w.getClientRects().length) return;
-    if (!['juist', 'feedback'].includes(practice.dataset.phase)) measure();
+    if (!swAnswered()) measure();
     const set = (el, [high, wide], keep) => { el.style.minHeight = keep ? `${high}rem` : ''; if (width) el.style.minWidth = keep ? `${wide}rem` : ''; };
     const keep = practice.dataset.room !== 'off';
     real.forEach((el, i) => set(el, sizes[i], keep));
@@ -1762,7 +1763,8 @@ const ui = {
       room?.(); // the white space and the zoom change how much room the cards need
       const old = el.getAttribute('style') ?? '', zoom = el.style.zoom;
       el.style.flex = 'none'; el.style.height = 'auto'; el.style.minHeight = '0'; el.style.maxHeight = 'none';
-      const r = el.getBoundingClientRect(), neededH = Math.max(r.height, el.scrollHeight), neededW = Math.max(r.width, el.scrollWidth);
+      const z = Number(zoom) || 1; // scrollHeight and scrollWidth do not count the zoom of el itself
+      const r = el.getBoundingClientRect(), neededH = Math.max(r.height, el.scrollHeight * z), neededW = Math.max(r.width, el.scrollWidth * z);
       el.setAttribute('style', old); el.style.zoom = zoom;
       const st = getComputedStyle(outer), row = /flex/.test(st.display) && st.flexDirection.startsWith('row');
       const gap = parseFloat(row ? st.columnGap : st.rowGap) || 0;
@@ -1787,8 +1789,13 @@ const ui = {
       }
       for (const [x, k, v] of space) x.style.setProperty(k, `${(v * f).toFixed(2)}px`);
     };
+    let question = ''; // the letter size and the space of the last fit before the answer
     const fit = () => {
       if (!el.isConnected || !outer || !outer.clientHeight || getComputedStyle(outer).display === 'contents') return;
+      // With room, the content has the same size after the answer. So the fit of the question stays, as long as it fits.
+      const now = `${getComputedStyle(html).fontSize} ${outer.clientWidth}x${outer.clientHeight} ${$('practice').dataset.room}`;
+      if (room && swAnswered() && now === question && factor().k >= 0.995) return;
+      question = now;
       restore(); el.style.zoom = '';
       const z0 = Number(getComputedStyle(el).zoom) || 1; // a zoom from the CSS of the app stays the base
       let m = factor();
