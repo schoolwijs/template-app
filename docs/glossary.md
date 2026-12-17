@@ -13,18 +13,18 @@ Add a row for each new term. An app that starts from this template can keep this
 
 | Dutch | Code | Meaning |
 |---|---|---|
-| app, minisite | `app` | A card in the library: what a teacher assigns and a learner plays. It runs in a sandbox. A bundle has one app, or one app for each variant. |
+| app, minisite | `app` | A card in a library: what a teacher assigns and a learner plays. It runs in a sandbox. A bundle has one app, or one app for each variant. |
 | bundle | `bundle` | What a maker uploads or a vertrouwde bron releases: the files and one `schoolwijs.json`. The maker, the source, the versies and the curation belong to the bundle. |
 | variant, varianten | `variant` | An app in a bundle with more than one app. "De Kaartquiz heeft drie varianten." |
 | versie | `version` | One upload or release of a bundle. It never changes. |
 | maker | `owner` | The teacher who uploaded the app. An app of a vertrouwde bron has no maker. |
-| bibliotheek | `published` | Apps that the platformbeheerders reviewed. Every school can use them. Alle apps says "Publiek". |
-| vaardigheid | `skill` | What an app practises. Mastery in Resultaten is per vaardigheid. Its label is the leerdoel of the app. In `goals`, it has the doelcodes of the onderwijsdoelen that it practises. The Bibliotheek finds an app through those doelcodes. |
+| Schoolwijs-bibliotheek | `platformLibrary` | The apps that the platformbeheerders reviewed. Every school can use them. Alle apps says "Publiek". |
+| vaardigheid | `skill` | What an app practises. Mastery in Resultaten is per vaardigheid. Its label is the leerdoel of the app. In `goals`, it has the doelcodes of the onderwijsdoelen that it practises. The Schoolbibliotheek finds an app through those doelcodes. |
 | fouttype | `errorType` | A kind of mistake that an app reports. Resultaten shows the most frequent ones. |
 | leerbewijs | `evidence` | What an app reports about the answers of a learner |
 | mijlpaal | `milestone` | An achievement that an app rewards once |
 | voorkeuren | `preferences` | How a learner likes to practise, such as with larger letters |
-| toewijzing | `assignment` | An app that a teacher gives to learners |
+| taak | `assignment` | An app with settings and an end date, for a class or some of its learners. A teacher gives it. Each learner does it once. |
 | keuze | `choice` | What a teacher chose in the app itself when they assign it |
 | speler | `Player` | The page of the portal around a running app |
 | verkennen | `explore` | In "Probeer zelf", a teacher jumps to a part of an app, such as a skill, a level or an explanation. The app offers the choices. Exploring gives no evidence and no XP. |
@@ -67,7 +67,7 @@ Add a row for each new term. An app that starts from this template can keep this
 | motor | `ENGINE` | Part 4 of `app/index.html`. It runs the practice. `tools/upgrade_motor.mjs` replaces it. |
 | sleutels | `sw-keys` | The list of keys that the code uses. It must be equal to the keys in `schoolwijs.json`. |
 | sjabloon | `template-app` | This repository. Most apps start from it. |
-| bibliotheek (map) | `libraries/` | The folder with the JavaScript files of other makers, such as three.js. It is not the bibliotheek of the platform. |
+| bibliotheek (map) | `libraries/` | The folder with the JavaScript files of other makers, such as three.js. It is no library of apps, such as the Schoolwijs-bibliotheek of the platform. |
 | klas (in de motor) | `class` | The class that plays or teaches, from `sw.context.class`: the grade, the `stream` and the `finality`. It is `null` for a guest and standalone. The engine turns the option `klas` of the settings `stroom` and `finaliteit` into the value of the class. |
 | markering | `mark` | The result of an answer on a card, piece, item or slot, after the answer: a color, a ✓ or ✗ badge, and a dashed border for a wrong one (`mark()`, `.mark-good`, `.mark-wrong`, `.mark-missed`). |
 | rondje (✓ of ✗) | `badge` | The small ✓ or ✗ on the corner of a marked card, piece, item or slot. It is a pseudo-element, so the size does not change. |
