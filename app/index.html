@@ -240,6 +240,11 @@ html:not([data-sw-keyboard]) :focus-visible:not(.is-chosen) { outline: none; }
 .feedback-reserve .level { margin: 0; font-weight: 700; }
 .is-reserve, .feedback-reserve { visibility: hidden; pointer-events: none; }
 #practice[data-reserve='off'] :is(.is-reserve, .feedback-reserve, .tray-ghost) { display: none; }
+/* Without the reserve, the engine tries the screens after the answer before it chooses the letters (data-try, see swTryAnswer). It shows
+   the copy of the hint or of the feedback for that, and hides the tray: that is empty after the answer (with data-room, it keeps its place). */
+#practice[data-reserve='off'][data-try='tip'] .panel > .hint-box.is-reserve { display: block; }
+#practice[data-reserve='off'][data-try='feedback'] .feedback-slot > .feedback-reserve { display: flex; }
+#practice[data-try='feedback']:not([data-room='on']) .source-bin:not(:has(.is-fixed)) { display: none; }
 .feedback-slot { display: grid; flex-shrink: 0; } /* the slot must not shrink below its copies: the fit would not see it */
 .check-row + .feedback-slot { min-height: var(--check-height); }
 .feedback-slot > * { grid-area: 1 / 1; align-self: start; }
@@ -888,7 +893,7 @@ const EXERCISE = {
      the skills that had too few get their turn, in the order of the learning path
    ============================================================================ */
 // The version of part 4 and TEMPLATE-COMPONENTS. An app takes it over with tools/upgrade_motor.mjs. Raise it when you change them.
-const SW_ENGINE_VERSION = 2;
+const SW_ENGINE_VERSION = 3;
 const LEVEL_UP = 2, LEVEL_DOWN = 2, MASTERED = 3, RETRY_AFTER = 3, MAX_RETRY = 2;
 // EXERCISE.retry = { max }: how often a wrong item comes back in the series (default 2).
 const retryMax = () => EXERCISE.retry?.max ?? MAX_RETRY;
@@ -1011,8 +1016,9 @@ const SW_LETTERS = { large: [125, 100], dyslexia: [100, 90] }, SW_CLASSROOM = [1
 const swFitters = new Set();
 const swFitAgain = () => { for (const fit of swFitters) fit(); };
 function swSettledTooBig(settingLetters = false) { swFitAgain(); return swTooBig(settingLetters); }
+const swLetterRange = () => (matchMedia('(min-width: 1600px) and (min-height: 800px)').matches ? SW_CLASSROOM : SW_LETTERS[html.dataset.swReading] ?? []);
 function swFitLetters(restart = true) {
-  const [from, to] = matchMedia('(min-width: 1600px) and (min-height: 800px)').matches ? SW_CLASSROOM : SW_LETTERS[html.dataset.swReading] ?? [];
+  const [from, to] = swLetterRange();
   if (!from) { html.style.removeProperty('font-size'); swFitAgain(); return; }
   if (restart) html.style.removeProperty('font-size');
   for (let p = (parseInt(html.style.fontSize, 10) || from) - 5; p >= to && swSettledTooBig(restart); p -= 5) html.style.fontSize = `${p}%`;
@@ -1028,10 +1034,27 @@ async function swWaitForFonts() {
 }
 // A font that arrives late does not change the letter size of a question that is already answered or in its second chance.
 document.fonts?.addEventListener('loadingdone', () => { if (document.querySelector('.screen:not([hidden])')) measureOverflow(!['tip', 'juist', 'feedback'].includes(document.getElementById('practice').dataset.phase)); });
+// Shows the hint and then the feedback for a moment, with the invisible copies, and makes the letters smaller until each of them fits.
+// The browser paints nothing in between. So the question gets the largest letters that also fit its hint and its feedback.
+// Gives false if one of them does not fit, also not with the smallest letters. On a narrow screen, it tries nothing.
+function swTryAnswer() {
+  const practice = $('practice'), phase = practice.dataset.phase;
+  if (innerWidth < 800 || !(swLetterRange().length || practice.dataset.room === 'on')) return true;
+  let fits = true;
+  for (const next of ['tip', 'feedback']) {
+    practice.dataset.phase = next; practice.dataset.try = next;
+    swFitLetters(false);
+    fits = !swSettledTooBig() && fits;
+  }
+  practice.dataset.phase = phase; delete practice.dataset.try;
+  swFitAgain();
+  return fits;
+}
 // restart: false keeps the letter size of the question and only makes it smaller if needed (after the answer).
 // The reserved space (data-reserve) is part of the fit. If the question does not fit with it, even with the smallest letters
-// that the reading preference allows, the engine gives the reserve up for this question (data-reserve="off"): the stage then
-// changes when the feedback comes, as it did before, and the checker reports that as a warning on a narrow screen.
+// that the reading preference allows, the engine gives the reserve up for this question (data-reserve="off"). On a narrow screen, the
+// stage then changes when the feedback comes, and the checker reports that as a warning. From 800 px, the engine first tries the
+// screens that come after the answer (swTryAnswer), so the stage and the letters stay the same.
 // The room for the cards of the answers (data-room, see swKeepRoom) goes together with it on a narrow screen. From 800 px, the engine
 // gives that room up only if the screen still does not fit: the question, or later the feedback.
 let swFitSize = '';
@@ -1040,12 +1063,18 @@ function measureOverflow(restart = true) {
   swFitSize = `${innerWidth}×${innerHeight}`;
   if (restart) { delete practice.dataset.reserve; delete practice.dataset.room; if (swRooms.size) practice.dataset.room = 'on'; }
   swFitLetters(restart);
+  let fits = true;
   if (!practice.hidden && practice.dataset.reserve !== 'off' && practice.querySelector('.feedback-slot') && swSettledTooBig()) {
     practice.dataset.reserve = 'off';
     if (innerWidth < 800 && swRooms.size) practice.dataset.room = 'off';
     swFitLetters(restart);
+    fits = !restart || swTryAnswer();
   }
-  if (practice.dataset.room === 'on' && swSettledTooBig()) { practice.dataset.room = 'off'; swFitLetters(restart); }
+  if (practice.dataset.room === 'on' && (!fits || swSettledTooBig())) {
+    practice.dataset.room = 'off';
+    swFitLetters(restart);
+    if (restart && practice.dataset.reserve === 'off') swTryAnswer();
+  }
   const measure = () => {
     const over = html.scrollHeight > innerHeight + 2 || html.scrollWidth > innerWidth + 2;
     html.dataset.swOverflow = String(over);
@@ -1297,7 +1326,7 @@ const swNoButton = { button: null, status: () => {} };
 // Gives a function that measures and sets the sizes, or null without answers.
 // data-room on #practice is 'on' while the engine keeps this room, and 'off' after it gave the room up (see measureOverflow).
 const swRooms = new Set();
-const swAnswered = () => ['juist', 'feedback'].includes($('practice').dataset.phase);
+const swAnswered = () => ['juist', 'feedback'].includes($('practice').dataset.phase) && !('try' in $('practice').dataset); // data-try: see swTryAnswer
 function swKeepRoom(w, answers, { cards: all, targets, tray, pairs, width = false }) {
   const order = all.map((k) => String(k.id)); // the order in the tray, also when an app builds the question again with cards in the bins
   const list = (answers ?? []).filter((a) => a && typeof a === 'object');

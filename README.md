@@ -260,7 +260,7 @@ Het beeld (`#stage`) blijft tijdens één vraag op dezelfde plaats en even groot
 
 Wat na het antwoord verdwijnt (de opdracht op het beeld, Controleer, de tip en een lege lade), blijft op zijn plaats en is enkel onzichtbaar (`visibility: hidden`).
 
-Past de vraag niet met die reservering, ook niet met de kleinste letters die de leesvoorkeur toestaat, dan geeft de motor ze voor die vraag op (`data-reserve="off"` op `#practice`). Het beeld verandert dan wel als de feedback komt, zoals vroeger. De checker meldt dat op een smal scherm als waarschuwing.
+Past de vraag niet met die reservering, ook niet met de kleinste letters die de leesvoorkeur toestaat, dan geeft de motor ze voor die vraag op (`data-reserve="off"` op `#practice`). Vanaf 800 px probeert hij dan vooraf de tip en de feedback uit. Hij kiest de grootste letters waarmee de vraag, de tip en de feedback elk apart passen. Zo blijven het beeld en de letters toch even groot. Enkel als de feedback ook met de kleinste letters niet past, is er nog een probleem: de checker meldt dat. Op een smal scherm kiest de motor de letters voor de vraag alleen. Het beeld verandert daar wel als de feedback komt, en de checker meldt dat als waarschuwing.
 
 Wat dit voor je app betekent:
 

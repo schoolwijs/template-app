@@ -344,6 +344,75 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
       assert.equal(r, 'function');
     });
   });
+  // A question with a note that disappears after the answer. With the note, the space for the feedback does not fit: the engine gives it up.
+  describe('the letters of a question without the space for the feedback', () => {
+    const LOOK = `
+      const look = () => { const r = $('stage').getBoundingClientRect(); return { font: parseFloat(getComputedStyle(html).fontSize), stage: [r.x, r.y, r.width, r.height].map(Math.round).join(',') }; };
+      const frame = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+      const item = state.current, reserve = $('practice').dataset.reserve ?? 'on', phase = $('practice').dataset.phase, left = 'try' in $('practice').dataset;
+      await frame(); const question = look();
+      await swAnswer(item, EXERCISE.wrongAnswer(item)); await frame(); const tip = look();
+      await swAnswer(item, EXERCISE.wrongAnswer(item)); await frame(); const feedback = look();
+      const step = Math.round(feedback.font / 0.16) + 5; html.style.fontSize = step + '%';
+      return { reserve, phase, left, question, tip, feedback, largerFits: step <= 150 && !swSettledTooBig() };`;
+    /** The question with a feedback and a hint (tip) of at least this height, in rem. */
+    const ask = (feedback, { hint = 0, size = [1920, 870], reading = 'default', code = LOOK } = {}) => inEngine(code, {
+      size, query: `scherm=vraag&vaardigheid=sorteren&niveau=3&lees=${reading}`,
+      edit: (t) => t.replace('</style>\n</head>', `.feedback.is-final, .feedback-reserve { min-height: var(--test-feedback, ${feedback}rem); } .hint-box { min-height: ${hint}rem; }
+        .note { flex: none; height: 9rem; margin: 0; } #practice:not([data-phase='vraag']) .note { display: none; }\n</style>\n</head>`)
+        .replace("ui.question(panel, 'Is het getal even of oneven?');", "ui.question(panel, 'Is het getal even of oneven?'); panel.insertAdjacentHTML('beforeend', '<p class=\"note\">Let op</p>');"),
+    });
+
+    /** The first height of the feedback, in rem, that gives the question letters as the test needs them. It depends on the fonts of the computer. */
+    const heightFor = async (isRight) => {
+      const found = await ask(0, { code: `const out = [];
+        for (let h = 12; h <= 44; h += 0.5) { html.style.setProperty('--test-feedback', h + 'rem'); measureOverflow(); if ($('practice').dataset.reserve === 'off') out.push([h, parseFloat(getComputedStyle(html).fontSize)]); }
+        return out;` });
+      const hit = found.find(([, font]) => isRight(font));
+      assert.ok(hit, `no height gives these letters: ${JSON.stringify(found)}`);
+      return hit[0];
+    };
+
+    test('fit the feedback that comes later, so that nothing jumps', async () => {
+      const r = await ask(await heightFor((font) => font > 21.6 && font < 24));
+      assert.equal(r.reserve, 'off', 'the test needs a question that gives the space up');
+      assert.ok(r.question.font > 21.6 && r.question.font < 24, `the letters of the question are ${r.question.font} px`);
+      assert.equal(r.largerFits, false, 'larger letters also fit');
+      assert.deepEqual(r.tip, r.question);
+      assert.deepEqual(r.feedback, r.question);
+      assert.equal(r.phase, 'vraag');
+      assert.equal(r.left, false, 'the engine left the attribute of its try');
+    });
+
+    test('stay at the largest size when the feedback fits with it', async () => {
+      const r = await ask(await heightFor((font) => font === 24));
+      assert.equal(r.reserve, 'off');
+      assert.equal(r.question.font, 24);
+      assert.deepEqual(r.feedback, r.question);
+    });
+
+    test('fit the hint of the second chance (tweede kans) too', async () => {
+      const r = await ask(20, { hint: 26 });
+      assert.equal(r.reserve, 'off');
+      assert.ok(r.question.font < 24, `the letters of the question are ${r.question.font} px`);
+      assert.deepEqual(r.tip, r.question);
+      assert.deepEqual(r.feedback, r.question);
+    });
+
+    test('get the smallest size when the feedback does not fit at any size', async () => {
+      const r = await ask(60);
+      assert.equal(r.question.font, 21.6);
+      assert.equal(r.feedback.font, 21.6);
+    });
+
+    test('stay large on a narrow screen, also when the feedback needs smaller ones', async () => {
+      const r = await ask(26, { size: [768, 870], reading: 'large' });
+      assert.equal(r.reserve, 'off');
+      assert.equal(r.question.font, 20);
+      assert.ok(r.feedback.font < 20, 'the test needs feedback that does not fit with the letters of the question');
+    });
+  });
+
   // answers: the correct answer and a typical wrong one. The component keeps the room that their cards need.
   describe('the room for the cards of the answers', () => {
     const SETUP = `
