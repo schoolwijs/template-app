@@ -17,6 +17,21 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
     });
   });
 
+  describe('the quick start', () => {
+    test('explains itself at the first level up of a skill, and not again', async () => {
+      const r = await inEngine(`const item = state.current; return [updateModel(item, true, true), updateModel(item, true, true)];`);
+      assert.deepEqual(r, [
+        ['Sterk! Je kan dit al, dus je gaat meteen naar niveau 2.'],
+        ['Sterk! Je gaat naar niveau 3.'],
+      ]);
+    });
+
+    test('says nothing extra when a level up comes after two correct answers in a row', async () => {
+      const r = await inEngine(`const item = state.current; updateModel(item, false, true); return [updateModel(item, true, true), updateModel(item, true, true)];`);
+      assert.deepEqual(r, [[], ['Sterk! Je gaat naar niveau 2.']]);
+    });
+  });
+
   describe('the reserved space', () => {
     test('stays the same at the second chance, also when the first mistake ends the quick start', async () => {
       const r = await inEngine(`EXERCISE.afterCorrect = true;
