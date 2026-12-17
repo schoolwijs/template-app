@@ -391,6 +391,19 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
       assert.deepEqual(r.after, r.before);
     });
 
+    test('gives the same room when the app builds the question again with the cards in place', async () => {
+      const r = await inEngine(`${SETUP}
+        const out = [], answers = [{ k0: 'b', k1: 'a', k2: 'b', k3: 'a', k4: 'b' }, { k0: 'b', k1: 'b', k2: 'a', k3: 'a', k4: 'a' }];
+        const heights = () => [...stage.querySelectorAll('.bin-content, .source-bin')].map((el) => el.style.minHeight).join(' ');
+        for (let width = 16; width <= 40; width += 2) {
+          host.style.width = width + 'rem';
+          sort({ answers }); const empty = heights();
+          for (const start of answers) { sort({ answers, start }); if (heights() !== empty) out.push(width + ': ' + empty + ' → ' + heights()); }
+        }
+        return out;`, { size: [1366, 900] });
+      assert.deepEqual(r, []);
+    });
+
     test('ui.sort with fit keeps its zoom after the answer, at any height', async () => {
       const r = await inEngine(`${SETUP}
         const zoom = () => Number(stage.querySelector('.sort').style.zoom || 1), practice = $('practice'), out = [];
