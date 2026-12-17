@@ -44,18 +44,22 @@ Opties:
   --statisch               alleen statische controles (geen Chrome)
   --geen-schermafdruk      screenshot.png niet (over)schrijven
   --lees large|dyslexia    test met de leesvoorkeur van de leerling (uitvoer in .check-<lees>/)
+  --modus digibord         test zoals op het digibord: de app krijgt de modus classroom van Schoolwijs, en de checker meet
+                           enkel op 1920×870 (uitvoer in .check-digibord/)
   --geluid-uit             test zonder geluid, zoals de voorkeur sound: false
   --set K=V                instelling voor elke meting, als &instelling.K=V (herhaalbaar), bv. --set stroom=b
   --layout <naam>          lay-out voor elke meting, als &indeling=<naam>: naast, gestapeld, podium of eigen
   --items <bestand>        per regel een item-id: test die items ook als vraag, juist, feedback en uitleg op de 5 formaten
   --alle                   toon alle problemen van de matrix, niet enkel de eerste 12
-  Met --lees, --geluid-uit, --set en --layout komt de uitvoer in .check-…/ en blijft screenshot.png ongemoeid.
+  Met --lees, --modus, --geluid-uit, --set en --layout komt de uitvoer in .check-…/ en blijft screenshot.png ongemoeid.
 
 Exitcode 0 = alles groen, 1 = minstens één fout, 2 = een onbekende optie of een pad dat niet bestaat (de checker
 test dan niets). Waarschuwingen laten de exitcode ongemoeid.`;
 
 const CHROME = process.env.CHROME_BIN || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const CHECK_MJS = 'https://www.schoolwijs.be/_sdk/check.mjs';
+// The modes of --modus, with their name in the SDK. The other modes of Schoolwijs show a question as the app does standalone.
+const MODES = { digibord: 'classroom' };
 const BROWSER_CHECK = join(dirname(fileURLToPath(import.meta.url)), 'browser_check.mjs');
 
 class Report {
@@ -256,7 +260,7 @@ function checkDynamic(app, m, r, options, variant = null, first = true) {
   const entry = m?.entry || 'index.html';
   const subjectDir = dirname(app);
   const parts = [options.reading ? `lees=${options.reading}` : '', options.soundOff ? 'geluid=uit' : ''];
-  const names = [options.reading, options.soundOff ? 'geluid-uit' : null];
+  const names = [options.reading, options.mode, options.soundOff ? 'geluid-uit' : null];
   for (const kv of options.settingPairs) {
     const i = kv.indexOf('=');
     const [k, v] = [kv.slice(0, i), kv.slice(i + 1)];
@@ -272,7 +276,7 @@ function checkDynamic(app, m, r, options, variant = null, first = true) {
     names.push(slug(process.env.SW_QUERY));
   }
   // The screenshot for the note is the one with the default preferences, for variants the one of the first.
-  const screenshot = options.screenshot && first && !parts.some(Boolean);
+  const screenshot = options.screenshot && first && !options.mode && !parts.some(Boolean);
   if (variant) {
     parts.push(`variant=${encode(variant)}`);
     names.push(slug(variant));
@@ -290,7 +294,7 @@ function checkDynamic(app, m, r, options, variant = null, first = true) {
     encoding: 'utf8',
     timeout: (620 + 20 * nItems) * 1000,
     maxBuffer: 256 * 1024 * 1024,
-    env: { ...process.env, CHROME_BIN: CHROME, SW_QUERY: extra },
+    env: { ...process.env, CHROME_BIN: CHROME, SW_QUERY: extra, SW_MODE: options.mode ? MODES[options.mode] : '' },
   });
   let data;
   try {
@@ -325,8 +329,8 @@ function checkDynamic(app, m, r, options, variant = null, first = true) {
   if (!auto || !Object.keys(auto).length) r.error('autoplay: de reeks liep niet tot het einde (data-sw-autoplay ontbreekt)');
   else {
     if (auto.complete !== 1) r.error(`autoplay: evidence.complete werd ${text(auto.complete)} keer opgeroepen (moet 1 zijn)`);
-    // An engine without a version does not give `questions`.
-    if (auto.questions !== undefined && (auto.score !== auto.correct || auto.max !== auto.questions)) {
+    // An engine without a version does not give `questions`, and the classroom screen (digibord) gives no score.
+    if (!options.mode && auto.questions !== undefined && (auto.score !== auto.correct || auto.max !== auto.questions)) {
       r.error(`autoplay: de score is ${text(auto.score)} van ${text(auto.max)}, maar ${text(auto.correct)} van de ${text(auto.questions)} vragen waren juist zonder tip`);
     }
     if (a.errors || a.consoleErrors?.length) r.error(`autoplay: fouten ${text(a.errorList)} ${text(a.consoleErrors)}`);
@@ -353,21 +357,23 @@ function checkDynamic(app, m, r, options, variant = null, first = true) {
     if (tooMany.length) r.error(`de app toont vaardigheden die niet in het manifest staan: ${tooMany.join(', ')}. Schoolwijs weigert hun antwoorden.`);
     if (never.length) r.warn(`vaardigheden in het manifest die de app nooit toont: ${never.join(', ')}`);
   }
+  const devices = data.devices === 1 ? '1 formaat' : `${text(data.devices)} formaten`;
   const mx = data.matrix || {};
   if (mx.skipped) r.warn(`matrix: ${mx.skipped}`);
   else {
     const n = problems('matrix', mx);
     if (mx.aborted) r.warn('matrix: afgebroken na 520 s (niet alle combinaties gemeten)');
     r.info.push(`matrix: ${text(mx.combinations)} schermen (vaardigheid × niveau × voorbeeld/vraag/juist/tweede kans of feedback/uitleg), ` +
-      `${text(mx.measurements)} metingen op 5 formaten, ${n} probleem/problemen`);
+      `${text(mx.measurements)} metingen op ${devices}, ${n} probleem/problemen`);
   }
   const it = data.items;
   if (it) {
     const n = problems('items', it);
     if (it.aborted) r.warn('items: afgebroken (niet alle items gemeten)');
-    r.info.push(`items: ${text(it.ids)} items, ${text(it.combinations)} schermen (vraag/juist/feedback/uitleg), ${text(it.measurements)} metingen op 5 formaten, ${n} probleem/problemen`);
+    r.info.push(`items: ${text(it.ids)} items, ${text(it.combinations)} schermen (vraag/juist/feedback/uitleg), ${text(it.measurements)} metingen op ${devices}, ${n} probleem/problemen`);
   }
-  if (extra) r.info.push(`elke meting met: ${extra}`);
+  const withEach = [options.mode && `modus=${options.mode}`, extra].filter(Boolean);
+  if (withEach.length) r.info.push(`elke meting met: ${withEach.join('&')}`);
   const layouts = Object.entries(data.layouts ?? {});
   if (new Set(layouts.map(([, v]) => v)).size > 1) r.info.push(`lay-out: ${layouts.map(([k, v]) => `${k}=${v}`).join(', ')}`);
   else if (layouts.length || data.layout) r.info.push(`lay-out: ${layouts[0]?.[1] || data.layout}`);
@@ -412,9 +418,9 @@ function stop(message) {
  * something other than asked: zsh passes "--lees large" from a variable as one word.
  */
 function readArguments(argv) {
-  const options = { paths: [], staticOnly: false, screenshot: true, reading: null, soundOff: false, settingPairs: [], layout: null, items: null, showAll: false };
+  const options = { paths: [], staticOnly: false, screenshot: true, reading: null, mode: null, soundOff: false, settingPairs: [], layout: null, items: null, showAll: false };
   const flags = { '--statisch': 'staticOnly', '--geluid-uit': 'soundOff', '--alle': 'showAll' };
-  const choices = { '--lees': ['large', 'dyslexia'], '--layout': ['naast', 'gestapeld', 'podium', 'eigen'] };
+  const choices = { '--lees': ['large', 'dyslexia'], '--modus': Object.keys(MODES), '--layout': ['naast', 'gestapeld', 'podium', 'eigen'] };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '-h' || arg === '--help') {
@@ -433,11 +439,12 @@ function readArguments(argv) {
     const name = equals > 0 ? arg.slice(0, equals) : arg;
     if (name in flags && equals < 0) options[flags[name]] = true;
     else if (name === '--geen-schermafdruk' && equals < 0) options.screenshot = false;
-    else if (['--lees', '--set', '--layout', '--items'].includes(name)) {
+    else if (['--lees', '--modus', '--set', '--layout', '--items'].includes(name)) {
       const value = equals > 0 ? arg.slice(equals + 1) : argv[++i];
       if (value === undefined) stop(`${name} verwacht een waarde`);
       if (choices[name] && !choices[name].includes(value)) stop(`${name}: kies ${choices[name].join(', ')}, niet '${value}'`);
       if (name === '--lees') options.reading = value;
+      if (name === '--modus') options.mode = value;
       if (name === '--layout') options.layout = value;
       if (name === '--items') options.items = value;
       if (name === '--set') {

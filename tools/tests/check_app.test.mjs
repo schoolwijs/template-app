@@ -259,6 +259,7 @@ describe('check_app.mjs: the options', () => {
   test('stops without a folder', () => error([], /geef minstens één app-map/));
   test('stops at --set without =', () => error([copyApp(), '--set', 'stroom'], /--set verwacht K=V, niet 'stroom'/));
   test('stops at an unknown reading preference', () => error([copyApp(), '--lees', 'groot'], /--lees: kies large, dyslexia, niet 'groot'/));
+  test('stops at an unknown mode', () => error([copyApp(), '--modus', 'klas'], /--modus: kies digibord, niet 'klas'/));
   test('stops at a layout without a value', () => error([copyApp(), '--layout'], /--layout verwacht een waarde/));
   test('stops at --items with a file that does not exist', () =>
     error([copyApp(), '--items', join(newDir(), 'items.txt')], /--items: '.*items\.txt' bestaat niet/));
@@ -370,6 +371,30 @@ describe('check_app.mjs in Chrome', { skip: existsSync(CHROME) ? false : `Chrome
       assert.match(out, /✗ matrix: uitleg \w+ niveau \d @ digibord: Het beeld verspringt/);
       assert.match(out, /! matrix: uitleg \w+ niveau \d @ gsm: Het beeld verspringt tussen vraag en uitleg .*Met het gereserveerde vlak past de feedback niet/);
       assert.doesNotMatch(out, /✗ matrix: .* @ (gsm|ipad-staand): Het beeld verspringt/);
+    });
+  });
+
+  describe('the mode classroom (digibord)', () => {
+    const classroom = (app) => check([app, '--geen-schermafdruk', '--alle', '--modus', 'digibord']);
+
+    test('the template fits, on the classroom screen only', { timeout: 600000 }, () => {
+      const app = copyApp({ 'schoolwijs.json': singleApp });
+      const { code, out } = classroom(app);
+      assert.equal(code, 0, out);
+      assert.match(out, /· matrix: (\d+) schermen .*, \1 metingen op 1 formaat, 0 probleem\/problemen/);
+      assert.match(out, /· autoplay: .*complete=1/);
+      assert.match(out, /· elke meting met: modus=digibord/);
+      assert.ok(existsSync(join(dirname(app), '.check-digibord', 'feedback-digibord-1920x870.png')), 'no own folder for the mode');
+    });
+
+    test('reports a stage that only moves in this mode', { timeout: 1200000 }, () => {
+      const css = ".is-classroom #practice[data-phase='feedback'] #stage { transform: translateY(-12px); }";
+      const app = copyApp({ 'schoolwijs.json': singleApp, 'index.html': (t) => t.replace('</style>\n</head>', `${css}\n</style>\n</head>`) });
+      const standalone = check([app, '--geen-schermafdruk', '--alle']);
+      assert.equal(standalone.code, 0, standalone.out);
+      const { code, out } = classroom(app);
+      assert.equal(code, 1, out);
+      assert.match(out, /✗ matrix: uitleg \w+ niveau \d @ digibord: Het beeld verspringt tussen vraag en uitleg/);
     });
   });
 

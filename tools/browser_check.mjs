@@ -14,6 +14,7 @@
 // One Chrome per call, with SW_PARALLEL workers at the same time (default 4). Each worker has its own
 // browser context; before each measurement it loads the page again, after about:blank and with empty storage.
 // SW_QUERY goes with every page, for example 'lees=large&instelling.stroom=b'.
+// SW_MODE=classroom (digibord) opens the app as Schoolwijs does on the classroom screen, and tests on that screen only.
 //
 // Per device and per ?scherm=start|voorbeeld|vraag|juist|feedback|uitleg (juist: after a correct answer, the short confirmation
 // or, with read, the feedback; feedback: after a first mistake; with a hint, this is the
@@ -40,13 +41,40 @@ const CHROME = process.env.CHROME_BIN || '/Applications/Google Chrome.app/Conten
 // Extra parameters for every page, for example SW_QUERY='lees=large' (reading preference large) or 'geluid=uit'
 const EXTRA = (process.env.SW_QUERY || '').replace(/^[?&]/, '');
 const PARALLEL = Math.max(1, Math.min(16, Number(process.env.SW_PARALLEL) || 4));
-const DEVICES = [
+const ALL_DEVICES = [
   [1920, 870, 'digibord'], [1366, 550, 'chromebook'], [1024, 610, 'ipad-liggend'], [768, 870, 'ipad-staand'], [390, 670, 'gsm'],
 ];
+const MODE = process.env.SW_MODE || null;
+const DEVICES = MODE === 'classroom' ? ALL_DEVICES.filter(([, , name]) => name === 'digibord') : ALL_DEVICES;
+const BASE_DEVICE = DEVICES.find(([, , name]) => name === 'chromebook') ?? DEVICES[0]; // the first measurement of each screen
 const SHOTS = ['start', 'voorbeeld', 'vraag', 'juist', 'feedback', 'uitleg'];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const START = Date.now();
 let BUDGET = 520000; // the matrix stops after 520 s (+ 20 s per item)
+
+// Runs before the app: window.Schoolwijs with a context in MODE. The answers go to window.__swLog, as with the stub of the app.
+const FAKE_SDK = `(() => {
+  const memory = new Map(), empty = { xp: 0, total: 0, capped: false };
+  const report = (m, p) => { (window.__swLog ??= []).push({ m, p }); };
+  let n = 0, correct = 0;
+  const sw = {
+    context: {
+      protocol: 1, app: { id: 'check', version: '0', title: document.title }, mode: ${JSON.stringify(MODE)},
+      variant: new URLSearchParams(location.search).get('variant'), locale: 'nl-BE', learner: null, assignment: null, class: null, subject: null,
+      settings: {}, preferences: { sound: true, reducedMotion: false, reading: 'default', readAloud: false },
+    },
+    ready: () => report('ready'), progress: (d, t) => report('progress', { d, t }), exit: () => report('exit'),
+    choose: async () => null, on: () => () => {},
+    evidence: {
+      answer: async (a) => { n++; if (a.correct || a.score === 1) correct++; report('answer', a); return { reward: empty }; },
+      milestone: async (id) => { report('milestone', id); return { reward: empty, first: true }; },
+      complete: async (c) => { report('complete', c); return { reward: empty, summary: { answered: n, correct, score: c?.score ?? null, max: c?.max ?? null, xp: 0 } }; },
+    },
+    storage: { get: async (k) => memory.get(k) ?? null, set: async (k, v) => void memory.set(k, v), remove: async (k) => void memory.delete(k), keys: async () => [...memory.keys()] },
+    print: { pdf: async () => report('print.pdf') },
+  };
+  window.Schoolwijs = { connect: async () => sw };
+})()`;
 
 // Runs in the page: measures overflow, clipped and covered elements.
 const MEASURE = `(() => {
@@ -326,6 +354,7 @@ class Page {
     this.session = (await c.send('Target.attachToTarget', { targetId, flatten: true })).sessionId;
     c.sessions.set(this.session, (m) => this.onEvent(m));
     await Promise.all(['Runtime.enable', 'Log.enable', 'Page.enable', 'DOMStorage.enable'].map((m) => this.send(m)));
+    if (MODE) await this.send('Page.addScriptToEvaluateOnNewDocument', { source: FAKE_SDK });
     await this.send('Emulation.setFocusEmulationEnabled', { enabled: true }).catch(() => {});
   }
 
@@ -453,9 +482,9 @@ async function pool(chrome, jobs, fn) {
 const withExtra = (q) => [q.replace(/^[?&]/, ''), EXTRA].filter(Boolean).join('&');
 
 function deviceSize(device) {
-  const f = DEVICES.find((x) => x[2] === device);
+  const f = ALL_DEVICES.find((x) => x[2] === device);
   const [w, h] = f ?? String(device).split('x').map(Number);
-  if (!(w > 0 && h > 0)) throw new Error(`onbekend formaat '${device}' (${DEVICES.map((x) => x[2]).join(', ')} of BxH)`);
+  if (!(w > 0 && h > 0)) throw new Error(`onbekend formaat '${device}' (${ALL_DEVICES.map((x) => x[2]).join(', ')} of BxH)`);
   return [w, h];
 }
 
@@ -520,7 +549,7 @@ function compareStage(reference, m, width) {
 // One skill × level (or one item): the screens one after the other, each freshly loaded, measured on the 5 devices.
 async function measureGroup(fresh, basis, { label, params, shots }) {
   const out = { combinations: 0, measurements: 0, problems: [], warnings: [], aborted: false };
-  const [w0, h0] = DEVICES[1];
+  const [w0, h0] = BASE_DEVICE;
   let hint = false;
   const questions = new Map(); // per device: the measurement of vraag
   for (const shot of shots) {
@@ -571,7 +600,8 @@ async function measureGroup(fresh, basis, { label, params, shots }) {
 async function fullTest(chrome, basis, outDir, itemIds) {
   mkdirSync(outDir, { recursive: true });
   // 1. Every screen on every device, and the whole series (automatisch takes the longest: first).
-  const jobs = [{ shot: 'automatisch', w: 1366, h: 550, name: 'chromebook' }];
+  const [w0, h0, name0] = BASE_DEVICE;
+  const jobs = [{ shot: 'automatisch', w: w0, h: h0, name: name0 }];
   for (const [w, h, name] of DEVICES) for (const shot of SHOTS) jobs.push({ shot, w, h, name });
   let info = null;
   const done = await pool(chrome, jobs, async ({ shot, w, h, name }, fresh) => {
@@ -580,8 +610,8 @@ async function fullTest(chrome, basis, outDir, itemIds) {
       const p = await fresh();
       const r = { shot, w, h, ...(await visit(p, basis, query, w, h, { autoplay: shot === 'automatisch' })), device: name, query };
       let path = null;
-      if (shot === 'automatisch') path = join(outDir, 'einde-chromebook-1366x550.png');
-      else if (shot === 'feedback' || shot === 'uitleg' || name === 'chromebook') path = join(outDir, `${shot}-${name}-${w}x${h}.png`);
+      if (shot === 'automatisch') path = join(outDir, `einde-${name}-${w}x${h}.png`);
+      else if (shot === 'feedback' || shot === 'uitleg' || name === name0) path = join(outDir, `${shot}-${name}-${w}x${h}.png`);
       if (path) await p.screenshot(path);
       if (!info) { try { info = JSON.parse((await p.evaluate('document.documentElement.dataset.swMatrix || null')) || 'null'); } catch {} }
       return { r, path };
@@ -601,7 +631,7 @@ async function fullTest(chrome, basis, outDir, itemIds) {
         const p = await fresh();
         const r = { shot, w, h, ...(await visit(p, basis, query, w, h)), device: name, query };
         let path = null;
-        if (name === 'chromebook') { path = join(outDir, `print-${name}-${w}x${h}.png`); await p.screenshot(path); }
+        if (name === name0) { path = join(outDir, `print-${name}-${w}x${h}.png`); await p.screenshot(path); }
         return { r, path };
       } catch (e) {
         return { r: { shot, w, h, ready: false, device: name, query, consoleErrors: [`meting mislukt: ${String(e?.message || e)}`] }, path: null };
@@ -632,8 +662,8 @@ async function fullTest(chrome, basis, outDir, itemIds) {
     target.warnings.push(...r.warnings);
     if (r.aborted) target.aborted = true;
   });
-  const layout = results.find((r) => r.shot === 'vraag' && r.device === 'chromebook')?.layout || null;
-  return { results, autoplay: auto, screenshots, matrix, ...(items ? { items } : {}), layout, layouts: info?.layouts || null, skills: info?.skills || null, parallel: PARALLEL, duration: Math.round((Date.now() - START) / 1000) };
+  const layout = results.find((r) => r.shot === 'vraag' && r.device === name0)?.layout || null;
+  return { results, devices: DEVICES.length, autoplay: auto, screenshots, matrix, ...(items ? { items } : {}), layout, layouts: info?.layouts || null, skills: info?.skills || null, parallel: PARALLEL, duration: Math.round((Date.now() - START) / 1000) };
 }
 
 // ------------------------------------------------------------------ main
