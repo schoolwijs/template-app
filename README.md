@@ -371,6 +371,7 @@ Achter elk probleem staat de query om het na te spelen, zoals `[scherm=feedback&
 | Optie | Wat het doet |
 | - | - |
 | `--lees large` of `--lees dyslexia` | test met die leesvoorkeur |
+| `--modus digibord` | test zoals op het digibord. De app krijgt de modus `classroom` van Schoolwijs: de uitleg komt ook na een juist antwoord. De checker meet enkel op het formaat `digibord` |
 | `--geluid-uit` | test zonder geluid |
 | `--set <instelling>=<waarde>` | test met die instelling, bv. `--set stroom=b`. Herhaal de optie voor meer instellingen |
 | `--layout <naam>` | test met die lay-out: `naast`, `gestapeld`, `podium` of `eigen` |
@@ -380,9 +381,9 @@ Achter elk probleem staat de query om het na te spelen, zoals `[scherm=feedback&
 
 Een onbekende optie, een map die niet bestaat of een map zonder `schoolwijs.json` geeft een fout, en de checker stopt (exitcode 2). Schrijf een optie en haar waarde als twee woorden: in zsh geeft `"--lees large"` uit een variabele één woord door.
 
-Met `--lees`, `--geluid-uit`, `--set` of `--layout` komen de schermafdrukken in een eigen map, zoals `.check-large/`, en blijft `screenshot.png` zoals hij was.
+Met `--lees`, `--modus`, `--geluid-uit`, `--set` of `--layout` komen de schermafdrukken in een eigen map, zoals `.check-large/`, en blijft `screenshot.png` zoals hij was.
 
-Met de omgevingsvariabele `SW_QUERY` komt een parameter bij elke meting, bv. `SW_QUERY=toeval=7` voor andere vragen.
+Met de omgevingsvariabele `SW_QUERY` komt een parameter bij elke meting, bv. `SW_QUERY=toeval=7` voor andere vragen. Met `SW_MODE=classroom` opent ook `browser_check.mjs` de app zoals op het digibord.
 
 De test gebruikt één Chrome en meet 4 schermen tegelijk. Kies een ander aantal met `SW_PARALLEL`, bv. `SW_PARALLEL=2`. Elk scherm wordt opnieuw geladen, met lege storage, op elk formaat apart: de motor kiest de letters als de vraag verschijnt.
 
