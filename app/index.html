@@ -893,7 +893,7 @@ const EXERCISE = {
      the skills that had too few get their turn, in the order of the learning path
    ============================================================================ */
 // The version of part 4 and TEMPLATE-COMPONENTS. An app takes it over with tools/upgrade_motor.mjs. Raise it when you change them.
-const SW_ENGINE_VERSION = 4;
+const SW_ENGINE_VERSION = 5;
 const LEVEL_UP = 2, LEVEL_DOWN = 2, MASTERED = 3, RETRY_AFTER = 3, MAX_RETRY = 2;
 // EXERCISE.retry = { max }: how often a wrong item comes back in the series (default 2).
 const retryMax = () => EXERCISE.retry?.max ?? MAX_RETRY;
@@ -1206,7 +1206,7 @@ function updateModel(item, correct, firstAttempt) {
       // The first level up of the quick start (snelle start) says why the level goes up after one correct answer.
       const explain = m.quick && m.correct === 1;
       m.level++; m.streak = 0;
-      message.push(explain ? `Sterk! Je kan dit al, dus je gaat meteen naar niveau ${m.level}.` : `Sterk! Je gaat naar niveau ${m.level}.`);
+      message.push(explain ? `Je kan dit al! Naar niveau ${m.level}.` : `Sterk! Je gaat naar niveau ${m.level}.`);
     }
     else if (m.level === N && m.streak >= MASTERED && !m.mastered) { m.mastered = true; message.push(`Je beheerst ${EXERCISE.skillLabel?.(item.skill) ?? item.skill}!`); }
   } else {
