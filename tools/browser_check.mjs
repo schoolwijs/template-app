@@ -187,7 +187,8 @@ const MEASURE = `(() => {
   }
   // A big empty area in #practice: the biggest rectangle where nothing is visible, such as an empty wall above the floating card
   // in podium. Visible is: text, a control, an image or canvas, the parts of an svg drawing, and every area with
-  // a background, border or shadow (a card, a bin). So an empty white card does not count as empty. The background of
+  // a background, border or shadow (a card, a bin). So an empty white card does not count as empty. The space that the engine
+  // keeps for the hint and the feedback (.feedback-slot) also does not count as empty: it fills after the answer. The background of
   // #practice itself is the scene in podium, and does not count; in another layout it is a window (--app-window, or an own
   // card around #practice), and then everything in it is covered. Measured on a grid of about 90 cells on the short side.
   const emptyArea = (() => {
@@ -216,7 +217,7 @@ const MEASURE = `(() => {
       const s = getComputedStyle(el);
       if (s.display === 'none' || s.visibility === 'hidden' || Number(s.opacity) === 0) continue;
       if (el.tagName === 'svg') continue; // the svg itself is a canvas: only what is drawn on it counts
-      if (MEDIA.has(el.tagName) || color(s.backgroundColor) || s.backgroundImage !== 'none' || s.boxShadow !== 'none' || hasBorder(s)) markCovered(el.getBoundingClientRect());
+      if (el.classList.contains('feedback-slot') || MEDIA.has(el.tagName) || color(s.backgroundColor) || s.backgroundImage !== 'none' || s.boxShadow !== 'none' || hasBorder(s)) markCovered(el.getBoundingClientRect());
     }
     const tw = document.createTreeWalker(o, NodeFilter.SHOW_TEXT);
     const rg = document.createRange();

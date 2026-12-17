@@ -398,6 +398,24 @@ describe('check_app.mjs in Chrome', { skip: existsSync(CHROME) ? false : `Chrome
     });
   });
 
+  // The panel has no background or border here, and the feedback is high. So during the question (vraag), a big part of the panel is empty.
+  describe('the space that the engine keeps for the feedback', () => {
+    const WALL = /✗ matrix: vraag [^\n]*groot leeg vlak in #practice/;
+    const tall = (extra = '') => {
+      const css = `#practice .panel { background: none; border: 0; box-shadow: none; } :is(.feedback, .feedback-reserve) { min-height: 21rem; } ${extra}`;
+      const app = copyApp({ 'schoolwijs.json': singleApp, 'index.html': (t) => t.replace('</style>\n</head>', `${css}\n</style>\n</head>`) });
+      return check([app, '--geen-schermafdruk', '--alle', '--modus', 'digibord', '--layout', 'naast']).out;
+    };
+
+    test('is not a big empty area', { timeout: 600000 }, () => {
+      assert.doesNotMatch(tall(), WALL);
+    });
+
+    test('is a big empty area without the slot', { timeout: 600000 }, () => {
+      assert.match(tall('.feedback-slot { display: none !important; }'), WALL);
+    });
+  });
+
   test('reports an app that is too wide, with the query to replay it', { timeout: 600000 }, () => {
     const app = copyApp({ 'schoolwijs.json': singleApp, 'index.html': (t) => t.replace('</style>', 'main { min-width: 2500px }</style>') });
     const { code, out } = check([app, '--geen-schermafdruk', '--layout', 'gestapeld']);
