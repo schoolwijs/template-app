@@ -56,7 +56,7 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
           slot: box(panel.querySelector('.feedback-slot')), slotDisplay: display(panel.querySelector('.feedback-slot')),
           hint: box(panel.querySelector(':scope > .hint-box')), hintVisibility: panel.querySelector(':scope > .hint-box') && getComputedStyle(panel.querySelector(':scope > .hint-box')).visibility, hintDisplay: display(panel.querySelector(':scope > .hint-box')), hintReserve: !!panel.querySelector(':scope > .hint-box.is-reserve'),
           shared: box(panel.querySelector('.feedback-slot > .hint-box.is-reserve')), sharedDisplay: display(panel.querySelector('.feedback-slot > .hint-box.is-reserve')),
-          feedbackReserve: box(panel.querySelector('.feedback-slot > .feedback-reserve')), check: box(panel.querySelector('.check-row')), question: box(panel.querySelector('.question')) }; };
+          feedbackReserve: box(panel.querySelector('.feedback-slot > .feedback-reserve')), reserves: [...panel.querySelectorAll('.feedback-slot > .feedback-reserve')].map(box), check: box(panel.querySelector('.check-row')), question: box(panel.querySelector('.question')) }; };
         await wait(); const question = measure();
         showQuestion(item, assessment.hint ?? 'Kijk naar de eenheden.', wrong); ${atTip}
         await wait(); const tip = measure();
@@ -68,8 +68,9 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
       assert.equal(question.hintDisplay, 'none', 'the copy of the hint under the question is not shown');
       assert.equal(question.sharedDisplay, 'block', 'the copy of the hint is in the slot');
       assert.ok(question.shared.height > 0 && question.feedbackReserve.height > question.shared.height, 'the demo feedback is higher than its hint');
-      assert.ok(Math.abs(question.slot.height - Math.max(question.feedbackReserve.height, question.shared.height)) <= 2, 'the slot is as high as the heaviest of them');
-      assert.ok(question.slot.height < question.shared.height + question.feedbackReserve.height, 'not the sum');
+      const heaviest = Math.max(...question.reserves.map((b) => b.height));
+      assert.ok(Math.abs(question.slot.height - Math.max(heaviest, question.shared.height)) <= 2, 'the slot is as high as the heaviest of them');
+      assert.ok(question.slot.height < question.shared.height + heaviest, 'not the sum');
       assert.equal(tip.hintDisplay, 'block', 'the real hint shows under the question at the second chance');
       assert.ok(tip.hint.top >= tip.question.bottom, 'the hint is under the question');
       assert.equal(tip.slotDisplay, 'none', 'the slot makes room for the hint');
