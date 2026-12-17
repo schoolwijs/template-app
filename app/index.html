@@ -251,6 +251,8 @@ html:not([data-sw-keyboard]) :focus-visible:not(.is-chosen) { outline: none; }
 .tray { display: grid; }
 .tray > * { grid-area: 1 / 1; }
 .tray-ghost { visibility: hidden; pointer-events: none; }
+/* ui.sort and ui.fillIn: the copy that the engine measures (swKeepRoom). It is there for a moment only. */
+.sw-measure { position: absolute !important; height: auto !important; min-height: 0 !important; visibility: hidden !important; pointer-events: none; }
 
 /* ---------- Layout. The engine sets data-layout on main.app and #practice: naast (default), gestapeld, podium or eigen.
    Fixed for every layout: everything fits without scrolling, and the question, the answer, the feedback and Next show together.
@@ -522,7 +524,8 @@ html[data-sw-reading='dyslexia'] body { letter-spacing: .03em; word-spacing: .14
 /* after the answer, the task, Check, the hint and an empty tray are not needed any more. They stay in their place, but you do not
    see them (visibility, not display): the stage keeps its place and size. */
 #practice:is([data-phase='juist'], [data-phase='feedback']) :is(.stage > .task, .check-row, .hint-box, .source-bin:empty) { visibility: hidden; }
-#practice[data-reserve='off'][data-phase='feedback'] :is(.stage > .task, .check-row, .hint-box, .source-bin:empty) { display: none; }
+#practice[data-reserve='off'][data-phase='feedback'] :is(.check-row, .hint-box) { display: none; }
+#practice[data-reserve='off'][data-phase='feedback']:not([data-room='on']) :is(.stage > .task, .source-bin:empty) { display: none; }
 /* more compact on small screens */
 @media (max-height: 640px) { :root { --check-height: 2.75rem; } }
 @media (max-width: 799px), (max-height: 640px) {
@@ -797,7 +800,7 @@ const EXERCISE = {
     } else if (item.skill === 'sorteren') {
       ui.question(panel, 'Is het getal even of oneven?');
       ui.task(stage, 'Sleep elke kaart in de juiste bak');
-      this._s = ui.sort(stage, { cards: item.numbers.map((x) => ({ id: String(x), html: String(x) })), bins: [{ id: 'even', html: 'even' }, { id: 'oneven', html: 'oneven' }], rows: true, buttonIn: panel, start: previous && pairs(previous), done: (p) => answer(asText(p)) });
+      this._s = ui.sort(stage, { cards: item.numbers.map((x) => ({ id: String(x), html: String(x) })), bins: [{ id: 'even', html: 'even' }, { id: 'oneven', html: 'oneven' }], rows: true, buttonIn: panel, start: previous && pairs(previous), answers: [item.correct, this.wrongAnswer(item)].map(pairs), done: (p) => answer(asText(p)) });
     } else {
       ui.question(panel, `Welke getallen zijn groter dan ${item.limit}?`);
       ui.task(stage, `Tik alle getallen groter dan ${item.limit} aan`);
@@ -885,7 +888,7 @@ const EXERCISE = {
      the skills that had too few get their turn, in the order of the learning path
    ============================================================================ */
 // The version of part 4 and TEMPLATE-COMPONENTS. An app takes it over with tools/upgrade_motor.mjs. Raise it when you change them.
-const SW_ENGINE_VERSION = 1;
+const SW_ENGINE_VERSION = 2;
 const LEVEL_UP = 2, LEVEL_DOWN = 2, MASTERED = 3, RETRY_AFTER = 3, MAX_RETRY = 2;
 // EXERCISE.retry = { max }: how often a wrong item comes back in the series (default 2).
 const retryMax = () => EXERCISE.retry?.max ?? MAX_RETRY;
@@ -1029,16 +1032,20 @@ document.fonts?.addEventListener('loadingdone', () => { if (document.querySelect
 // The reserved space (data-reserve) is part of the fit. If the question does not fit with it, even with the smallest letters
 // that the reading preference allows, the engine gives the reserve up for this question (data-reserve="off"): the stage then
 // changes when the feedback comes, as it did before, and the checker reports that as a warning on a narrow screen.
+// The room for the cards of the answers (data-room, see swKeepRoom) goes together with it on a narrow screen. From 800 px, the engine
+// gives that room up only if the screen still does not fit: the question, or later the feedback.
 let swFitSize = '';
 function measureOverflow(restart = true) {
   const practice = $('practice');
   swFitSize = `${innerWidth}×${innerHeight}`;
-  if (restart) delete practice.dataset.reserve;
+  if (restart) { delete practice.dataset.reserve; delete practice.dataset.room; if (swRooms.size) practice.dataset.room = 'on'; }
   swFitLetters(restart);
   if (!practice.hidden && practice.dataset.reserve !== 'off' && practice.querySelector('.feedback-slot') && swSettledTooBig()) {
     practice.dataset.reserve = 'off';
+    if (innerWidth < 800 && swRooms.size) practice.dataset.room = 'off';
     swFitLetters(restart);
   }
+  if (practice.dataset.room === 'on' && swSettledTooBig()) { practice.dataset.room = 'off'; swFitLetters(restart); }
   const measure = () => {
     const over = html.scrollHeight > innerHeight + 2 || html.scrollWidth > innerWidth + 2;
     html.dataset.swOverflow = String(over);
@@ -1282,6 +1289,58 @@ function swCheckButton(host, text = 'Controleer') {
   return { button, status: (t) => { st.textContent = t ?? ''; } };
 }
 const swNoButton = { button: null, status: () => {} };
+// The room for the cards of the answers (ui.sort and ui.fillIn, option answers). A bin or a slot grows when a card comes in it, and the
+// tray shrinks. So the engine measures a copy of the component with each of the answers in it. Each bin and each slot gets the size
+// of the heaviest answer, and the tray keeps the height it has with all the cards. The result is in rem: it follows the letters.
+// After the last answer, it does not measure again: the app can then add text to a card.
+// targets: the elements that hold the cards. pairs(answer) gives [card id, index of the target]. width: keep the width too.
+// Gives a function that measures and sets the sizes, or null without answers.
+// data-room on #practice is 'on' while the engine keeps this room, and 'off' after it gave the room up (see measureOverflow).
+const swRooms = new Set();
+const swAnswered = () => ['juist', 'feedback'].includes($('practice').dataset.phase);
+function swKeepRoom(w, answers, { cards: all, targets, tray, pairs, width = false }) {
+  const order = all.map((k) => String(k.id)); // the order in the tray, also when an app builds the question again with cards in the bins
+  const list = (answers ?? []).filter((a) => a && typeof a === 'object');
+  if (!list.length) return null;
+  const practice = $('practice'), real = [...w.querySelectorAll(targets)], realTray = w.querySelector(tray);
+  let sizes = real.map(() => [0, 0]), traySize = [0, 0];
+  const measure = () => {
+    const rem = parseFloat(getComputedStyle(html).fontSize) || 16;
+    const inRem = (el, side) => Math.ceil((parseFloat(getComputedStyle(el)[side]) || 0) / rem * 100) / 100;
+    const copy = w.cloneNode(true);
+    copy.classList.add('sw-measure'); copy.inert = true; copy.style.width = getComputedStyle(w).width;
+    w.after(copy);
+    const places = [...copy.querySelectorAll(targets)], home = copy.querySelector(tray);
+    for (const el of [...places, home]) { el.style.minHeight = ''; el.style.minWidth = ''; }
+    const cards = [...copy.querySelectorAll('.card:not(.is-fixed)')].filter((k) => k.dataset.copy == null).sort((a, b) => order.indexOf(a.dataset.id) - order.indexOf(b.dataset.id));
+    const clear = () => places.forEach((p) => p.querySelectorAll('.card:not(.is-fixed)').forEach((k) => k.remove()));
+    clear(); home.append(...cards);
+    traySize = [inRem(home, 'height'), inRem(home, 'width')];
+    sizes = real.map(() => [0, 0]);
+    for (const answer of list) {
+      clear();
+      for (const [id, i] of pairs(answer)) { const k = cards.find((x) => x.dataset.id === String(id)); if (k) places[i]?.append(k.cloneNode(true)); }
+      places.forEach((p, i) => { sizes[i] = [Math.max(sizes[i][0], inRem(p, 'height')), Math.max(sizes[i][1], inRem(p, 'width'))]; });
+    }
+    copy.remove();
+  };
+  swRooms.add(w); cleanups.push(() => swRooms.delete(w));
+  return () => {
+    if (!w.isConnected || !w.getClientRects().length) return;
+    if (!swAnswered()) measure();
+    const set = (el, [high, wide], keep) => { el.style.minHeight = keep ? `${high}rem` : ''; if (width) el.style.minWidth = keep ? `${wide}rem` : ''; };
+    const keep = practice.dataset.room !== 'off';
+    real.forEach((el, i) => set(el, sizes[i], keep));
+    set(realTray, traySize, keep);
+  };
+}
+// The room of a component without ui.fitIn: the engine sets it again at each letter size.
+function swFollowLetters(room) {
+  if (!room) return;
+  swFitters.add(room); cleanups.push(() => swFitters.delete(room));
+  room();
+}
+
 const ui = {
   // Check button with status, for own interactions: const { button, status } = ui.checkButton(panel)
   checkButton: swCheckButton,
@@ -1514,7 +1573,8 @@ const ui = {
   // onChange(state) gets the state { cardId: binId } after each move (for example to let the stage move with it).
   // A card { id, html, fixed: true } does not move: it stays where start puts it (or in the tray), for example an example, and
   // does not count as still to sort.
-  sort(el, { cards, bins, done, onChange, buttonIn = el, buttonText = 'Controleer', start = {}, readOnly = false, rows = false, fit = true }) {
+  // answers: the correct answer and a typical wrong one, in the form of start. The bins and the tray then keep their size from the question to the feedback (see swKeepRoom).
+  sort(el, { cards, bins, done, onChange, buttonIn = el, buttonText = 'Controleer', start = {}, answers = [], readOnly = false, rows = false, fit = true }) {
     const w = document.createElement('div'); w.className = `sort${rows ? ' is-rows' : ''}`;
     w.innerHTML = `<div class="cards target source-bin" tabindex="0" aria-label="Nog te sorteren">${cards.map((k) => (k.fixed ? `<div class="card is-fixed" data-id="${k.id}">${k.html}</div>` : `<div class="card draggable" tabindex="0" role="button" data-id="${k.id}">${k.html}</div>`)).join('')}</div>`
       + `<div class="bins">${bins.map((b) => `<div class="bin target" tabindex="0" data-id="${b.id}" aria-label="${swStrip(b.html)}"><p class="bin-title">${b.html}</p><div class="bin-content"></div></div>`).join('')}</div>`;
@@ -1538,7 +1598,10 @@ const ui = {
       },
     });
     for (const [k, b] of Object.entries(start ?? {})) { const card = w.querySelector(`.card[data-id="${CSS.escape(k)}"]`), bin = w.querySelector(`.bin[data-id="${CSS.escape(b)}"] .bin-content`); if (card && bin) bin.append(card); }
-    if (fit) fitter = ui.fitIn(w, { letters: '.card, .bin-title' });
+    const binIds = bins.map((b) => String(b.id));
+    const room = swKeepRoom(w, answers, { cards, targets: '.bin-content', tray: '.source-bin', pairs: (a) => Object.entries(a).map(([k, b]) => [k, binIds.indexOf(String(b))]) });
+    if (fit) fitter = ui.fitIn(w, { letters: '.card, .bin-title', room });
+    else swFollowLetters(room);
     refresh();
     button?.addEventListener('click', () => { locked = true; drag.clear(); refresh(); done(placement()); });
     if (readOnly) swReadOnly(w);
@@ -1581,7 +1644,8 @@ const ui = {
   // cssClass: an own class for each card (for example 'bl-word'); a card can also have its own class.
   // slotLabels also show in an empty slot, small (so keep them short). slotWord: the word of the status "Nog 2 vakken leeg", as [one, many] or one
   // word for both (for example ['gat', 'gaten']). After a tap on a card, the slots light up and the status says "Tik nu een vak aan.".
-  fillIn(el, { template, cards, slotLabels = {}, slotWord = ['vak', 'vakken'], done, cssClass = '', buttonIn = el, buttonText = 'Controleer', start = {}, readOnly = false }) {
+  // answers: the correct answer and a typical wrong one, in the form of start. The slots and the tray then keep their size from the question to the feedback (see swKeepRoom).
+  fillIn(el, { template, cards, slotLabels = {}, slotWord = ['vak', 'vakken'], done, cssClass = '', buttonIn = el, buttonText = 'Controleer', start = {}, answers = [], readOnly = false }) {
     const w = document.createElement('div'); w.className = 'fill-in';
     let num = 0;
     const name = (v, i) => slotLabels[v] ?? `Vak ${i}`;
@@ -1610,6 +1674,8 @@ const ui = {
     };
     drag = ui.drag(w, { source: '.fill-card', target: '.fill-slot, .fill-tray', onChoose: (c) => { picked = c; refresh(); }, place(b, d) { if (locked) return; if (d.classList.contains('fill-slot')) placeIn(b, d); else putBack(b); refresh(); } });
     for (const [slot, id] of Object.entries(start ?? {})) { const v = slots.find((x) => x.dataset.slot === slot), k = tray.querySelector(`.fill-card[data-id="${CSS.escape(String(id))}"]`); if (v && k) placeIn(k, v); }
+    const slotIds = slots.map((v) => v.dataset.slot);
+    swFollowLetters(swKeepRoom(w, answers, { cards, targets: '.fill-slot', tray: '.fill-tray', pairs: (a) => Object.entries(a).map(([v, k]) => [k, slotIds.indexOf(v)]), width: true }));
     refresh();
     button?.addEventListener('click', () => { locked = true; drag.clear(); refresh(); done(filling()); });
     if (readOnly) swReadOnly(w);
@@ -1690,14 +1756,16 @@ const ui = {
   // at each size change of the parent and each change of the content. Text never gets smaller than minLetter rem (with
   // letters, for example '.card', only the font size of those elements counts); only visible text counts. If it still does not
   // fit, the engine makes everything together smaller at large letters. Gives { fit() } to fit again at once.
-  fitIn(el, { minLetter = 0.85, letters = null } = {}) {
+  fitIn(el, { minLetter = 0.85, letters = null, room = null } = {}) { // room: only for ui.sort (see swKeepRoom)
     const outer = el.parentElement;
     const isVisible = (x) => !x.closest('.sr-only') && (x.checkVisibility ? x.checkVisibility({ opacityProperty: true, visibilityProperty: true }) : x.getClientRects().length > 0);
     // The space that is needed (el at its natural size) against the space that the parent has left: the factor k.
     const factor = () => {
+      room?.(); // the white space and the zoom change how much room the cards need
       const old = el.getAttribute('style') ?? '', zoom = el.style.zoom;
       el.style.flex = 'none'; el.style.height = 'auto'; el.style.minHeight = '0'; el.style.maxHeight = 'none';
-      const r = el.getBoundingClientRect(), neededH = Math.max(r.height, el.scrollHeight), neededW = Math.max(r.width, el.scrollWidth);
+      const z = Number(zoom) || 1; // scrollHeight and scrollWidth do not count the zoom of el itself
+      const r = el.getBoundingClientRect(), neededH = Math.max(r.height, el.scrollHeight * z), neededW = Math.max(r.width, el.scrollWidth * z);
       el.setAttribute('style', old); el.style.zoom = zoom;
       const st = getComputedStyle(outer), row = /flex/.test(st.display) && st.flexDirection.startsWith('row');
       const gap = parseFloat(row ? st.columnGap : st.rowGap) || 0;
@@ -1722,8 +1790,13 @@ const ui = {
       }
       for (const [x, k, v] of space) x.style.setProperty(k, `${(v * f).toFixed(2)}px`);
     };
+    let question = ''; // the letter size and the space of the last fit before the answer
     const fit = () => {
       if (!el.isConnected || !outer || !outer.clientHeight || getComputedStyle(outer).display === 'contents') return;
+      // With room, the content has the same size after the answer. So the fit of the question stays, as long as it fits.
+      const now = `${getComputedStyle(html).fontSize} ${outer.clientWidth}x${outer.clientHeight} ${$('practice').dataset.room}`;
+      if (room && swAnswered() && now === question && factor().k >= 0.995) return;
+      question = now;
       restore(); el.style.zoom = '';
       const z0 = Number(getComputedStyle(el).zoom) || 1; // a zoom from the CSS of the app stays the base
       let m = factor();
@@ -1743,7 +1816,7 @@ const ui = {
       const rem = parseFloat(getComputedStyle(html).fontSize) || 16;
       let k = m.k;
       if (Number.isFinite(smallest)) k = Math.max(k, Math.min(1, (minLetter * rem) / (smallest * z0)));
-      if (k < 0.995) el.style.zoom = String(Math.floor(z0 * k * 100) / 100);
+      if (k < 0.995) { el.style.zoom = String(Math.floor(z0 * k * 100) / 100); room?.(); }
     };
     // after a new zoom, the engine checks again if the large letters still fit (only smaller, so this stops)
     const refit = () => { fit(); requestAnimationFrame(() => swFitLetters(false)); };
@@ -1757,7 +1830,8 @@ const ui = {
     if (outer) ro.observe(outer);
     // other content (cards moved, text changed, something shown or hidden): fit again. fitIn itself
     // changes only style, and the observer does not follow that: so it is not a loop.
-    const mo = new MutationObserver(later);
+    const isMeasure = (n) => n.classList?.contains('sw-measure');
+    const mo = new MutationObserver((list) => { if (list.some((m) => m.type !== 'childList' || [...m.addedNodes, ...m.removedNodes].some((n) => !isMeasure(n)))) later(); });
     mo.observe(el, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'class'] });
     swFitters.add(fit);
     cleanups.push(() => { ro.disconnect(); mo.disconnect(); cancelAnimationFrame(scheduled); swFitters.delete(fit); });

@@ -344,6 +344,140 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
       assert.equal(r, 'function');
     });
   });
+  // answers: the correct answer and a typical wrong one. The component keeps the room that their cards need.
+  describe('the room for the cards of the answers', () => {
+    const SETUP = `
+      const stage = $('stage'); stage.replaceChildren();
+      const host = document.createElement('div'); host.style.width = '34rem'; stage.append(host);
+      const frame = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+      const sizes = (sel) => [...stage.querySelectorAll(sel)].map((el) => { const r = el.getBoundingClientRect(); return [r.width, r.height].map((x) => Math.round(x)).join('x'); }).join(' ');
+      const move = async (card, target) => { stage.querySelector(card).click(); await frame(); stage.querySelector(target).click(); await frame(); };
+      const cards = ['kort', 'een kaart met een heel lange tekst die zeker over twee regels gaat in een bak', 'nog een kaart', 'en nog een kaart met wat meer tekst', 'vijf'].map((html, i) => ({ id: 'k' + i, html }));
+      const right = { k0: 'a', k1: 'a', k2: 'a', k3: 'b', k4: 'b' }, wrong = { k0: 'b', k1: 'b', k2: 'b', k3: 'b', k4: 'a' };
+      const sort = (options) => { host.replaceChildren(); return ui.sort(host, { cards, bins: [{ id: 'a', html: 'A' }, { id: 'b', html: 'B' }], done() {}, fit: false, ...options }); };
+      const PARTS = '.bin, .source-bin';
+      const place = async (answer) => { for (const [k, b] of Object.entries(answer)) await move('.card[data-id="' + k + '"]', '.bin[data-id="' + b + '"]'); return sizes(PARTS); };`;
+
+    test('ui.sort keeps the size of its bins and its tray', async () => {
+      const r = await inEngine(`${SETUP}
+        const all = async (options) => { const out = []; for (const answer of [right, wrong]) { sort(options); out.push([sizes(PARTS), await place(answer)]); } return out; };
+        return { without: await all({}), with: await all({ answers: [right, wrong] }) };`, { size: [1366, 900] });
+      for (const [before, after] of r.without) assert.notEqual(before, after, 'the test needs bins that grow without answers');
+      for (const [before, after] of r.with) assert.equal(before, after);
+      assert.equal(r.with[0][0], r.with[1][0]);
+    });
+
+    test('ui.sort keeps it at each letter size', async () => {
+      const r = await inEngine(`${SETUP}
+        const out = [], letters = document.head.appendChild(document.createElement('style'));
+        for (const size of ['90%', '125%']) {
+          sort({ answers: [right, wrong] });
+          letters.textContent = 'html { font-size: ' + size + ' !important; }'; swFitAgain();
+          out.push([sizes(PARTS), await place(wrong)]);
+        }
+        return out;`, { size: [1366, 900] });
+      for (const [before, after] of r) assert.equal(before, after);
+      assert.notEqual(r[0][0], r[1][0]);
+    });
+
+    test('ui.sort with fit keeps it too, with the same zoom', async () => {
+      const r = await inEngine(`${SETUP}
+        const zoom = () => Number(stage.querySelector('.sort').style.zoom || 1);
+        host.style.height = '15rem'; host.style.display = 'flex'; host.style.flexDirection = 'column';
+        const s = sort({ answers: [right, wrong], fit: true, buttonIn: $('panel') }); await frame();
+        const before = [zoom(), sizes(PARTS)], after = [await place(right)]; after.unshift(zoom());
+        return { before, after };`, { size: [1366, 900] });
+      assert.ok(r.before[0] < 1, `the test needs a sort that does not fit (zoom ${r.before[0]})`);
+      assert.deepEqual(r.after, r.before);
+    });
+
+    test('gives the same room when the app builds the question again with the cards in place', async () => {
+      const r = await inEngine(`${SETUP}
+        const out = [], answers = [{ k0: 'b', k1: 'a', k2: 'b', k3: 'a', k4: 'b' }, { k0: 'b', k1: 'b', k2: 'a', k3: 'a', k4: 'a' }];
+        const heights = () => [...stage.querySelectorAll('.bin-content, .source-bin')].map((el) => el.style.minHeight).join(' ');
+        for (let width = 16; width <= 40; width += 2) {
+          host.style.width = width + 'rem';
+          sort({ answers }); const empty = heights();
+          for (const start of answers) { sort({ answers, start }); if (heights() !== empty) out.push(width + ': ' + empty + ' → ' + heights()); }
+        }
+        return out;`, { size: [1366, 900] });
+      assert.deepEqual(r, []);
+    });
+
+    test('ui.sort with fit keeps its zoom after the answer, at any height', async () => {
+      const r = await inEngine(`${SETUP}
+        const zoom = () => Number(stage.querySelector('.sort').style.zoom || 1), practice = $('practice'), out = [];
+        host.style.display = 'flex'; host.style.flexDirection = 'column'; host.style.flex = 'none';
+        for (let height = 11; height <= 22; height += 0.5) {
+          host.style.height = height + 'rem'; practice.dataset.phase = 'vraag';
+          sort({ answers: [right, wrong], fit: true, buttonIn: $('panel') }); swFitAgain();
+          const before = [zoom(), sizes(PARTS)].join(' ');
+          for (const [k, b] of Object.entries(right)) stage.querySelector('.bin[data-id="' + b + '"] .bin-content').append(stage.querySelector('.card[data-id="' + k + '"]'));
+          practice.dataset.phase = 'juist'; swFitAgain();
+          const after = [zoom(), sizes(PARTS)].join(' ');
+          if (before !== after) out.push(height + ': ' + before + ' → ' + after);
+        }
+        return out;`, { size: [1366, 900] });
+      assert.deepEqual(r, []);
+    });
+
+    test('ui.fillIn keeps the size of its slots and its tray', async () => {
+      const r = await inEngine(`${SETUP}
+        const PIECES = '.fill-slot, .fill-tray';
+        const words = [{ id: 'x', html: 'ja' }, { id: 'y', html: 'onafhankelijkheid' }, { id: 'z', html: 'een<br>twee<br>drie' }];
+        const fill = (options) => { host.replaceChildren(); ui.fillIn(host, { template: 'Eerst {a} en dan {b}.', cards: words, done() {}, ...options }); };
+        const put = async (answer) => { for (const [slot, k] of Object.entries(answer)) await move('.fill-card[data-id="' + k + '"]', '.fill-slot[data-slot="' + slot + '"]'); return sizes(PIECES); };
+        const all = async (options) => { const out = []; for (const answer of [{ a: 'y', b: 'x' }, { a: 'z', b: 'y' }]) { fill(options); out.push([sizes(PIECES), await put(answer)]); } return out; };
+        return { without: await all({}), with: await all({ answers: [{ a: 'y', b: 'x' }, { a: 'z', b: 'y' }] }) };`, { size: [1366, 900] });
+      for (const [before, after] of r.without) assert.notEqual(before, after, 'the test needs slots that grow without answers');
+      for (const [before, after] of r.with) assert.equal(before, after);
+    });
+
+    test('leaves no copies, and keeps the focus on a card', async () => {
+      const r = await inEngine(`${SETUP}
+        sort({ answers: [right, wrong] });
+        const card = stage.querySelector('.card'); card.focus(); swFitAgain();
+        return { cards: stage.querySelectorAll('.card').length, parts: host.children.length, focus: document.activeElement === card };`);
+      assert.deepEqual(r, { cards: 5, parts: 2, focus: true }); // the sort and the row of Check
+    });
+
+    // Feedback that does not fit: the engine gives its space up (data-reserve="off").
+    const tooTall = (t) => t.replace('</style>\n</head>', '.feedback-reserve { min-height: 200vh; }\n</style>\n</head>');
+    const ROOM = "return { reserve: $('practice').dataset.reserve ?? 'on', room: [...document.querySelectorAll('.bin-content')].some((b) => b.style.minHeight !== '') };";
+
+    test('gives the room up together with the space of the feedback on a narrow screen', async () => {
+      const options = { query: 'scherm=vraag&vaardigheid=sorteren&niveau=3', size: [390, 670] };
+      assert.deepEqual(await inEngine(ROOM, { ...options, edit: tooTall }), { reserve: 'off', room: false });
+    });
+
+    // A note that disappears after the answer: the question has no space left for the feedback, but the feedback itself fits.
+    const withNote = (feedback) => (t) => t.replace('</style>\n</head>', `.feedback.is-final, .feedback-reserve { min-height: ${feedback}rem; } .note { flex: none; height: 9rem; margin: 0; }
+      #practice:not([data-phase='vraag']) .note { display: none; }\n</style>\n</head>`)
+      .replace("ui.question(panel, 'Is het getal even of oneven?');", "ui.question(panel, 'Is het getal even of oneven?'); panel.insertAdjacentHTML('beforeend', '<p class=\"note\">Let op</p>');");
+    const PLAY = `const frame = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+      const parts = () => [...document.querySelectorAll('.bin, .source-bin')].map((el) => { const r = el.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(','); }).join(' ');
+      const item = state.current, reserve = $('practice').dataset.reserve ?? 'on'; await frame(); const question = parts();
+      await swAnswer(item, EXERCISE.wrongAnswer(item)); await frame(); const tip = parts();
+      await swAnswer(item, EXERCISE.correctAnswer(item)); await frame();
+      return { reserve, question, tip, feedback: parts(), room: $('practice').dataset.room ?? 'on' };`;
+
+    test('keeps the bins and the tray in place up to the feedback, also without the space for the feedback', async () => {
+      const r = await inEngine(PLAY, { query: 'scherm=vraag&vaardigheid=sorteren&niveau=3', size: [1920, 870], edit: withNote(24) });
+      assert.equal(r.reserve, 'off', 'the test needs a question that gives the space up');
+      assert.equal(r.tip, r.question);
+      assert.equal(r.feedback, r.question);
+    });
+
+    test('gives the room up after the answer when the feedback does not fit with it', async () => {
+      const r = await inEngine(PLAY, { query: 'scherm=vraag&vaardigheid=sorteren&niveau=3', size: [1920, 870], edit: withNote(60) });
+      assert.equal(r.room, 'off');
+    });
+
+    test('keeps the room on a wide screen when only the question has no space for the feedback', async () => {
+      const options = { query: 'scherm=vraag&vaardigheid=sorteren&niveau=3', size: [1920, 870] };
+      assert.deepEqual(await inEngine(ROOM, { ...options, edit: withNote(24) }), { reserve: 'off', room: true });
+    });
+  });
   describe('marks', () => {
     // For each element: its marks, its name for a screen reader, its border and its badge, and whether its size stayed the same.
     const SNAPSHOT = `
