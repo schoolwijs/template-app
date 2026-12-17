@@ -266,7 +266,7 @@ Wat dit voor je app betekent:
 
 - `assess` en `wrongAnswer` moeten voor elke opgave kloppen, geen DOM aanraken en geen fout geven. De motor roept ze op als de vraag verschijnt.
 - Een bediening mag niet groter of kleiner worden als de leerling antwoordt. Een vak in `ui.order` heeft de grootte van de langste kaart, en de lade blijft even hoog als wanneer alle kaarten erin liggen. Doe dat ook met eigen vakken en laden.
-- Geef `ui.sort` en `ui.fillIn` in `answers` het juiste antwoord en een typisch fout antwoord, in de vorm van `start`: `answers: [item.correct, this.wrongAnswer(item)].map(pairs)`. De motor meet vooraf hoeveel plaats hun kaarten nodig hebben. De bakken, de vakken en de lade houden dan hun maat, van de vraag tot de feedback. Op een smal scherm waar de feedback niet past, vervalt die plaats ook. De demo doet dit bij `sorteren`.
+- Geef `ui.sort` en `ui.fillIn` in `answers` het juiste antwoord en een typisch fout antwoord, in de vorm van `start`: `answers: [item.correct, this.wrongAnswer(item)].map(pairs)`. De motor meet vooraf hoeveel plaats hun kaarten nodig hebben. De bakken, de vakken en de lade houden dan hun maat, van de vraag tot de feedback. Op een smal scherm waar de feedback niet past, vervalt die plaats ook. Op een breder scherm vervalt ze pas als de vraag of de feedback er niet mee past (`data-room="off"`). De demo doet dit bij `sorteren`.
 - CSS in blok 2b met `:has(.feedback)` werkt niet meer zoals vroeger: de motor zet het `.feedback-slot` al vanaf de vraag in het paneel. Gebruik `#practice[data-phase='feedback']`. Een regel op `.panel > .feedback` wordt `.panel > .feedback-slot`.
 - `data-panel` vervangt de regels `:has(.choices-grid, …)` voor de verdeling. Geef een eigen bediening in het paneel de klasse `panel-wide`.
 

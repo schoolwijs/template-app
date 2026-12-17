@@ -420,6 +420,29 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
       assert.deepEqual(await inEngine(ROOM, { ...options, edit: tooTall }), { reserve: 'off', room: false });
     });
 
+    // A note that disappears after the answer: the question has no space left for the feedback, but the feedback itself fits.
+    const withNote = (feedback) => (t) => t.replace('</style>\n</head>', `.feedback.is-final, .feedback-reserve { min-height: ${feedback}rem; } .note { flex: none; height: 9rem; margin: 0; }
+      #practice:not([data-phase='vraag']) .note { display: none; }\n</style>\n</head>`)
+      .replace("ui.question(panel, 'Is het getal even of oneven?');", "ui.question(panel, 'Is het getal even of oneven?'); panel.insertAdjacentHTML('beforeend', '<p class=\"note\">Let op</p>');");
+    const PLAY = `const frame = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+      const parts = () => [...document.querySelectorAll('.bin, .source-bin')].map((el) => { const r = el.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(','); }).join(' ');
+      const item = state.current, reserve = $('practice').dataset.reserve ?? 'on'; await frame(); const question = parts();
+      await swAnswer(item, EXERCISE.wrongAnswer(item)); await frame(); const tip = parts();
+      await swAnswer(item, EXERCISE.correctAnswer(item)); await frame();
+      return { reserve, question, tip, feedback: parts(), room: $('practice').dataset.room ?? 'on' };`;
+
+    test('keeps the bins and the tray in place up to the feedback, also without the space for the feedback', async () => {
+      const r = await inEngine(PLAY, { query: 'scherm=vraag&vaardigheid=sorteren&niveau=3', size: [1920, 870], edit: withNote(24) });
+      assert.equal(r.reserve, 'off', 'the test needs a question that gives the space up');
+      assert.equal(r.tip, r.question);
+      assert.equal(r.feedback, r.question);
+    });
+
+    test('gives the room up after the answer when the feedback does not fit with it', async () => {
+      const r = await inEngine(PLAY, { query: 'scherm=vraag&vaardigheid=sorteren&niveau=3', size: [1920, 870], edit: withNote(60) });
+      assert.equal(r.room, 'off');
+    });
+
     test('keeps the room on a wide screen when only the feedback does not fit', async () => {
       const options = { query: 'scherm=vraag&vaardigheid=sorteren&niveau=3', size: [1366, 550] };
       assert.deepEqual(await inEngine(ROOM, { ...options, edit: tooTall }), { reserve: 'off', room: true });

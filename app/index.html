@@ -524,7 +524,8 @@ html[data-sw-reading='dyslexia'] body { letter-spacing: .03em; word-spacing: .14
 /* after the answer, the task, Check, the hint and an empty tray are not needed any more. They stay in their place, but you do not
    see them (visibility, not display): the stage keeps its place and size. */
 #practice:is([data-phase='juist'], [data-phase='feedback']) :is(.stage > .task, .check-row, .hint-box, .source-bin:empty) { visibility: hidden; }
-#practice[data-reserve='off'][data-phase='feedback'] :is(.stage > .task, .check-row, .hint-box, .source-bin:empty) { display: none; }
+#practice[data-reserve='off'][data-phase='feedback'] :is(.check-row, .hint-box) { display: none; }
+#practice[data-reserve='off'][data-phase='feedback']:not([data-room='on']) :is(.stage > .task, .source-bin:empty) { display: none; }
 /* more compact on small screens */
 @media (max-height: 640px) { :root { --check-height: 2.75rem; } }
 @media (max-width: 799px), (max-height: 640px) {
@@ -1032,19 +1033,19 @@ document.fonts?.addEventListener('loadingdone', () => { if (document.querySelect
 // that the reading preference allows, the engine gives the reserve up for this question (data-reserve="off"): the stage then
 // changes when the feedback comes, as it did before, and the checker reports that as a warning on a narrow screen.
 // The room for the cards of the answers (data-room, see swKeepRoom) goes together with it on a narrow screen. From 800 px, the engine
-// gives that room up only if the question still does not fit.
+// gives that room up only if the screen still does not fit: the question, or later the feedback.
 let swFitSize = '';
 function measureOverflow(restart = true) {
   const practice = $('practice');
   swFitSize = `${innerWidth}×${innerHeight}`;
-  if (restart) { delete practice.dataset.reserve; delete practice.dataset.room; }
+  if (restart) { delete practice.dataset.reserve; delete practice.dataset.room; if (swRooms.size) practice.dataset.room = 'on'; }
   swFitLetters(restart);
   if (!practice.hidden && practice.dataset.reserve !== 'off' && practice.querySelector('.feedback-slot') && swSettledTooBig()) {
     practice.dataset.reserve = 'off';
-    if (innerWidth < 800) practice.dataset.room = 'off';
+    if (innerWidth < 800 && swRooms.size) practice.dataset.room = 'off';
     swFitLetters(restart);
-    if (practice.dataset.room !== 'off' && swSettledTooBig()) { practice.dataset.room = 'off'; swFitLetters(restart); }
   }
+  if (practice.dataset.room === 'on' && swSettledTooBig()) { practice.dataset.room = 'off'; swFitLetters(restart); }
   const measure = () => {
     const over = html.scrollHeight > innerHeight + 2 || html.scrollWidth > innerWidth + 2;
     html.dataset.swOverflow = String(over);
@@ -1294,6 +1295,8 @@ const swNoButton = { button: null, status: () => {} };
 // After the last answer, it does not measure again: the app can then add text to a card.
 // targets: the elements that hold the cards. pairs(answer) gives [card id, index of the target]. width: keep the width too.
 // Gives a function that measures and sets the sizes, or null without answers.
+// data-room on #practice is 'on' while the engine keeps this room, and 'off' after it gave the room up (see measureOverflow).
+const swRooms = new Set();
 function swKeepRoom(w, answers, { targets, tray, pairs, width = false }) {
   const list = (answers ?? []).filter((a) => a && typeof a === 'object');
   if (!list.length) return null;
@@ -1319,13 +1322,14 @@ function swKeepRoom(w, answers, { targets, tray, pairs, width = false }) {
     }
     copy.remove();
   };
+  swRooms.add(w); cleanups.push(() => swRooms.delete(w));
   return () => {
     if (!w.isConnected || !w.getClientRects().length) return;
     if (!['juist', 'feedback'].includes(practice.dataset.phase)) measure();
     const set = (el, [high, wide], keep) => { el.style.minHeight = keep ? `${high}rem` : ''; if (width) el.style.minWidth = keep ? `${wide}rem` : ''; };
     const keep = practice.dataset.room !== 'off';
     real.forEach((el, i) => set(el, sizes[i], keep));
-    set(realTray, traySize, keep && practice.dataset.reserve !== 'off');
+    set(realTray, traySize, keep);
   };
 }
 // The room of a component without ui.fitIn: the engine sets it again at each letter size.
