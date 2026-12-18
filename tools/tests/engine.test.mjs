@@ -21,7 +21,7 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
     test('explains itself at the first level up of a skill, and not again', async () => {
       const r = await inEngine(`const item = state.current; return [updateModel(item, true, true), updateModel(item, true, true)];`);
       assert.deepEqual(r, [
-        ['Sterk! Je kan dit al, dus je gaat meteen naar niveau 2.'],
+        ['Je kan dit al! Naar niveau 2.'],
         ['Sterk! Je gaat naar niveau 3.'],
       ]);
     });
