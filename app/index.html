@@ -893,7 +893,7 @@ const EXERCISE = {
      the skills that had too few get their turn, in the order of the learning path
    ============================================================================ */
 // The version of part 4 and TEMPLATE-COMPONENTS. An app takes it over with tools/upgrade_motor.mjs. Raise it when you change them.
-const SW_ENGINE_VERSION = 5;
+const SW_ENGINE_VERSION = 6;
 const LEVEL_UP = 2, LEVEL_DOWN = 2, MASTERED = 3, RETRY_AFTER = 3, MAX_RETRY = 2;
 // EXERCISE.retry = { max }: how often a wrong item comes back in the series (default 2).
 const retryMax = () => EXERCISE.retry?.max ?? MAX_RETRY;
@@ -1187,7 +1187,8 @@ const N = EXERCISE.levels ?? 1;
 let model = {};
 async function loadModel() {
   if (!persist) return {};
-  try { const m = await sw.storage.get('model'); return m && typeof m === 'object' ? m : {}; } catch { return {}; }
+  // The model decides the level of each question. A skill without a level starts again.
+  try { return Object.fromEntries(Object.entries(await sw.storage.get('model') ?? {}).filter(([, m]) => Number.isInteger(m?.level))); } catch { return {}; }
 }
 function skillModel(skill) {
   return (model[skill] ??= { level: Math.min(N, Math.max(1, Number(settings().startNiveau) || 1)), streak: 0, wrongStreak: 0, correct: 0, wrong: 0, mastered: false, seen: [], quick: SW_QUICK_START });
