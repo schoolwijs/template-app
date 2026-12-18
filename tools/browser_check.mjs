@@ -11,7 +11,8 @@
 // Devices: digibord, chromebook, ipad-liggend, ipad-staand, gsm (exact viewport through Emulation, also 390 px).
 // Writes JSON to stdout.
 //
-// One Chrome per call, with SW_PARALLEL workers at the same time (default 4). Each worker has its own
+// One Chrome per call, with SW_PARALLEL workers at the same time (default 4). More workers, or one Chrome for more calls, is not
+// faster: the workers then wait for the main process of Chrome. Each worker has its own
 // browser context; before each measurement it loads the page again, after about:blank and with empty storage.
 // SW_QUERY goes with every page, for example 'lees=large&instelling.stroom=b'.
 // SW_MODE=classroom (digibord) opens the app as Schoolwijs does on the classroom screen, and tests on that screen only.
@@ -41,6 +42,9 @@ const CHROME = process.env.CHROME_BIN || '/Applications/Google Chrome.app/Conten
 // Extra parameters for every page, for example SW_QUERY='lees=large' (reading preference large) or 'geluid=uit'
 const EXTRA = (process.env.SW_QUERY || '').replace(/^[?&]/, '');
 const PARALLEL = Math.max(1, Math.min(16, Number(process.env.SW_PARALLEL) || 4));
+// On a Mac, the graphics card draws: a 3D app is then 2.5 times faster. Elsewhere, such as in CI, Chrome draws without a GPU process:
+// 5 to 8 times less CPU than SwiftShader for everything. WebGL (three.js) keeps working there, through SwiftShader.
+const GPU = process.platform === 'darwin' ? ['--use-angle=metal'] : ['--disable-gpu'];
 const ALL_DEVICES = [
   [1920, 870, 'digibord'], [1366, 550, 'chromebook'], [1024, 610, 'ipad-liggend'], [768, 870, 'ipad-staand'], [390, 670, 'gsm'],
 ];
@@ -292,12 +296,10 @@ class Chrome {
   async start() {
     this.profile = mkdtempSync(join(tmpdir(), 'swcdp-'));
     this.proc = spawn(CHROME, [
-      // Software rendering without a GPU process for drawing: 5 to 8 times less CPU than SwiftShader for everything.
-      // WebGL (three.js) keeps working, through SwiftShader.
-      '--headless=new', '--disable-gpu', '--enable-unsafe-swiftshader', '--hide-scrollbars', '--no-first-run', '--no-default-browser-check',
+      '--headless=new', ...GPU, '--enable-unsafe-swiftshader', '--hide-scrollbars', '--no-first-run', '--no-default-browser-check',
       '--disable-extensions', '--use-mock-keychain', '--password-store=basic', '--disable-background-networking', '--disable-component-update',
       '--disable-sync', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows',
-      '--disable-features=BackForwardCache', '--mute-audio', `--user-data-dir=${this.profile}`, '--remote-debugging-port=0', 'about:blank',
+      '--disable-features=BackForwardCache,SpareRendererForSitePerProcess', '--mute-audio', `--user-data-dir=${this.profile}`, '--remote-debugging-port=0', 'about:blank',
     ], { stdio: ['ignore', 'ignore', 'ignore'] });
     // A first start on a new runner sometimes takes more than 10 s. If Chrome stops, this does not wait any longer.
     let stopped = '';
