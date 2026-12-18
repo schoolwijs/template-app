@@ -15,7 +15,7 @@ Add a row for each new term. An app that starts from this template can keep this
 |---|---|---|
 | app, minisite | `app` | A card in a library: what a teacher assigns and a learner plays. It runs in a sandbox. A bundle has one app, or one app for each variant. |
 | bundle | `bundle` | What a maker uploads or a vertrouwde bron releases: the files and one `schoolwijs.json`. The maker, the source, the versies and the curation belong to the bundle. |
-| variant, varianten | `variant` | An app in a bundle with more than one app. "De Kaartquiz heeft drie varianten." |
+| variant (app), varianten | `variant` | An app in a bundle with more than one app. "De Kaartquiz heeft drie varianten." |
 | versie | `version` | One upload or release of a bundle. It never changes. |
 | maker | `owner` | The teacher who uploaded the app. An app of a vertrouwde bron has no maker. |
 | Schoolwijs-bibliotheek | `platformLibrary` | The apps that the platformbeheerders reviewed. Every school can use them. Alle apps says "Publiek". |
