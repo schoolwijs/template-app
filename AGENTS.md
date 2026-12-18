@@ -43,4 +43,6 @@ These rules apply to all copy: code comments, the README and the texts of the de
 
 Do you change part 4 or the block `TEMPLATE-COMPONENTS` of `app/index.html`? Then raise `SW_ENGINE_VERSION`, once per pull request, and update `tools/engine-version.json`. A test checks this and gives the new hash.
 
+`docs/ARCHITECTURE.html` of `schoolwijs/platform` shows how this template, the apps, the SDK and the server work together. Only the team can open it. Does a component or a field of the motor come, go or get a new name, or does this repository get another task? Then also update that page. The section "Architecture page" in `AGENTS.md` of `platform` has the rules.
+
 Follow `AGENTS.md` of `schoolwijs/platform` for commits. Its section "Other repositories" tells how a change of the platform reaches this repository.
