@@ -105,4 +105,20 @@ describe('a series in Chrome', { skip: HAS_CHROME ? false : `Chrome not found at
       assert.ok(r.includes('v1-4-9'), r.join(' '));
     });
   });
+
+  describe('the saved progress', () => {
+    test('of a skill without a level does not count: the skill starts again at the first level', async () => {
+      const r = await run(`saved.model = { vergelijken: { niveau: 2, reeks: 1, gezien: [1, 2] } }; const asked = await play(); return { n: asked.length, first: asked[0], done, level: saved.model.vergelijken.level };`);
+      assert.equal(r.n, 10);
+      assert.match(r.first, /^v1-/);
+      assert.deepEqual(r.done, { score: 10, max: 10 });
+      assert.ok(Number.isInteger(r.level), `the level in the storage is ${r.level}`);
+    });
+
+    test('of another skill stays', async () => {
+      const r = await run(`saved.model = { vergelijken: { level: 2, streak: 0, wrongStreak: 0, correct: 4, wrong: 1, mastered: false, seen: [1, 2], quick: false }, ordenen: { niveau: 2 } };
+        return (await play())[0];`);
+      assert.match(r, /^v2-/);
+    });
+  });
 });
