@@ -25,15 +25,17 @@ The template is not a finished app. The worked-out Hero App is the Tafeltrainer,
 
 ## Language
 
-- Code is English: identifiers, file and folder names, CSS classes, `localStorage` keys, comments, test names, commit messages and branch names. The motor is `ENGINE` in code, as in the part marker `4. ENGINE`.
+- Code is English: identifiers, file and folder names, CSS classes, `localStorage` keys, comments, test names and branch names. The motor is `ENGINE` in code, as in the part marker `4. ENGINE`.
   - Comments and test names use the English name of a term in `docs/glossary.md`. The first time in each comment or test name, put the Dutch word after it between brackets: `a skill (vaardigheid)`. A search for the Dutch word then also finds the code. When both words are the same, such as `variant`, leave out the brackets.
   - Add a row to `docs/glossary.md` for each new term. Do not change a row "From the platform" alone: its header tells how.
+- Text about the work is Dutch, in *klare taal* (B1). This includes commit descriptions, pull requests, issues, and every comment and review on them. It also covers ADRs, plans and design documents. Use the Dutch words of `docs/glossary.md`. In this text, a Dutch word needs no brackets.
+- Two kinds of text stay English: text that a tool writes, and the agent files `AGENTS.md`, `docs/glossary.md` and `.claude/skills/`.
 - What users see is Dutch: the texts of the demo, the messages of the tools, the README and all URLs. This includes the URL parameters of the demo, such as `?scherm=`, `?vaardigheid=`, `?niveau=` and `?variant=`.
 - Dutch content stays Dutch: the content of the demo, the keys in `schoolwijs.json` and `sw-keys` of a Dutch app, and values that the app shows on screen.
 
 ## Style
 
-These rules apply to all copy: code comments, the README and the texts of the demo and the tools.
+These rules apply to all copy: code comments, the README, the texts of the demo and the tools, commit messages, pull requests and issues.
 
 - Write English in [ASD-STE100 Simplified Technical English](https://www.asd-ste100.org/). For example: one topic per sentence, at most 20 words in an instruction and 25 in a description, active voice, the same word for the same thing.
 - Then use the `humanizer` skill (`.claude/skills/humanizer/SKILL.md` of `schoolwijs/platform`) and the patterns in [Wikipedia: Signs of AI writing](https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing) to remove signs of AI writing.
@@ -45,4 +47,4 @@ Do you change part 4 or the block `TEMPLATE-COMPONENTS` of `app/index.html`? The
 
 `docs/ARCHITECTURE.html` of `schoolwijs/platform` shows how this template, the apps, the SDK and the server work together. Only the team can open it. Does a component or a field of the motor come, go or get a new name, or does this repository get another task? Then also update that page. The section "Architecture page" in `AGENTS.md` of `platform` has the rules.
 
-Follow `AGENTS.md` of `schoolwijs/platform` for commits. Its section "Other repositories" tells how a change of the platform reaches this repository.
+Follow `AGENTS.md` of `schoolwijs/platform` for commits, pull requests and issues. Its section "Other repositories" tells how a change of the platform reaches this repository.
