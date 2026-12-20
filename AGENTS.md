@@ -27,9 +27,9 @@ The template is not a finished app. The worked-out Hero App is the Tafeltrainer,
 
 - Code is English: identifiers, file and folder names, CSS classes, `localStorage` keys, comments, test names and branch names. The motor is `ENGINE` in code, as in the part marker `4. ENGINE`.
   - Comments and test names use the English name of a term in `docs/glossary.md`. The first time in each comment or test name, put the Dutch word after it between brackets: `a skill (vaardigheid)`. A search for the Dutch word then also finds the code. When both words are the same, such as `variant`, leave out the brackets.
-  - Add a row to `docs/glossary.md` for each new term. Do not change a row "From the platform" alone: its header tells how.
-- Text about the work is Dutch, in *klare taal* (B1). This includes commit descriptions, pull requests, issues, and every comment and review on them. It also covers ADRs, plans and design documents. Use the Dutch words of `docs/glossary.md`. In this text, a Dutch word needs no brackets.
-- Two kinds of text stay English: text that a tool writes, and the agent files `AGENTS.md`, `docs/glossary.md` and `.claude/skills/`.
+  - Add a row to `docs/glossary.md` for each new term. Do not change a row "Van het platform" alone: its header tells how.
+- Text about the work is Dutch, in *klare taal* (B1). This includes commit descriptions, pull requests, issues, and every comment and review on them. It also covers ADRs, plans, design documents and the glossary. Use the Dutch words of `docs/glossary.md`. In this text, a Dutch word needs no brackets.
+- Two kinds of text stay English: text that a tool writes, and the agent files `AGENTS.md` and `.claude/skills/`.
 - What users see is Dutch: the texts of the demo, the messages of the tools, the README and all URLs. This includes the URL parameters of the demo, such as `?scherm=`, `?vaardigheid=`, `?niveau=` and `?variant=`.
 - Dutch content stays Dutch: the content of the demo, the keys in `schoolwijs.json` and `sw-keys` of a Dutch app, and values that the app shows on screen.
 
