@@ -306,11 +306,21 @@ describe('check_app.mjs in Chrome', { skip: existsSync(CHROME) ? false : `Chrome
     assert.match(out, /· variant sjabloon-demo-tot-1000: matrix: 60 schermen .*, 0 probleem\/problemen/);
     assert.match(out, /· variant sjabloon-demo-tot-100: autoplay: .*complete=1/);
     assert.match(out, /· variant sjabloon-demo-tot-1000: autoplay: .*complete=1/);
+    assert.match(out, /· variant sjabloon-demo-tot-100: spraak: 20 teksten met een mp3/);
     assert.match(out, /· variant sjabloon-demo-tot-100: schermafdruk voor de notitie/);
     assert.doesNotMatch(out, /variant sjabloon-demo-tot-1000: schermafdruk voor de notitie/);
     for (const path of ['.check-sjabloon-demo-tot-100/feedback-gsm-390x670.png', '.check-sjabloon-demo-tot-1000/feedback-gsm-390x670.png', 'screenshot.png']) {
       assert.ok(existsSync(join(dirname(app), path)), `${path} is missing`);
     }
+  });
+
+  test('reports a fixed text without an mp3 file', { timeout: 600000 }, () => {
+    const app = copyApp({ 'schoolwijs.json': singleApp, 'index.html': (html) => html.replace('FRENCH.slice(1)', "['bonjour', ...FRENCH.slice(1)]") });
+    const sept = JSON.parse(/SW_SPEECH = ([\s\S]*);/.exec(readFileSync(join(app, 'speech', 'speech.js'), 'utf8'))[1])['fr-FR'].sept;
+    rmSync(join(app, 'speech', `${sept}.mp3`));
+    const { code, out } = check([app, '--geen-schermafdruk']);
+    assert.equal(code, 1, out);
+    assert.match(out, /✗ spraak: 2 van de 21 teksten hebben geen mp3 \("bonjour", "sept"\)\. Draai node tools\/make_speech\.mjs/);
   });
 
   test('reports a score that does not match the answers', { timeout: 600000 }, () => {
