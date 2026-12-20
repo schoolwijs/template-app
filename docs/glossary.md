@@ -60,6 +60,9 @@ Voeg een rij toe voor elke nieuwe term. Een app die van dit sjabloon start, kan 
 | verdeling | `data-panel` | Hoe breed het paneel naast het beeld is: `wide` of `narrow`. De motor beslist dat één keer per vraag, en de tip en de feedback veranderen het niet. |
 | reservering | `reserve` | De ruimte die de motor vrijhoudt voor de tip en de feedback, met onzichtbare kopieën (`.is-reserve`, `.feedback-slot`). Zo houdt het beeld zijn plaats en grootte tijdens één vraag. `data-reserve="off"` betekent dat de motor de ruimte voor een vraag opgaf. |
 | plaats voor de kaarten | `room` | De grootte die een bak, een vak en de lade houden voor de kaarten van de antwoorden (optie `answers` van `ui.sort` en `ui.fillIn`). `data-room` is `on` zolang de motor die plaats vrijhoudt, en `off` nadat de motor ze voor een vraag opgaf. |
+| vaste tekst | `spokenTexts` | Een tekst in een vreemde taal die de app laat horen, en die vooraf bekend is. `tools/make_speech.mjs` maakt er een mp3 van. |
+| tekst voor de stem | `say` | Wat de stem zegt in plaats van de vaste tekst, zodat hij juist klinkt. De leerling ziet dat niet. |
+| luisterpagina | `luister.html` | De pagina naast `app/` waarop je elke vaste tekst beluistert. Ze zit niet in de zip. |
 | component | `ui` | Een bediening die de motor voor een antwoord bouwt, zoals `ui.choices` of `ui.sort` |
 | kaart (in een app) | `card` | Een kaart die een leerling sorteert of invult (`ui.sort`, `ui.fillIn`). Het is niet de loginkaart van het platform. |
 | bak | `bin` | Een plaats waar een leerling de kaarten legt in `ui.sort` |
