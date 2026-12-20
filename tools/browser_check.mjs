@@ -8,6 +8,8 @@
 //     with real mouse events, and waits briefly each time: for example "scherm=vraag&vaardigheid=x&klik=.card&klik=.bin"
 //   node browser_check.mjs --fotos <path/to/index.html> <list>
 //     one line per screenshot: query<TAB>device<TAB>out.png (empty lines and lines with # are skipped), in one Chrome
+//   node browser_check.mjs --teksten <path/to/index.html> "<query>"
+//     the texts of EXERCISE.spokenTexts(), with their mp3 file
 // Devices: digibord, chromebook, ipad-liggend, ipad-staand, gsm (exact viewport through Emulation, also 390 px).
 // Writes JSON to stdout.
 //
@@ -676,6 +678,15 @@ function readItems(path) {
 }
 
 async function main(chrome, args) {
+  if (args[0] === '--teksten') {
+    const [, entry, query = 'scherm=start'] = args;
+    await chrome.start();
+    const p = await chrome.worker();
+    if (!(await p.load(`${pathToFileURL(entry).href}?${query}`))) throw new Error(`de app start niet: ${p.consoleErrors.join(' | ') || 'geen data-sw-shot-ready'}`);
+    const spoken = await p.evaluate('window.__swSpoken ?? null');
+    if (!spoken) throw new Error('de app heeft een motor van voor versie 7. Draai eerst tools/upgrade_motor.mjs');
+    return { spoken };
+  }
   if (args[0] === '--foto') {
     const [, entry, query, device, out] = args;
     if (!out) throw new Error('gebruik: --foto <index.html> "<query>" <formaat> <uit.png>');
