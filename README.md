@@ -340,7 +340,7 @@ spokenTexts: () => ({ 'fr-FR': ['le chat', { text: 'le t-shirt', say: 'le tee-sh
 <script src="./speech/speech.js"></script>
 ```
 
-Maak dan de mp3's. Daarvoor heb je ook [uv](https://docs.astral.sh/uv/) nodig. De eerste keer haalt uv de stemmen van [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) op, ongeveer 1 GB.
+Maak dan de mp3's. De eerste keer haalt de tool de stemmen van [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) en hun pakketten op. Samen nemen ze ongeveer 650 MB in op je schijf.
 
 ```sh
 node tools/make_speech.mjs app

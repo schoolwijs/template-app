@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Make the mp3 files for the fixed texts of an app, with the voices of Kokoro (Node ≥ 22, uv and Chrome).
+// Make the mp3 files for the fixed texts of an app, with the voices of Kokoro (Node ≥ 22 and Chrome).
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -24,7 +24,7 @@ Wat het doet:
   - speech/LICENTIES.txt noemt de bron van de stemmen;
   - luister.html, naast <app-map>, laat je alle teksten beluisteren. Bewaar de pagina mee in de repository.
 
-Je hebt uv nodig (https://docs.astral.sh/uv/). De eerste keer haalt uv Kokoro op, ongeveer 1 GB.`;
+De eerste keer haalt de tool de stemmen van Kokoro en hun pakketten op. Samen nemen ze ongeveer 650 MB in op je schijf.`;
 
 const MODEL = 'kokoro-82m-v1.0';
 const SPEED = 0.9; // as the voice of the browser in the engine
@@ -32,6 +32,7 @@ const SPEED = 0.9; // as the voice of the browser in the engine
 const VOICES = { fr: 'ff_siwis', en: 'bf_emma' };
 const MAX_FILES = 500; // BUNDLE_LIMITS of Schoolwijs
 const TOOLS = dirname(fileURLToPath(import.meta.url));
+const VOICE = join(TOOLS, 'voice');
 
 const LICENSES = `Stemmen in deze map
 ===================
@@ -81,11 +82,18 @@ function sentence(say) {
   return { before, say: text, after };
 }
 
+/** The packages of the voice. npm writes .package-lock.json last, so an install that stopped halfway starts again. */
+function installVoice() {
+  if (existsSync(join(VOICE, 'node_modules', '.package-lock.json'))) return;
+  console.error('  pakketten van de stem ophalen…');
+  const res = spawnSync('npm ci --ignore-scripts --no-fund --no-audit --loglevel=error', { cwd: VOICE, shell: true, stdio: ['ignore', 'ignore', 'inherit'] });
+  if (res.status !== 0) throw new Stop('npm kon de pakketten van de stem niet installeren');
+}
+
 function sayAll(jobs) {
   const own = process.env.SW_SPEECH_VOICE; // another script that makes the files: the fake voice of the tests
-  const [command, args] = own ? [process.execPath, [own]] : ['uv', ['run', '--quiet', join(TOOLS, 'make_speech.py')]];
-  const res = spawnSync(command, args, { input: JSON.stringify(jobs), stdio: ['pipe', 'inherit', 'inherit'] });
-  if (res.error?.code === 'ENOENT') throw new Stop('uv ontbreekt. Installeer het: https://docs.astral.sh/uv/');
+  if (!own) installVoice();
+  const res = spawnSync(process.execPath, [own ?? join(VOICE, 'voice.mjs')], { input: JSON.stringify(jobs), stdio: ['pipe', 'inherit', 'inherit'] });
   if (res.status !== 0) throw new Stop('de stem maakte niet alle bestanden. Start opnieuw: wat klaar is, blijft staan');
 }
 
