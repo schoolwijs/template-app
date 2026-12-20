@@ -1,74 +1,74 @@
 # Glossary
 
-The apps and most docs are in Dutch, the code is in English. This table has the word for each thing in both.
+De apps en de meeste docs zijn in het Nederlands, de code is in het Engels. De tabellen koppelen elk Nederlands woord aan zijn naam in de code.
 
-Each term has one source:
+Elke term heeft één bron:
 
-- **From the platform.** The rows are copies of `docs/glossary.md` in `schoolwijs/platform`, which is the source. To change one, make a pull request in the platform and one here with the same new row. Merge the pull request here first. The CI of the platform checks that the copies are equal.
-- **Of the template.** These terms belong to the template only. The platform does not use them.
+- **Van het platform.** De rijen zijn kopieën van `docs/glossary.md` in `schoolwijs/platform`. Dat is de bron. Wil je een rij wijzigen? Maak dan een pull request in het platform en een hier, met dezelfde nieuwe rij. Merge eerst de pull request hier. De CI van het platform controleert of de kopieën gelijk zijn.
+- **Van het sjabloon.** Deze termen horen alleen bij het sjabloon. Het platform gebruikt ze niet.
 
-Add a row for each new term. An app that starts from this template can keep this file.
+Voeg een rij toe voor elke nieuwe term. Een app die van dit sjabloon start, kan dit bestand houden.
 
-## From the platform
+## Van het platform
 
-| Dutch | Code | Meaning |
+| Nederlands | Code | Betekenis |
 |---|---|---|
-| app, minisite | `app` | A card in a library: what a teacher assigns and a learner plays. It runs in a sandbox. A bundle has one app, or one app for each variant. |
-| bundle | `bundle` | What a maker uploads or a vertrouwde bron releases: the files and one `schoolwijs.json`. The maker, the source, the versies and the curation belong to the bundle. |
-| variant (app), varianten | `variant` | An app in a bundle with more than one app. "De Kaartquiz heeft drie varianten." |
-| versie | `version` | One upload or release of a bundle. It never changes. |
-| maker | `owner` | The teacher who uploaded the app. An app of a vertrouwde bron has no maker. |
-| Schoolwijs-bibliotheek | `platformLibrary` | The apps that the platformbeheerders reviewed. Every school can use them. Alle apps says "Publiek". |
-| vaardigheid | `skill` | What an app practises. Mastery in Resultaten is per vaardigheid. Its label is the leerdoel of the app. In `goals`, it has the doelcodes of the onderwijsdoelen that it practises. The Schoolbibliotheek finds an app through those doelcodes. |
-| fouttype | `errorType` | A kind of mistake that an app reports. Resultaten shows the most frequent ones. |
-| leerbewijs | `evidence` | What an app reports about the answers of a learner |
-| mijlpaal | `milestone` | An achievement that an app rewards once |
-| voorkeuren | `preferences` | How a learner likes to practise, such as with larger letters |
-| taak | `assignment` | An app with settings and an end date, for a class or some of its learners. A teacher gives it. Each learner does it once. |
-| keuze | `choice` | What a teacher chose in the app itself when they assign it |
-| speler | `Player` | The page of the portal around a running app |
-| verkennen | `explore` | In "Probeer zelf", a teacher jumps to a part of an app, such as a skill, a level or an explanation. The app offers the choices. Exploring gives no evidence and no XP. |
-| nepspeler | `localPlayer` | The speler on your own computer, on a fake API: `npm run local-player`. It plays the apps in a folder without an account, a database or an upload. |
-| bridge | `bridge` | The messages between an app and Schoolwijs |
-| digibord | `classroom` | The teacher shows an app to the whole class. It gives no XP. |
+| app, minisite | `app` | Een kaart in een bibliotheek: wat een leerkracht als taak geeft en een leerling speelt. Een app draait in een sandbox. Een bundle heeft één app, of één app voor elke variant. |
+| bundle | `bundle` | Wat een maker uploadt of een vertrouwde bron uitbrengt: de bestanden en één `schoolwijs.json`. De maker, de bron, de versies en de curatie horen bij de bundle. |
+| variant (app), varianten | `variant` | Een app in een bundle met meer dan één app. "De Kaartquiz heeft drie varianten." |
+| versie | `version` | Eén upload of release van een bundle. Een versie verandert nooit. |
+| maker | `owner` | De leerkracht die de app uploadde. Een app van een vertrouwde bron heeft geen maker. |
+| Schoolwijs-bibliotheek | `platformLibrary` | De apps die de platformbeheerders beoordeelden. Elke school kan ze gebruiken. Op de pagina Alle apps staat "Publiek". |
+| vaardigheid | `skill` | Wat een app oefent. De beheersing in Resultaten is per vaardigheid. Het label is het leerdoel van de app. In `goals` staan de doelcodes van de onderwijsdoelen die de vaardigheid oefent. De Schoolbibliotheek vindt een app via die doelcodes. |
+| fouttype | `errorType` | Een soort fout die een app meldt. Resultaten toont de fouttypes die het vaakst voorkomen. |
+| leerbewijs | `evidence` | Wat een app meldt over de antwoorden van een leerling |
+| mijlpaal | `milestone` | Een prestatie die een app één keer beloont |
+| voorkeuren | `preferences` | Hoe een leerling graag oefent, zoals met grotere letters |
+| taak | `assignment` | Een app met instellingen en een einddatum, voor een klas of een deel van de leerlingen. Een leerkracht geeft een taak. Elke leerling maakt de taak één keer. |
+| keuze | `choice` | Wat een leerkracht in de app zelf koos bij het geven van een taak |
+| speler | `Player` | De pagina van het portaal rond een app die draait |
+| verkennen | `explore` | In "Probeer zelf" springt een leerkracht naar een deel van een app, zoals een vaardigheid, een niveau of een uitleg. De app biedt de keuzes aan. Verkennen geeft geen leerbewijs en geen XP. |
+| nepspeler | `localPlayer` | De speler op je eigen computer, met een nep-API: `npm run local-player`. Daarmee speel je de apps in een map, zonder account, database of upload. |
+| bridge | `bridge` | De berichten tussen een app en Schoolwijs |
+| digibord | `classroom` | De leerkracht toont een app aan de hele klas. Dat geeft geen XP. |
 | leerling | `learner` | |
 | leerkracht | `teacher` | |
-| gast | `guest` | Plays without an account |
-| onderwijsdoel | `goal` | A goal that the Flemish government sets by decree. onderwijsdoelen.be publishes all of them. |
-| doelcode | `goal id` | The set and the block ID of one goal, such as `lo:l6-2-1-5`. The official code of that goal is `LO 6 · 2.1.5`. |
-| doelencatalogus | `goal catalog` | The onderwijsdoelen that an app can put in `goals`. Schoolwijs publishes them on `/doelen/llms.txt`. |
-| leerdoel, lesdoel | `skills.*.label` | What the teacher wants to reach in one lesson or series. It comes from leerplandoelen and is not a legal term. In an app, the label of a skill has this role. |
-| finaliteit | `finality` | Doorstroom, dubbele finaliteit or arbeidsmarkt, in the 2de and 3de graad. A class has one. Gemengd: a group with learners of more finaliteiten. The code stores null. |
-| stroom | `stream` | A-stroom or B-stroom, in the 1ste graad. A class has one. |
+| gast | `guest` | Speelt zonder account |
+| onderwijsdoel | `goal` | Een doel dat de Vlaamse overheid per decreet vastlegt. onderwijsdoelen.be publiceert ze allemaal. |
+| doelcode | `goal id` | De set en de blok-id van één doel, zoals `lo:l6-2-1-5`. De officiële code van dat doel is `LO 6 · 2.1.5`. |
+| doelencatalogus | `goal catalog` | De onderwijsdoelen die een app in `goals` kan zetten. Schoolwijs publiceert ze op `/doelen/llms.txt`. |
+| leerdoel, lesdoel | `skills.*.label` | Wat de leerkracht in één les of lessenreeks wil bereiken. Het komt uit leerplandoelen en is geen wettelijke term. In een app heeft het label van een vaardigheid deze rol. |
+| finaliteit | `finality` | Doorstroom, dubbele finaliteit of arbeidsmarkt, in de 2de en 3de graad. Een klas heeft er één. Gemengd: een groep met leerlingen van meer dan één finaliteit. De code bewaart dan null. |
+| stroom | `stream` | A-stroom of B-stroom, in de 1ste graad. Een klas heeft er één. |
 
-## Of the template
+## Van het sjabloon
 
-| Dutch | Code | Meaning |
+| Nederlands | Code | Betekenis |
 |---|---|---|
-| opgave | `item` | One question with its data, as `makeItem` makes it. `?opgave=` opens one by its id (`itemFromId`). |
-| vraag | `question` | The text that asks the learner something, above the controls (`ui.question`). |
-| niveau | `level` | A step of difficulty inside a vaardigheid, from 1 to `levels`. Two correct answers in a row go up one level. |
-| reeks | `series` | The questions that a learner answers in one go (`startSeries`). The setting `aantal` sets how many. |
-| tip | `hint` | The help after a first wrong answer |
-| tweede kans | `swSecondChance` | After a first wrong answer the question stays, with the tip. The learner answers again. |
-| uitleg | `explanation` | The text that tells why an answer is right or wrong |
-| voorbeeld | `example` | A worked example before the questions (`EXERCISE.example`, `showExample`) |
-| scherm | `screen` | One view of the app: `start`, `voorbeeld`, `vraag`, `tip`, `juist`, `feedback`, `uitleg` or `einde`. `?scherm=` opens one. |
-| beeld | `stage` | The part of the practice screen with the drawing or the scene. On the start screen it is `startPicture`. |
-| paneel | `panel` | The part of the practice screen with the question, the controls and the feedback |
-| indeling | `layout` | How the stage and the panel sit on the screen: `naast`, `gestapeld`, `podium` or `eigen` |
-| verdeling | `data-panel` | How wide the panel is next to the stage: `wide` or `narrow`. The engine decides it once for each question, and the hint and the feedback do not change it. |
-| reservering | `reserve` | The space that the engine keeps for the hint and the feedback, with invisible copies (`.is-reserve`, `.feedback-slot`). So the stage keeps its place and size during one question. `data-reserve="off"` means the engine gave it up for a question. |
-| plaats voor de kaarten | `room` | The size that a bin, a slot and the tray keep for the cards of the answers (option `answers` of `ui.sort` and `ui.fillIn`). `data-room` is `on` while the engine keeps it, and `off` after the engine gave it up for a question. |
-| component | `ui` | A control that the engine builds for an answer, such as `ui.choices` or `ui.sort` |
-| kaart (in een app) | `card` | A card that a learner sorts or fills in (`ui.sort`, `ui.fillIn`). It is not the loginkaart of the platform. |
-| bak | `bin` | A place where a learner puts the cards in `ui.sort` |
-| toeval | `seed` | A number that fixes the random choice, so the same question comes back (`?toeval=`) |
-| motor | `ENGINE` | Part 4 of `app/index.html`. It runs the practice. `tools/upgrade_motor.mjs` replaces it. |
-| sleutels | `sw-keys` | The list of keys that the code uses. It must be equal to the keys in `schoolwijs.json`. |
-| sjabloon | `template-app` | This repository. Most apps start from it. |
-| bibliotheek (map) | `libraries/` | The folder with the JavaScript files of other makers, such as three.js. It is no library of apps, such as the Schoolwijs-bibliotheek of the platform. |
-| klas (in de motor) | `class` | The class that plays or teaches, from `sw.context.class`: the grade, the `stream` and the `finality`. It is `null` for a guest and standalone. The engine turns the option `klas` of the settings `stroom` and `finaliteit` into the value of the class. |
-| markering | `mark` | The result of an answer on a card, piece, item or slot, after the answer: a color, a ✓ or ✗ badge, and a dashed border for a wrong one (`mark()`, `.mark-good`, `.mark-wrong`, `.mark-missed`). |
-| rondje (✓ of ✗) | `badge` | The small ✓ or ✗ on the corner of a marked card, piece, item or slot. It is a pseudo-element, so the size does not change. |
-| plek (voor een kaart) | `target` | A place where a chosen card can go: a bin, a slot or the tray. It lights up after a tap (`is-target`). |
+| opgave | `item` | Eén vraag met haar gegevens, zoals `makeItem` ze maakt. `?opgave=` opent een opgave via haar id (`itemFromId`). |
+| vraag | `question` | De tekst die de leerling iets vraagt, boven de bediening (`ui.question`). |
+| niveau | `level` | Een stap in moeilijkheid binnen een vaardigheid, van 1 tot `levels`. Na twee juiste antwoorden op rij ga je één niveau omhoog. |
+| reeks | `series` | De vragen die een leerling in één keer beantwoordt (`startSeries`). De instelling `aantal` bepaalt hoeveel. |
+| tip | `hint` | De hulp na een eerste fout antwoord |
+| tweede kans | `swSecondChance` | Na een eerste fout antwoord blijft de vraag staan, met de tip. De leerling antwoordt opnieuw. |
+| uitleg | `explanation` | De tekst die zegt waarom een antwoord juist of fout is |
+| voorbeeld | `example` | Een uitgewerkt voorbeeld vóór de vragen (`EXERCISE.example`, `showExample`) |
+| scherm | `screen` | Eén beeld van de app: `start`, `voorbeeld`, `vraag`, `tip`, `juist`, `feedback`, `uitleg` of `einde`. `?scherm=` opent er een. |
+| beeld | `stage` | Het deel van het oefenscherm met de tekening of de scène. Op het startscherm is dat `startPicture`. |
+| paneel | `panel` | Het deel van het oefenscherm met de vraag, de bediening en de feedback |
+| indeling | `layout` | Hoe het beeld en het paneel op het scherm staan: `naast`, `gestapeld`, `podium` of `eigen` |
+| verdeling | `data-panel` | Hoe breed het paneel naast het beeld is: `wide` of `narrow`. De motor beslist dat één keer per vraag, en de tip en de feedback veranderen het niet. |
+| reservering | `reserve` | De ruimte die de motor vrijhoudt voor de tip en de feedback, met onzichtbare kopieën (`.is-reserve`, `.feedback-slot`). Zo houdt het beeld zijn plaats en grootte tijdens één vraag. `data-reserve="off"` betekent dat de motor de ruimte voor een vraag opgaf. |
+| plaats voor de kaarten | `room` | De grootte die een bak, een vak en de lade houden voor de kaarten van de antwoorden (optie `answers` van `ui.sort` en `ui.fillIn`). `data-room` is `on` zolang de motor die plaats vrijhoudt, en `off` nadat de motor ze voor een vraag opgaf. |
+| component | `ui` | Een bediening die de motor voor een antwoord bouwt, zoals `ui.choices` of `ui.sort` |
+| kaart (in een app) | `card` | Een kaart die een leerling sorteert of invult (`ui.sort`, `ui.fillIn`). Het is niet de loginkaart van het platform. |
+| bak | `bin` | Een plaats waar een leerling de kaarten legt in `ui.sort` |
+| toeval | `seed` | Een getal dat de willekeurige keuze vastzet, zodat dezelfde vraag terugkomt (`?toeval=`) |
+| motor | `ENGINE` | Deel 4 van `app/index.html`. De motor laat het oefenen draaien. `tools/upgrade_motor.mjs` vervangt de motor. |
+| sleutels | `sw-keys` | De lijst met sleutels die de code gebruikt. Ze moet gelijk zijn aan de sleutels in `schoolwijs.json`. |
+| sjabloon | `template-app` | Deze repository. De meeste apps starten ervan. |
+| bibliotheek (map) | `libraries/` | De map met de JavaScript-bestanden van andere makers, zoals three.js. Het is geen bibliotheek met apps, zoals de Schoolwijs-bibliotheek van het platform. |
+| klas (in de motor) | `class` | De klas die speelt of lesgeeft, uit `sw.context.class`: het leerjaar, de `stream` en de `finality`. De waarde is `null` voor een gast en standalone. De motor zet de optie `klas` van de instellingen `stroom` en `finaliteit` om in de waarde van de klas. |
+| markering | `mark` | Het resultaat van een antwoord op een kaart, stuk, item of vak, na het antwoord: een kleur, een rondje met ✓ of ✗, en een streeprand bij een fout antwoord (`mark()`, `.mark-good`, `.mark-wrong`, `.mark-missed`). |
+| rondje (✓ of ✗) | `badge` | De kleine ✓ of ✗ op de hoek van een gemarkeerde kaart, een stuk, een item of een vak. Het is een pseudo-element, dus de grootte verandert niet. |
+| plek (voor een kaart) | `target` | Een plaats waar een gekozen kaart naartoe kan: een bak, een vak of de lade. De plek licht op na een tik (`is-target`). |
