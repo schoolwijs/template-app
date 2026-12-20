@@ -9,6 +9,7 @@
 <!-- Local libraries (classic scripts, also work from file://). Remove what you do not use.
      Available in libraries/: interact.min.js (dragging), three.iife.min.js (3D, window.THREE) and pdf-lib.min.js (PDF, window.PDFLib). -->
 <script src="./vendor/interact.min.js"></script>
+<script src="./speech/speech.js"></script>
 <style>
 /* ============================================================================
    1. Fallback for the Schoolwijs UI kit (same tokens as /_sdk/v1/theme.css)
@@ -644,6 +645,7 @@ html[data-sw-reading='large'] .sw-print-actions .sw-button { min-height: 2.15rem
 .dm-soft { fill: var(--app-muted); font-weight: 800; }
 .dm-line { stroke: var(--app-border); fill: none; }
 .dm-arrow { stroke: var(--app-accent); fill: none; }
+.dm-french { min-height: 3.6rem; } /* the height of ui.listen, so the engine keeps room for it */
 </style>
 </head>
 <body>
@@ -711,6 +713,7 @@ html[data-sw-reading='large'] .sw-print-actions .sw-button { min-height: 2.15rem
 const SKILL_LABELS = { vergelijken: 'Vergelijken', ordenen: 'Ordenen', koppelen: 'Koppelen', sorteren: 'Sorteren', aantikken: 'Aantikken' };
 const number = (rnd, n) => 1 + Math.floor(rnd() * (EXERCISE.range[n] - 1));
 const WORDS = ['nul', 'een', 'twee', 'drie', 'vier', 'vijf', 'zes', 'zeven', 'acht', 'negen', 'tien', 'elf', 'twaalf', 'dertien', 'veertien', 'vijftien', 'zestien', 'zeventien', 'achttien', 'negentien', 'twintig'];
+const FRENCH = ['zéro', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix', 'onze', 'douze', 'treize', 'quatorze', 'quinze', 'seize', 'dix-sept', 'dix-huit', 'dix-neuf', 'vingt'];
 const unique = (rnd, n, make) => { const s = new Set(); let i = 0; while (s.size < n && i++ < 500) s.add(make()); return [...s]; };
 const pairs = (text) => Object.fromEntries(text.split(' ').filter(Boolean).map((x) => x.split('=')));
 const asText = (obj) => Object.entries(obj).map(([k, v]) => `${k}=${v}`).sort().join(' ');
@@ -747,6 +750,9 @@ const EXERCISE = {
   levels: 3,
   skillLabel: (s) => SKILL_LABELS[s],
   range: [0, 20, 100, 1000], // own field of this app: the biggest number per level
+  // The fixed texts in another language. tools/make_speech.mjs makes an mp3 file of each, so every device has the same voice. The voice is
+  // weak in one short word, so it says a sentence (say), and only the part between brackets comes in the file.
+  spokenTexts: () => ({ 'fr-FR': FRENCH.slice(1).map((text) => ({ text, say: `Voici un mot français. [${text}].` })) }),
   // Layout (README.md): 'naast' (default), 'gestapeld', 'podium' or 'eigen'. Here per skill: ordenen is gestapeld
   // (the stage wide, the cards below it), the rest podium (the stage as a scene with a floating card).
   layout: (skill) => (skill === 'ordenen' ? 'gestapeld' : 'podium'),
@@ -835,7 +841,7 @@ const EXERCISE = {
       const r = pairs(response), j = pairs(item.correct), keys = Object.keys(j);
       const wrong = keys.filter((k) => r[k] !== j[k]);
       if (!wrong.length) return { correct: true, explanation: 'Alles juist!' };
-      if (item.skill === 'koppelen') return { score: 1 - wrong.length / keys.length, errorType: 'paar-verwisseld', hint: 'Lees elk woord hardop en tel mee op je vingers.', explanation: `<p>${wrong.map((k) => `${k} is <strong>${j[k]}</strong>`).join(', ')}.</p>` };
+      if (item.skill === 'koppelen') return { score: 1 - wrong.length / keys.length, errorType: 'paar-verwisseld', hint: 'Lees elk woord hardop en tel mee op je vingers.', explanation: `<p>${wrong.map((k) => `${k} is <strong>${j[k]}</strong>`).join(', ')}.</p>${item.level < 3 ? `<div class="dm-french" data-number="${wrong[0]}"></div>` : ''}` };
       return { score: 1 - wrong.length / keys.length, errorType: 'eerste-cijfer', hint: 'Kijk alleen naar het <strong>laatste</strong> cijfer van elk getal.', explanation: `<p>${wrong.map((k) => `${k} eindigt op ${k.slice(-1)}: <strong>${j[k]}</strong>`).join('; ')}.</p><p>Even getallen eindigen op 0, 2, 4, 6 of 8.</p>` };
     }
     if (response === item.correct) return { correct: true, explanation: `Juist: ${item.correct.split(' ').join(', ')}.` };
@@ -844,8 +850,12 @@ const EXERCISE = {
     return { score: 0, errorType: limitIncluded ? 'grens-meegeteld' : 'andere', hint: limitIncluded ? `Is ${item.limit} groter dan ${item.limit}?` : `Vergelijk elk getal met ${item.limit}, één voor één.`, explanation: `<p>${limitIncluded ? `${item.limit} is niet groter dan zichzelf. ` : ''}Groter dan ${item.limit}: <strong>${item.correct.split(' ').join(', ')}</strong>.</p>` };
   },
   // After the answer (also in the test modes): mark the slots, connections, cards and pieces (a color, ✓ or ✗, and for a wrong one a dashed border).
-  afterAnswer(item) {
+  afterAnswer(item, response, verdict, { panel, ui }) {
     const j = pairs(item.correct);
+    // The explanation of koppelen lets the learner hear a number in French: an mp3 file of the app, from spokenTexts. Level 3 has no room
+    // for it on a phone.
+    const french = panel.querySelector('.feedback.is-final .dm-french');
+    if (french) ui.listen(french, FRENCH[french.dataset.number], { language: 'fr-FR', label: `${french.dataset.number} in het Frans` });
     if (item.skill === 'ordenen') this._o?.mark((i, text) => text === item.correct.split(' ')[i]);
     if (item.skill === 'koppelen') this._v?.mark((l, r) => j[l] === r);
     if (item.skill === 'sorteren') this._s?.mark((k, b) => j[k] === b);

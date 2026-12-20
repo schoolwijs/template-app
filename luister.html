@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="nl"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Luister: speech-files</title>
+<style>body { font: 1rem/1.5 system-ui; max-width: 60rem; margin: 1rem auto; padding: 0 1rem 8rem; } table { border-collapse: collapse; width: 100%; } td, th { padding: .3rem .6rem; border-bottom: 1px solid #ddd; text-align: left; }
+tr.now { background: #fff3c4; } footer { position: fixed; inset: auto 0 0; background: #fff; border-top: 1px solid #ccc; padding: .6rem 1rem; } textarea { width: 100%; box-sizing: border-box; }</style>
+<h1>speech-files: 20 teksten</h1>
+<p>Vink aan wat fout klinkt, en geef die teksten in <code>spokenTexts()</code> een <code>say</code>: wat de stem zegt in plaats van de tekst.</p>
+<p><button type="button" id="all">▶ Speel alles</button> <button type="button" id="stop">■ Stop</button></p>
+<table><thead><tr><th></th><th>Op het scherm</th><th>Voor de stem</th><th></th></tr></thead><tbody>
+<tr><td><button type="button" data-sound="app/speech/b05c6cf30e377073.mp3">▶ 1</button></td>
+<td lang="fr-FR">un</td><td lang="fr-FR">Voici un mot français. [un].</td><td><label><input type="checkbox" data-text="un"> klinkt fout</label></td></tr>
+<tr><td><button type="button" data-sound="app/speech/8ae28d5937662e16.mp3">▶ 2</button></td>
+<td lang="fr-FR">deux</td><td lang="fr-FR">Voici un mot français. [deux].</td><td><label><input type="checkbox" data-text="deux"> klinkt fout</label></td></tr>
+<tr><td><button type="button" data-sound="app/speech/14760c155fd27468.mp3">▶ 3</button></td>
+<td lang="fr-FR">trois</td><td lang="fr-FR">Voici un mot français. [trois].</td><td><label><input type="checkbox" data-text="trois"> klinkt fout</label></td></tr>
+<tr><td><button type="button" data-sound="app/speech/88f5d86b3ebe9c55.mp3">▶ 4</button></td>
+<td lang="fr-FR">quatre</td><td lang="fr-FR">Voici un mot français. [quatre].</td><td><label><input type="checkbox" data-text="quatre"> klinkt fout</label></td></tr>
+<tr><td><button type="button" data-sound="app/speech/c3e6afbdbbb54b55.mp3">▶ 5</button></td>
+<td lang="fr-FR">cinq</td><td lang="fr-FR">Voici un mot français. [cinq].</td><td><label><input type="checkbox" data-text="cinq"> klinkt fout</label></td></tr>
+<tr><td><button type="button" data-sound="app/speech/bdd796d78464d350.mp3">▶ 6</button></td>
+<td lang="fr-FR">six</td><td lang="fr-FR">Voici un mot français. [six].</td><td><label><input type="checkbox" data-text="six"> klinkt fout</label></td></tr>
+<tr><td><button type="button" data-sound="app/speech/5e513e3848714450.mp3">▶ 7</button></td>
+<td lang="fr-FR">sept</td><td lang="fr-FR">Voici un mot français. [sept].</td><td><label><input type="checkbox" data-text="sept"> klinkt fout</label></td></tr>
+<tr><td><button type="button" data-sound="app/speech/d6d810a3ffbdfee4.mp3">▶ 8</button></td>
+<td lang="fr-FR">huit</td><td lang="fr-FR">Voici un mot français. [huit].</td><td><label><input type="checkbox" data-text="huit"> klinkt fout</label></td></tr>
+<tr><td><button type="button" data-sound="app/speech/ffc545a86397c0c6.mp3">▶ 9</button></td>
+<td lang="fr-FR">neuf</td><td lang="fr-FR">Voici un mot français. [neuf].</td><td><label><input type="checkbox" data-text="neuf"> klinkt fout</label></td></tr>
+<tr><td><button type="button" data-sound="app/speech/4f850895f3397c92.mp3">▶ 10</button></td>
+<td lang="fr-FR">dix</td><td lang="fr-FR">Voici un mot français. [dix].</td><td><label><input type="checkbox" data-text="dix"> klinkt fout</label></td></tr>
+<tr><td><button type="button" data-sound="app/speech/7acea8d27ea38970.mp3">▶ 11</button></td>
+<td lang="fr-FR">onze</td><td lang="fr-FR">Voici un mot français. [onze].</td><td><label><input type="checkbox" data-text="onze"> klinkt fout</label></td></tr>
+<tr><td><button type="button" data-sound="app/speech/525513629b06bdd3.mp3">▶ 12</button></td>
+<td lang="fr-FR">douze</td><td lang="fr-FR">Voici un mot français. [douze].</td><td><label><input type="checkbox" data-text="douze"> klinkt fout</label></td></tr>
+<tr><td><button type="button" data-sound="app/speech/1cc2f58ad4967a2c.mp3">▶ 13</button></td>
+<td lang="fr-FR">treize</td><td lang="fr-FR">Voici un mot français. [treize].</td><td><label><input type="checkbox" data-text="treize"> klinkt fout</label></td></tr>
+<tr><td><button type="button" data-sound="app/speech/2e3ddeed9cc1826c.mp3">▶ 14</button></td>
+<td lang="fr-FR">quatorze</td><td lang="fr-FR">Voici un mot français. [quatorze].</td><td><label><input type="checkbox" data-text="quatorze"> klinkt fout</label></td></tr>
+<tr><td><button type="button" data-sound="app/speech/7240e59f46a819c8.mp3">▶ 15</button></td>
+<td lang="fr-FR">quinze</td><td lang="fr-FR">Voici un mot français. [quinze].</td><td><label><input type="checkbox" data-text="quinze"> klinkt fout</label></td></tr>
+<tr><td><button type="button" data-sound="app/speech/d8f69e7f0b8c2df9.mp3">▶ 16</button></td>
+<td lang="fr-FR">seize</td><td lang="fr-FR">Voici un mot français. [seize].</td><td><label><input type="checkbox" data-text="seize"> klinkt fout</label></td></tr>
+<tr><td><button type="button" data-sound="app/speech/e057c293d0c017fb.mp3">▶ 17</button></td>
+<td lang="fr-FR">dix-sept</td><td lang="fr-FR">Voici un mot français. [dix-sept].</td><td><label><input type="checkbox" data-text="dix-sept"> klinkt fout</label></td></tr>
+<tr><td><button type="button" data-sound="app/speech/b8ca8117e36d3abc.mp3">▶ 18</button></td>
+<td lang="fr-FR">dix-huit</td><td lang="fr-FR">Voici un mot français. [dix-huit].</td><td><label><input type="checkbox" data-text="dix-huit"> klinkt fout</label></td></tr>
+<tr><td><button type="button" data-sound="app/speech/3cb352d2b6947906.mp3">▶ 19</button></td>
+<td lang="fr-FR">dix-neuf</td><td lang="fr-FR">Voici un mot français. [dix-neuf].</td><td><label><input type="checkbox" data-text="dix-neuf"> klinkt fout</label></td></tr>
+<tr><td><button type="button" data-sound="app/speech/59f1fcf1563ee31e.mp3">▶ 20</button></td>
+<td lang="fr-FR">vingt</td><td lang="fr-FR">Voici un mot français. [vingt].</td><td><label><input type="checkbox" data-text="vingt"> klinkt fout</label></td></tr>
+</tbody></table>
+<footer><label>Klinkt fout: <textarea id="wrong" rows="2" readonly></textarea></label></footer>
+<script>
+const buttons = [...document.querySelectorAll('[data-sound]')], audio = new Audio();
+let all = false;
+function play(i) {
+  document.querySelector('.now')?.classList.remove('now');
+  if (!buttons[i]) return;
+  const row = buttons[i].closest('tr');
+  row.classList.add('now'); row.scrollIntoView({ block: 'center' });
+  audio.src = buttons[i].dataset.sound; audio.play();
+  audio.onended = () => { if (all) setTimeout(() => { if (all) play(i + 1); }, 350); };
+}
+buttons.forEach((b, i) => b.addEventListener('click', () => { all = false; play(i); }));
+document.getElementById('all').addEventListener('click', () => { all = true; play(0); });
+document.getElementById('stop').addEventListener('click', () => { all = false; audio.pause(); });
+document.addEventListener('change', () => { document.getElementById('wrong').value = [...document.querySelectorAll('[data-text]:checked')].map((x) => x.dataset.text).join('\n'); });
+</script></html>
