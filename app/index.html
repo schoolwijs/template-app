@@ -9,6 +9,7 @@
 <!-- Local libraries (classic scripts, also work from file://). Remove what you do not use.
      Available in libraries/: interact.min.js (dragging), three.iife.min.js (3D, window.THREE) and pdf-lib.min.js (PDF, window.PDFLib). -->
 <script src="./vendor/interact.min.js"></script>
+<script src="./speech/speech.js"></script>
 <style>
 /* ============================================================================
    1. Fallback for the Schoolwijs UI kit (same tokens as /_sdk/v1/theme.css)
@@ -644,6 +645,7 @@ html[data-sw-reading='large'] .sw-print-actions .sw-button { min-height: 2.15rem
 .dm-soft { fill: var(--app-muted); font-weight: 800; }
 .dm-line { stroke: var(--app-border); fill: none; }
 .dm-arrow { stroke: var(--app-accent); fill: none; }
+.dm-french { min-height: 3.6rem; } /* the height of ui.listen, so the engine keeps room for it */
 </style>
 </head>
 <body>
@@ -711,6 +713,7 @@ html[data-sw-reading='large'] .sw-print-actions .sw-button { min-height: 2.15rem
 const SKILL_LABELS = { vergelijken: 'Vergelijken', ordenen: 'Ordenen', koppelen: 'Koppelen', sorteren: 'Sorteren', aantikken: 'Aantikken' };
 const number = (rnd, n) => 1 + Math.floor(rnd() * (EXERCISE.range[n] - 1));
 const WORDS = ['nul', 'een', 'twee', 'drie', 'vier', 'vijf', 'zes', 'zeven', 'acht', 'negen', 'tien', 'elf', 'twaalf', 'dertien', 'veertien', 'vijftien', 'zestien', 'zeventien', 'achttien', 'negentien', 'twintig'];
+const FRENCH = ['zéro', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix', 'onze', 'douze', 'treize', 'quatorze', 'quinze', 'seize', 'dix-sept', 'dix-huit', 'dix-neuf', 'vingt'];
 const unique = (rnd, n, make) => { const s = new Set(); let i = 0; while (s.size < n && i++ < 500) s.add(make()); return [...s]; };
 const pairs = (text) => Object.fromEntries(text.split(' ').filter(Boolean).map((x) => x.split('=')));
 const asText = (obj) => Object.entries(obj).map(([k, v]) => `${k}=${v}`).sort().join(' ');
@@ -747,6 +750,9 @@ const EXERCISE = {
   levels: 3,
   skillLabel: (s) => SKILL_LABELS[s],
   range: [0, 20, 100, 1000], // own field of this app: the biggest number per level
+  // The fixed texts in another language. tools/make_speech.mjs makes an mp3 file of each, so every device has the same voice. The voice is
+  // weak in one short word, so it says a sentence (say), and only the part between brackets comes in the file.
+  spokenTexts: () => ({ 'fr-FR': FRENCH.slice(1).map((text) => ({ text, say: `Voici un mot français. [${text}].` })) }),
   // Layout (README.md): 'naast' (default), 'gestapeld', 'podium' or 'eigen'. Here per skill: ordenen is gestapeld
   // (the stage wide, the cards below it), the rest podium (the stage as a scene with a floating card).
   layout: (skill) => (skill === 'ordenen' ? 'gestapeld' : 'podium'),
@@ -835,7 +841,7 @@ const EXERCISE = {
       const r = pairs(response), j = pairs(item.correct), keys = Object.keys(j);
       const wrong = keys.filter((k) => r[k] !== j[k]);
       if (!wrong.length) return { correct: true, explanation: 'Alles juist!' };
-      if (item.skill === 'koppelen') return { score: 1 - wrong.length / keys.length, errorType: 'paar-verwisseld', hint: 'Lees elk woord hardop en tel mee op je vingers.', explanation: `<p>${wrong.map((k) => `${k} is <strong>${j[k]}</strong>`).join(', ')}.</p>` };
+      if (item.skill === 'koppelen') return { score: 1 - wrong.length / keys.length, errorType: 'paar-verwisseld', hint: 'Lees elk woord hardop en tel mee op je vingers.', explanation: `<p>${wrong.map((k) => `${k} is <strong>${j[k]}</strong>`).join(', ')}.</p>${item.level < 3 ? `<div class="dm-french" data-number="${wrong[0]}"></div>` : ''}` };
       return { score: 1 - wrong.length / keys.length, errorType: 'eerste-cijfer', hint: 'Kijk alleen naar het <strong>laatste</strong> cijfer van elk getal.', explanation: `<p>${wrong.map((k) => `${k} eindigt op ${k.slice(-1)}: <strong>${j[k]}</strong>`).join('; ')}.</p><p>Even getallen eindigen op 0, 2, 4, 6 of 8.</p>` };
     }
     if (response === item.correct) return { correct: true, explanation: `Juist: ${item.correct.split(' ').join(', ')}.` };
@@ -844,8 +850,12 @@ const EXERCISE = {
     return { score: 0, errorType: limitIncluded ? 'grens-meegeteld' : 'andere', hint: limitIncluded ? `Is ${item.limit} groter dan ${item.limit}?` : `Vergelijk elk getal met ${item.limit}, één voor één.`, explanation: `<p>${limitIncluded ? `${item.limit} is niet groter dan zichzelf. ` : ''}Groter dan ${item.limit}: <strong>${item.correct.split(' ').join(', ')}</strong>.</p>` };
   },
   // After the answer (also in the test modes): mark the slots, connections, cards and pieces (a color, ✓ or ✗, and for a wrong one a dashed border).
-  afterAnswer(item) {
+  afterAnswer(item, response, verdict, { panel, ui }) {
     const j = pairs(item.correct);
+    // The explanation of koppelen lets the learner hear a number in French: an mp3 file of the app, from spokenTexts. Level 3 has no room
+    // for it on a phone.
+    const french = panel.querySelector('.feedback.is-final .dm-french');
+    if (french) ui.listen(french, FRENCH[french.dataset.number], { language: 'fr-FR', label: `${french.dataset.number} in het Frans` });
     if (item.skill === 'ordenen') this._o?.mark((i, text) => text === item.correct.split(' ')[i]);
     if (item.skill === 'koppelen') this._v?.mark((l, r) => j[l] === r);
     if (item.skill === 'sorteren') this._s?.mark((k, b) => j[k] === b);
@@ -893,7 +903,7 @@ const EXERCISE = {
      the skills that had too few get their turn, in the order of the learning path
    ============================================================================ */
 // The version of part 4 and TEMPLATE-COMPONENTS. An app takes it over with tools/upgrade_motor.mjs. Raise it when you change them.
-const SW_ENGINE_VERSION = 6;
+const SW_ENGINE_VERSION = 7;
 const LEVEL_UP = 2, LEVEL_DOWN = 2, MASTERED = 3, RETRY_AFTER = 3, MAX_RETRY = 2;
 // EXERCISE.retry = { max }: how often a wrong item comes back in the series (default 2).
 const retryMax = () => EXERCISE.retry?.max ?? MAX_RETRY;
@@ -1256,8 +1266,31 @@ function swVoice(language = EXERCISE.language ?? 'nl-BE') {
   const t = language.replace('_', '-').toLowerCase(), voices = speechSynthesis.getVoices();
   return voices.find((v) => v.lang.replace('_', '-').toLowerCase() === t) ?? voices.find((v) => v.lang.toLowerCase().startsWith(t.slice(0, 2))) ?? null;
 }
-const swCanSpeak = (language) => html.dataset.swSound !== 'false' && Boolean(swVoice(language));
-const swReadAloud = (language) => swCanSpeak(language) && (ctx.preferences?.readAloud === true || settings().voorlezen === true);
+// The mp3 files of the app: window.SW_SPEECH = { 'fr-FR': { text: file } } in speech/speech.js, from tools/make_speech.mjs. They sound the
+// same on each device, so they come before a voice of the browser. A text can have a curly apostrophe or a no-break space on the screen.
+const swSpeechText = (text) => String(text).replace(/[‘’]/g, "'").replace(/\s+/g, ' ').trim();
+const swSameLanguage = (a, b) => a.slice(0, 2).toLowerCase() === b.slice(0, 2).toLowerCase();
+const swSpeechFiles = (language) => Object.entries(window.SW_SPEECH ?? {}).find(([l]) => swSameLanguage(l, language))?.[1] ?? null;
+const swSpeechFile = (text, language) => swSpeechFiles(language)?.[swSpeechText(text)] ?? null;
+// All fixed texts of EXERCISE.spokenTexts(), for make_speech.mjs and the checker. say: the spelling for the voice.
+const swSpokenList = () => Object.entries(EXERCISE.spokenTexts?.() ?? {}).flatMap(([language, texts]) => texts.map((x) => {
+  const text = swSpeechText(x.text ?? x);
+  return { language, text, say: x.say ?? text, file: swSpeechFile(text, language) };
+}));
+// In a test mode, a text that the app says but does not give in spokenTexts is an error: it has no mp3 file.
+function swCheckListed(text, language) {
+  if (!SHOT) return;
+  const texts = swSpokenList().filter((x) => swSameLanguage(x.language, language)).map((x) => x.text);
+  if (texts.length && !texts.includes(swSpeechText(text))) registerError(`Niet in spokenTexts(): "${swSpeechText(text)}" (${language})`);
+}
+// An iPad allows a sound per audio element, and only after a tap. So there is one element, and the first tap starts it without a sound.
+const swAudio = new Audio();
+const SW_SILENCE = 'data:audio/wav;base64,UklGRjQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YRAAAACAgICAgICAgICAgICAgICA';
+if (window.SW_SPEECH) addEventListener('click', () => { if (swAudio.paused) { swAudio.src = SW_SILENCE; swAudio.play().catch(() => {}); } }, { capture: true, once: true });
+
+// Can the app say this text, or without a text: something in this language?
+const swCanSpeak = (language, text) => html.dataset.swSound !== 'false' && Boolean((text === undefined ? swSpeechFiles(language) : swSpeechFile(text, language)) || swVoice(language));
+const swReadAloud = (language, text) => swCanSpeak(language, text) && (ctx.preferences?.readAloud === true || settings().voorlezen === true);
 // Some browsers load the voices only after a moment: wait at most 1 s for them at the start.
 async function swWaitForVoices() {
   if (!('speechSynthesis' in window) || speechSynthesis.getVoices().length) return;
@@ -1279,15 +1312,29 @@ function swSpoken(text, language = 'nl-BE') {
     .replace(/(?<=\d)\s*=\s*(?=\d)/g, ' is ')
     .replace(/\s+/g, ' ').trim();
 }
-function swSpeak(text, language = EXERCISE.language ?? 'nl-BE') {
-  if (!swCanSpeak(language)) return false;
+function swSpeakWithVoice(text, language) {
+  if (!swVoice(language)) return false;
   try {
-    speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(swSpoken(text, language)); u.lang = language; u.rate = 0.9;
     u.voice = swVoice(language);
     speechSynthesis.speak(u);
     return true;
   } catch { return false; }
+}
+function swStopSpeaking() {
+  if (swAudio.src) swAudio.pause();
+  try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch {}
+}
+function swSpeak(text, language = EXERCISE.language ?? 'nl-BE') {
+  swCheckListed(text, language);
+  if (!swCanSpeak(language, text)) return false;
+  swStopSpeaking();
+  const file = swSpeechFile(text, language);
+  if (!file) return swSpeakWithVoice(text, language);
+  swAudio.src = `./speech/${file}.mp3`;
+  // Before the first tap, the browser refuses the sound (NotAllowedError). The learner then taps the speaker.
+  swAudio.play().catch((e) => { if (e.name === 'NotSupportedError') swSpeakWithVoice(text, language); });
+  return true;
 }
 
 // ---------- UI helpers for EXERCISE.show ----------
@@ -1380,12 +1427,13 @@ const ui = {
   // Check button with status, for own interactions: const { button, status } = ui.checkButton(panel)
   checkButton: swCheckButton,
   // The question (what). With read aloud on, a speaker comes before it.
-  question(el, text, sub, { language } = {}) {
+  question(el, text, sub, { language = EXERCISE.language ?? 'nl-BE' } = {}) {
     const h = document.createElement('p'); h.className = 'question'; h.innerHTML = text; el.append(h);
     if (sub) { const s = document.createElement('p'); s.className = 'question-sub'; s.innerHTML = sub; el.append(s); }
-    if (swReadAloud(language)) {
+    const spoken = swPlain(text + (sub ? '. ' + sub : ''));
+    if (swReadAloud(language, spoken)) {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'read-aloud'; b.setAttribute('aria-label', 'Lees de vraag voor'); b.innerHTML = SW_SPEAKER;
-      b.addEventListener('click', () => swSpeak(swPlain(text + (sub ? '. ' + sub : '')), language));
+      b.addEventListener('click', () => swSpeak(spoken, language));
       h.prepend(b);
     }
   },
@@ -1397,21 +1445,23 @@ const ui = {
     el.prepend(o);
     return o;
   },
-  // Listening as learning content (for example French: listen and choose). Without speech, it shows the text.
+  // Listening as learning content (for example French: listen and choose). Without an mp3 file and a voice, it shows the text.
   listen(el, text, { language = EXERCISE.language ?? 'nl-BE', label = 'Luister' } = {}) {
     const w = document.createElement('div'); w.className = 'listen';
-    if (swCanSpeak(language)) {
+    swCheckListed(text, language);
+    if (swCanSpeak(language, text)) {
       w.innerHTML = `<button type="button" class="read-aloud" aria-label="${label}">${SW_SPEAKER}</button><span>${label}</span>`;
       w.querySelector('button').addEventListener('click', () => swSpeak(text, language));
-      setTimeout(() => swSpeak(text, language), 300);
+      const start = setTimeout(() => swSpeak(text, language), 300);
+      cleanups.push(() => clearTimeout(start));
     } else w.innerHTML = `<span class="question-sub">Geen geluid: lees mee.</span> <strong lang="${language}">${text}</strong>`;
     el.append(w);
     return w;
   },
   speak: swSpeak,
-  // Can the app speak here? true if the browser has a voice for the language (default EXERCISE.language) and the sound is not
-  // off. Use it to show an own speaker or listening exercise only when it works.
-  canSpeak: (language = EXERCISE.language ?? 'nl-BE') => swCanSpeak(language),
+  // Can the app speak here? true if the sound is not off, and the app has mp3 files or the browser has a voice for the language
+  // (default EXERCISE.language). With a text: can it say this text? Use it to show an own speaker or listening exercise only when it works.
+  canSpeak: (language = EXERCISE.language ?? 'nl-BE', text) => swCanSpeak(language, text),
   // Multiple choice: tiles, chosen with a click or key 1–9. An option is text or {value, label} (label may be HTML).
   // start: the wrong choice of the first attempt (give previous at the second chance). That tile gets a ✗ and can no
   // longer be chosen.
@@ -2227,7 +2277,7 @@ function showScreen(id) {
   }
   measureOverflow();
 }
-function cleanUp() { while (cleanups.length) { try { cleanups.pop()(); } catch (e) { console.warn(e); } } keyChoice = null; try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch {} }
+function cleanUp() { while (cleanups.length) { try { cleanups.pop()(); } catch (e) { console.warn(e); } } keyChoice = null; swStopSpeaking(); }
 
 const swCanPrint = () => Boolean(EXERCISE.print && typeof EXERCISE.print.makeItems === 'function' && window.PDFLib);
 let swPrintState = null;
@@ -2891,6 +2941,7 @@ else showStart();
 // with an example, the layouts and the screens that swExplore can show.
 const swWithExample = (s) => { const result = []; for (let n = 1; n <= N; n++) { try { if (EXERCISE.example?.(s, n, settings())) result.push(n); } catch {} } return result; };
 html.dataset.swMatrix = JSON.stringify({ skills: EXERCISE.skills, labels: Object.fromEntries(EXERCISE.skills.map((s) => [s, EXERCISE.skillLabel?.(s) ?? s])), levels: N, example: Boolean(EXERCISE.example), examples: Object.fromEntries(EXERCISE.skills.map((s) => [s, swWithExample(s)])), layouts: Object.fromEntries(EXERCISE.skills.map((s) => [s, swLayout(s)])), explore: SW_EXPLORE_SCREENS, print: swCanPrint() });
+if (SHOT) window.__swSpoken = swSpokenList();
 if (!swOffered) swOfferExplore(EXERCISE.skills[0], 1, 'vraag');
 html.dataset.swShotReady = '1';
 sw.ready();

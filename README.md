@@ -70,6 +70,7 @@ Begin een eigen naam in deel 3 niet met `sw`. Gebruik ook geen `$`, `html`, `ui`
 | `afterCorrect` | Niet verplicht: `'read'` toont na elk juist antwoord de uitleg, met Volgende; `'first'` doet dat de eerste 2 keer per vaardigheid en niveau, en gaat daarna zelf verder. Standaard toont de motor kort ✓ Juist! en gaat hij zelf verder (zie [Wat de motor doet](#wat-de-motor-doet)). Kies `'first'` als een leerling juist kan gokken (bv. bij twee keuzes) en de regel toch moet lezen, en `'read'` als de uitleg van een juist antwoord altijd iets nieuws leert. |
 | `retry` | Niet verplicht: `{ max }`, hoe vaak een foute vraag terugkomt in de reeks (standaard 2). |
 | `afterAnswer(item, response, verdict, { stage, panel, ui, correct, el, classroom, withHint })` | Niet verplicht: toon de oplossing in het beeld na het laatste antwoord. Met `ui` gebruik je daar ook de componenten, bv. `ui.speak`. |
+| `spokenTexts()` | Niet verplicht: de vaste teksten die de app in een vreemde taal laat horen, per taal. `tools/make_speech.mjs` maakt er mp3's van (zie [Een vreemde taal laten horen](#een-vreemde-taal-laten-horen)). |
 | `afterHint(item, response, verdict, { stage, panel, ui, classroom, hint, previous })` | Niet verplicht: na de eerste fout, op de tweede kans. De vraag staat er dan opnieuw, met de tip en het vorige antwoord. Duid bv. het foute stuk aan in het beeld. Het beeld blijft bruikbaar: vergrendel het niet. |
 | `correctAnswer(item)`, `wrongAnswer(item)` | Voor de automatische test. Het foute antwoord is de fout die leerlingen het vaakst maken. |
 | `milestones` | `[{ id, check(stats) }]`, 2 tot 5. Elke leerling kan de eerste halen. |
@@ -171,8 +172,8 @@ Elke component werkt met de muis, met een vinger en met het toetsenbord. Een com
 | `drag(container, { source, target, place, onChoose })` | Een eigen sleepoefening, met interact.js. Na een tik op een element krijgen de doelen waar het heen kan de klasse `is-target` (een rand, achtergrond en schaduw: geen andere grootte), en `onChoose(element)` meldt het gekozen element, of `null`. Geeft `{ clear() }`. |
 | `checkButton(el, text?)` | Een knop Controleer met status voor een eigen interactie: `const { button, status } = ui.checkButton(panel)`. Met `button.disabled = true` is de knop weg en staat de status op zijn plaats: zeg daar wat ontbreekt. Is het antwoord volledig, zet dan `button.disabled = false` en `status('')`. Schrijf geen "Klaar? Controleer.": de knop zegt genoeg. |
 | `scene3d(el, { background, rotate })` | Een 3D-scène met three.js. Zonder WebGL geeft ze `null`: toon dan een tekening in SVG. |
-| `listen(el, text, { language, label })`, `speak(text, language)` | Een luisteroefening met de stem van de browser |
-| `canSpeak(language?)` | `true` als de browser een stem heeft voor die taal (standaard `EXERCISE.language`) en het geluid niet uit staat. Toon een eigen luidspreker enkel dan. |
+| `listen(el, text, { language, label })`, `speak(text, language)` | Een luisteroefening, of een tekst laten horen. De motor speelt de mp3 van de app, en anders de stem van de browser. `speak` geeft `false` als dat niet kan. |
+| `canSpeak(language?, text?)` | `true` als het geluid niet uit staat, en de app mp3's heeft of de browser een stem heeft voor die taal (standaard `EXERCISE.language`). Met `text` vraag je het voor die ene tekst. Toon een eigen luidspreker enkel dan. |
 
 #### Het antwoord nakijken met `mark`
 
@@ -316,13 +317,43 @@ Zet deze variabelen op `:root` in blok 2b. Wat je weglaat, blijft de stijl van S
 - In de lay-out `naast` krijgt het beeld op een breed scherm twee derde en het paneel een derde als de leerling op het beeld antwoordt (`data-panel="narrow"`). Zo staat het paneel tijdens de vraag niet bijna leeg. Heeft het paneel een bediening (`ui.choices`, `ui.order`, een invoerveld …), dan krijgen ze elk de helft (`data-panel="wide"`). Het voorbeeld krijgt ook de helft. Geef een eigen bediening in het paneel de klasse `panel-wide`. In `podium` wordt de zwevende kaart dan breder. De verdeling blijft gelijk van de vraag tot de feedback.
 - Na het laatste antwoord reageert het beeld niet meer, tot de volgende vraag (bij de tip wel, voor de tweede kans). Een `<canvas>`, bv. 3D, blijft draaibaar. Een element met de klasse `sw-stays-active` blijft ook bruikbaar, bv. een knop om een geluid opnieuw af te spelen. Moet het hele beeld bruikbaar blijven, haal dan in `afterAnswer` de klasse weg: `stage.classList.remove('is-locked')`.
 - De tip na een eerste fout is `.hint-box`, onder de vraag. De feedback na het laatste antwoord is `.feedback.is-final`.
-- Voorlezen en `ui.listen` gebruiken een stem voor de taal (`nl-BE`, anders een andere `nl`-stem). Is er geen stem, of staat het geluid uit, dan toont de motor geen luidspreker en toont `ui.listen` de tekst.
+- Voorlezen, `ui.listen` en `ui.speak` zoeken eerst een mp3 in de app, en dan een stem van de browser voor de taal (`nl-BE`, anders een andere `nl`-stem). Is er geen van beide, of staat het geluid uit, dan toont de motor geen luidspreker en toont `ui.listen` de tekst.
+- Een browser laat pas geluid toe na een tik in de app. Weigert hij een geluid dat vanzelf start, dan tikt de leerling op de luidspreker.
 - In het Nederlands zegt de motor `×` en `·` als "maal", `:` tussen getallen als "gedeeld door", en `+`, `−` en `=` als "plus", "min" en "is". Een stem leest `×` anders als de letter "x". Schrijf dus gewoon `3 × 7` in de vraag.
 - Controleer staat vlak onder de bediening, niet ver weg rechtsonder. Zolang het antwoord niet volledig is, staat er geen knop maar een status die zegt wat ontbreekt. Volgende staat in de feedback, vlak onder de tekst, en Ik snap het vlak onder het voorbeeld. De focus staat op die knop: Enter of spatie gaat verder. Met het toetsenbord gaat de focus bij een nieuwe vraag en bij de tweede kans naar de eerste bediening.
 - De focusring is dun en in de accentkleur, en verschijnt enkel als de leerling het toetsenbord gebruikt.
 - De maten die bepalen of een scherm past, beslist de motor, ook in Schoolwijs: de titel van het startscherm, de ruimte in een kaart, de hoogte van knoppen en tegels, invoervelden, pillen en de regelafstand, en 1,5× op het digibord, ook met de leesvoorkeur groot. De speler laadt `theme.css`, dat ze anders zette dan de checker (die `theme.css` niet heeft): een startscherm paste dan in de checker, maar niet in Schoolwijs. De kleuren en de letters komen wel uit `theme.css`: daar zijn het Nunito en DM Sans, in de checker de letters van de computer. Laat dus wat marge.
 - Eigen letters, zoals een OFL-font in `vendor/`, laadt de motor bij de start. Hij wacht er hoogstens 1,5 s op voor hij meet of alles past, en meet opnieuw als er later nog letters binnenkomen. Een eigen wachtlus op `document.fonts` in deel 3 is niet nodig.
 - De leesvoorkeur groot maakt alles 1,25× groter, zoals `theme.css`; op het digibord 1,5×. Past een scherm dan niet, of wordt het beeld op een smal scherm (of in `gestapeld`) kleiner dan 28 % van de hoogte, of neemt in `gestapeld` vanaf 800 px de onderste rij de helft van het vlak of meer (dan blijft er een grote lege wand naast de bediening, tot de tip en de feedback komen), dan maakt de motor de letters stap voor stap kleiner, tot de gewone grootte. Hij meet dat één keer per vraag, voor de zwaarste toestand (met de gereserveerde ruimte voor de tip en de feedback), en houdt die grootte tot de volgende vraag. Met de leesvoorkeur dyslexie (bredere letters en meer ruimte) doet hij hetzelfde, van de gewone grootte tot 0,9×. Op het digibord (1,5×, met elke leesvoorkeur) gaat het tot 1,35×. "Past niet" is: iets valt buiten het scherm of wordt afgeknipt, of een kaart, bak, vak of knop valt buiten zijn container of ligt over een andere, of de inhoud van de kaart op het startscherm komt tegen haar rand.
+
+### Een vreemde taal laten horen
+
+De stem van de browser klinkt op elk toestel anders, en soms is er geen. Laat een app Frans of Engels horen, geef haar dan mp3's. Zet de vaste teksten in `EXERCISE.spokenTexts()`, per taal:
+
+```js
+spokenTexts: () => ({ 'fr-FR': ['le chat', { text: 'le t-shirt', say: 'le tee-shirt' }] }),
+```
+
+`text` is wat je aan `ui.listen` of `ui.speak` geeft. `say` is wat de stem zegt in plaats van `text`, voor een woord dat fout klinkt. Laad de mp3's in `index.html`, voor het script van de app:
+
+```html
+<script src="./speech/speech.js"></script>
+```
+
+Maak dan de mp3's. De eerste keer haalt de tool de stemmen van [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) en hun pakketten op. Samen nemen ze ongeveer 650 MB in op je schijf.
+
+```sh
+node tools/make_speech.mjs app
+```
+
+- De tool maakt enkel de mp3's die ontbreken, en verwijdert de mp3's van teksten die weg zijn. Draai ze dus opnieuw na elke wijziging aan een tekst.
+- Er is een Franse stem en een Britse. Voor een andere taal, ook voor Nederlands, gebruikt de app de stem van de browser.
+- De tool maakt ook `luister.html`, naast `app/`. Luister daar naar elke tekst, en vink aan wat fout klinkt. Bewaar de pagina mee in de repository, zo kan iedereen meeluisteren.
+- Een kort, los woord klinkt soms fout. Zet er dan een punt achter: `say: 'le lit.'`. Helpt dat niet, laat de stem dan een zin zeggen, met het woord tussen haken: `say: 'Voici un mot français. [sept].'`. Enkel het woord komt in de mp3.
+- `speech/LICENTIES.txt` noemt de bron van de stemmen. Dat bestand hoort in de zip.
+- Schoolwijs neemt hoogstens 500 bestanden per app aan. De tool stopt als het er meer worden.
+
+In de demo hoor je in de uitleg van `koppelen` een getal in het Frans.
 
 ### Verkennen
 
@@ -358,6 +389,7 @@ node tools/check_app.mjs app
 - het beantwoordt de vraag bij feedback en uitleg zoals een leerling: de component toont het antwoord als `start`, en de test tikt op Controleer, of op de tegel. Zo test ook de omzetting naar tekst mee. Zonder `start` of Controleer gaat het antwoord rechtstreeks naar de motor;
 - het speelt een hele reeks en controleert dat de app `evidence.complete` één keer oproept. Die reeks antwoordt rechtstreeks, zonder de bediening;
 - het vergelijkt de vaardigheden die de app toont met die in het manifest. Een vaardigheid die niet in het manifest staat, is een fout: Schoolwijs weigert haar antwoorden. Een vaardigheid in het manifest die de app nooit toont, is een waarschuwing;
+- het controleert of elke tekst in `spokenTexts()` een mp3 heeft. Laat de app op een van de schermen een tekst horen die niet in die lijst staat, dan is dat ook een fout;
 - het zet schermafdrukken in `.check/` en een nieuwe `screenshot.png` in de hoofdmap.
 
 Heeft `schoolwijs.json` varianten (zie [Varianten](#varianten)), dan controleert `check_app.mjs` elke variant apart:

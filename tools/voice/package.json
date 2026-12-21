@@ -1,0 +1,10 @@
+{
+  "private": true,
+  "description": "The packages of voice.mjs. tools/make_speech.mjs installs them.",
+  "type": "module",
+  "dependencies": {
+    "@echogarden/espeak-ng-emscripten": "0.3.5",
+    "onnxruntime-node": "1.31.1",
+    "wasm-media-encoders": "0.7.0"
+  }
+}

@@ -1,0 +1,9 @@
+Stemmen in deze map
+===================
+
+De mp3-bestanden zijn gemaakt met Kokoro-82M (https://huggingface.co/hexgrad/Kokoro-82M).
+Licentie: Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
+
+De Franse stem is getraind met The SIWIS French Speech Synthesis Database, van Junichi Yamagishi, Pierre-Edouard Honnet,
+Philip Garner en Alexandros Lazaridis (2017), University of Edinburgh, https://doi.org/10.7488/ds/1705.
+Licentie: Creative Commons Attribution 4.0, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).

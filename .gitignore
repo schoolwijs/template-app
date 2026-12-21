@@ -2,3 +2,4 @@
 .DS_Store
 check.mjs
 .check-*/
+node_modules/
