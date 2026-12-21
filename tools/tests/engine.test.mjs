@@ -717,6 +717,26 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
       const lit = (sel) => [...stage.querySelectorAll(sel)].filter((n) => n.classList.contains('is-target')).length;
       const status = () => stage.querySelector('.status').textContent;`;
 
+    test('after a tap, a place lights up in the gold of a chosen card, not in green, and keeps its background', async () => {
+      // Green is the color of a correct answer: a lit place must not look like one.
+      const r = await inEngine(`${SETUP}
+        const probe = document.createElement('i'); probe.style.color = 'var(--app-chosen)'; stage.append(probe);
+        const gold = getComputedStyle(probe).color;
+        const look = (el, cls) => { const before = getComputedStyle(el).backgroundColor; el.classList.add(cls); const s = getComputedStyle(el); const out = { border: s.borderTopColor === gold, background: s.backgroundColor === before }; el.classList.remove(cls); return out; };
+        ui.sort(stage, { cards: [{ id: '1', html: '1' }], bins: [{ id: 'a', html: 'A' }], done() {}, fit: false });
+        const bin = stage.querySelector('.bin'), tray = stage.querySelector('.source-bin');
+        const out = { bin: look(bin, 'is-target'), tray: look(tray, 'is-target') };
+        stage.replaceChildren(); ui.task(stage, 'Taak');
+        ui.fillIn(stage, { template: '{a} + 1', cards: [{ id: '1', html: '1' }], done() {} });
+        out.slot = look(stage.querySelector('.fill-slot'), 'is-target'); out.tray2 = look(stage.querySelector('.fill-tray'), 'is-target');
+        stage.replaceChildren(); ui.task(stage, 'Taak');
+        ui.connect(stage, { left: [{ id: 'a', html: '1' }], right: [{ id: 'x', html: 'een' }], done() {} });
+        out.node = look(stage.querySelector('.node'), 'is-target');
+        return out;`);
+      const right = { border: true, background: true };
+      assert.deepEqual(r, { bin: right, tray: right, slot: right, tray2: right, node: right });
+    });
+
     test('ui.sort lights up the bins after a tap on a card, and the status says it', async () => {
       const r = await inEngine(`${SETUP}
         ui.sort(stage, { cards: [{ id: '1', html: '1' }, { id: '2', html: '2' }], bins: [{ id: 'a', html: 'A' }, { id: 'b', html: 'B' }], done() {}, fit: false });
