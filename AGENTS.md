@@ -53,6 +53,8 @@ Node.js is the toolstack of this repository. The tools and their tests are JavaS
 
 Do you change part 4 or the block `TEMPLATE-COMPONENTS` of `app/index.html`? Then raise `SW_ENGINE_VERSION`, once per pull request, and update `tools/engine-version.json`. A test checks this and gives the new hash.
 
+The motor and the demo app follow the rule for old devices in the section "Regels" of `packages/sdk/guide/llms.md` of `schoolwijs/platform`. `tools/tests/old-safari.test.mjs` checks one part of it.
+
 `docs/ARCHITECTURE.html` of `schoolwijs/platform` shows how this template, the apps, the SDK and the server work together. Only the team can open it. Does a component or a field of the motor come, go or get a new name, or does this repository get another task? Then also update that page. The section "Architecture page" in `AGENTS.md` of `platform` has the rules.
 
 Follow `AGENTS.md` of `schoolwijs/platform` for commits, pull requests and issues. Its section "Other repositories" tells how a change of the platform reaches this repository.
