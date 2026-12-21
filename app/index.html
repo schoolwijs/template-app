@@ -218,8 +218,9 @@ body { line-height: 1.45; }
 .slot { background: var(--app-card); border-color: var(--app-border); }
 .target.is-over { background: var(--app-soft); border-color: var(--app-accent); }
 .draggable.is-chosen { outline-color: var(--app-chosen); } /* the ring of a chosen card (the rule of part 2 has the Schoolwijs gold) */
-/* After a tap on a card, the places where it can go light up (ui.drag sets is-target): a border color, a background and a shadow, so nothing changes size. */
-:is(.sort .bin, .sort .source-bin, .fill-slot, .fill-tray, .answer .slot, .answer .source-bin).is-target { background: var(--app-soft); border-color: var(--app-accent); box-shadow: 0 0 0 .2rem color-mix(in srgb, var(--app-accent) 28%, transparent); }
+/* After a tap on a card, the places where it can go light up (ui.drag sets is-target), in the gold of the chosen card: a border color and a shadow, so
+   nothing changes size. Not in green, the color of a correct answer, and not with a background. */
+:is(.sort .bin, .sort .source-bin, .fill-slot, .fill-tray, .answer .slot, .answer .source-bin).is-target { border-color: var(--app-chosen); box-shadow: 0 0 0 .2rem color-mix(in srgb, var(--app-chosen) 40%, transparent); }
 .feedback.is-good .title { color: #24693f; } /* --good on --good-soft just misses 4.5:1 */
 .feedback .level, #end .score { color: var(--app-accent); }
 /* Focus ring: thin, in the accent color, and only when the learner (leerling) uses the keyboard (the engine then sets data-sw-keyboard) */
@@ -423,7 +424,7 @@ main.app:where([data-layout='podium']) #start .picture { background: var(--app-s
 .connect .node.is-chosen { outline: 3px solid var(--app-chosen); outline-offset: 2px; }
 .connect .node.is-connected { border-color: #5b6f86; background: #eef2f7; }
 /* after a first tap, the items of the other column light up as places to tap. A border color, a background and a shadow: no size changes. */
-.connect .node.is-target { border-color: var(--app-accent); background: var(--app-soft); box-shadow: 0 0 0 .2rem color-mix(in srgb, var(--app-accent) 28%, transparent); }
+.connect .node.is-target { border-color: var(--app-chosen); box-shadow: 0 0 0 .2rem color-mix(in srgb, var(--app-chosen) 40%, transparent); }
 /* The same number of items on both sides: each row is a row of the grid of .connect, and the columns are subgrids of it. So row 1 on the left is as
    high as row 1 on the right. With another number of items, the columns stay flex columns. */
 .connect.is-aligned { grid-template-rows: repeat(var(--rows), auto); row-gap: .55rem; }
@@ -903,7 +904,7 @@ const EXERCISE = {
      the skills that had too few get their turn, in the order of the learning path
    ============================================================================ */
 // The version of part 4 and TEMPLATE-COMPONENTS. An app takes it over with tools/upgrade_motor.mjs. Raise it when you change them.
-const SW_ENGINE_VERSION = 7;
+const SW_ENGINE_VERSION = 8;
 const LEVEL_UP = 2, LEVEL_DOWN = 2, MASTERED = 3, RETRY_AFTER = 3, MAX_RETRY = 2;
 // EXERCISE.retry = { max }: how often a wrong item comes back in the series (default 2).
 const retryMax = () => EXERCISE.retry?.max ?? MAX_RETRY;
