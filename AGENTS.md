@@ -42,6 +42,13 @@ These rules apply to all copy: code comments, the README, the texts of the demo 
 - Then use the `humanizer` skill (`.claude/skills/humanizer/SKILL.md` of `schoolwijs/platform`) and the patterns in [Wikipedia: Signs of AI writing](https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing) to remove signs of AI writing.
 - Write Dutch in *klare taal* (B1 level) with the same rules. Apply the humanizer patterns that also occur in Dutch.
 
+## Toolstack
+
+Node.js is the toolstack of this repository. The tools and their tests are JavaScript modules (`.mjs`) for Node 22 or later. `browser_check.mjs` also uses Google Chrome.
+
+- Write a new tool in Node. Do not add Python, a shell script or another runtime.
+- A tool uses no npm packages. Does a tool need one, as the voice of `make_speech.mjs` does? Then put that part in a folder of its own, with a `package.json` and a `package-lock.json`, as in `tools/voice/`. The tool installs the packages itself.
+
 ## Other rules
 
 Do you change part 4 or the block `TEMPLATE-COMPONENTS` of `app/index.html`? Then raise `SW_ENGINE_VERSION`, once per pull request, and update `tools/engine-version.json`. A test checks this and gives the new hash.
