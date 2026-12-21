@@ -904,7 +904,7 @@ const EXERCISE = {
      the skills that had too few get their turn, in the order of the learning path
    ============================================================================ */
 // The version of part 4 and TEMPLATE-COMPONENTS. An app takes it over with tools/upgrade_motor.mjs. Raise it when you change them.
-const SW_ENGINE_VERSION = 8;
+const SW_ENGINE_VERSION = 9;
 const LEVEL_UP = 2, LEVEL_DOWN = 2, MASTERED = 3, RETRY_AFTER = 3, MAX_RETRY = 2;
 // EXERCISE.retry = { max }: how often a wrong item comes back in the series (default 2).
 const retryMax = () => EXERCISE.retry?.max ?? MAX_RETRY;
@@ -1305,12 +1305,13 @@ function swSpoken(text, language = 'nl-BE') {
   return String(text)
     .replace(/\s*×\s*/g, ' maal ')
     .replace(/\s*÷\s*/g, ' gedeeld door ')
-    .replace(/(?<=[\w)])\s*·\s*(?=[\w(])/g, ' maal ')
-    .replace(/(?<=\d)\s*x\s*(?=\d)/gi, ' maal ')
-    .replace(/(?<=[\d)])\s+:\s+(?=[\d(])/g, ' gedeeld door ')
-    .replace(/(?<=\d)\s*\+\s*(?=\d)/g, ' plus ')
-    .replace(/(?<=\d)\s*−\s*(?=\d)|(?<=\d)\s+-\s+(?=\d)/g, ' min ')
-    .replace(/(?<=\d)\s*=\s*(?=\d)/g, ' is ')
+    .replace(/([\w)])\s*·\s*(?=[\w(])/g, '$1 maal ')
+    .replace(/(\d)\s*x\s*(?=\d)/gi, '$1 maal ')
+    .replace(/([\d)])\s+:\s+(?=[\d(])/g, '$1 gedeeld door ')
+    .replace(/(\d)\s*\+\s*(?=\d)/g, '$1 plus ')
+    .replace(/(\d)\s*−\s*(?=\d)/g, '$1 min ')
+    .replace(/(\d)\s+-\s+(?=\d)/g, '$1 min ')
+    .replace(/(\d)\s*=\s*(?=\d)/g, '$1 is ')
     .replace(/\s+/g, ' ').trim();
 }
 function swSpeakWithVoice(text, language) {
