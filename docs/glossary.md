@@ -19,12 +19,12 @@ Voeg een rij toe voor elke nieuwe term. Een app die van dit sjabloon start, kan 
 | versie | `version` | Eén upload of release van een bundle. Een versie verandert nooit. |
 | maker | `owner` | De leerkracht die de app uploadde. Een app van een vertrouwde bron heeft geen maker. |
 | Schoolwijs-bibliotheek | `platformLibrary` | De apps die de platformbeheerders beoordeelden. Elke school kan ze gebruiken. Op de pagina Alle apps staat "Publiek". |
-| vaardigheid | `skill` | Wat een app oefent. De beheersing in Resultaten is per vaardigheid. Het label is het leerdoel van de app. In `goals` staan de doelcodes van de onderwijsdoelen die de vaardigheid oefent. De Schoolbibliotheek vindt een app via die doelcodes. |
-| fouttype | `errorType` | Een soort fout die een app meldt. Resultaten toont de fouttypes die het vaakst voorkomen. |
+| vaardigheid | `skill` | Wat een app oefent. De beheersing in Resultaten is per vaardigheid. Het label is het leerdoel van de app. Hebben twee apps een vaardigheid met dezelfde sleutel en hetzelfde label, dan is het dezelfde vaardigheid en telt Resultaten ze samen. In `goals` staan de doelcodes van de onderwijsdoelen die de vaardigheid oefent. De Schoolbibliotheek vindt een app via die doelcodes. |
+| fouttype | `errorType` | Een soort fout die een app meldt. Ze hoort bij één app. Extra aandacht toont per vaardigheid het fouttype dat het vaakst voorkomt. |
 | leerbewijs | `evidence` | Wat een app meldt over de antwoorden van een leerling |
-| mijlpaal | `milestone` | Een prestatie die een app één keer beloont |
+| mijlpaal | `milestone` | Een prestatie die een app één keer beloont. Van een app zonder vaardigheden toont Resultaten de mijlpalen. |
 | voorkeuren | `preferences` | Hoe een leerling graag oefent, zoals met grotere letters |
-| taak | `assignment` | Een app met instellingen en een einddatum, voor een klas of een deel van de leerlingen. Een leerkracht geeft een taak. Elke leerling maakt de taak één keer. |
+| taak | `assignment` | Een app met instellingen en een einddatum, voor een klas of een deel van de leerlingen. Een leerkracht geeft een taak, en kan er een naam aan geven die alleen leerkrachten zien. Elke leerling maakt de taak één keer. |
 | keuze | `choice` | Wat een leerkracht in de app zelf koos bij het geven van een taak |
 | speler | `Player` | De pagina van het portaal rond een app die draait |
 | verkennen | `explore` | In "Probeer zelf" springt een leerkracht naar een deel van een app, zoals een vaardigheid, een niveau of een uitleg. De app biedt de keuzes aan. Verkennen geeft geen leerbewijs en geen XP. |
