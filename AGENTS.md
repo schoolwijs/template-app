@@ -30,7 +30,7 @@ The template is not a finished app. The worked-out Hero App is the Tafeltrainer,
   - Add a row to `docs/glossary.md` for each new term. Do not change a row "Van het platform" alone: its header tells how.
 - Text about the work is Dutch, in *klare taal* (B1). This includes commit descriptions, pull requests, issues, and every comment and review on them. It also covers ADRs, plans, design documents and the glossary. Use the Dutch words of `docs/glossary.md`. In this text, a Dutch word needs no brackets.
 - Two kinds of text stay English: text that a tool writes, and the agent files `AGENTS.md` and `.claude/skills/`.
-- Some English terms stay English in Dutch text, such as go-live. They are listed at the end of `docs/glossary.md` of `schoolwijs/platform`.
+- Some English terms stay English in Dutch text, such as go-live. They are listed at the end of `docs/GLOSSARY.md` of `schoolwijs/platform`.
 - What users see is Dutch: the texts of the demo, the messages of the tools, the README and all URLs. This includes the URL parameters of the demo, such as `?scherm=`, `?vaardigheid=`, `?niveau=` and `?variant=`.
 - Dutch content stays Dutch: the content of the demo, the keys in `schoolwijs.json` and `sw-keys` of a Dutch app, and values that the app shows on screen.
 
