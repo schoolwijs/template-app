@@ -4,7 +4,7 @@ De apps en de meeste docs zijn in het Nederlands, de code is in het Engels. De t
 
 Elke term heeft één bron:
 
-- **Van het platform.** De rijen zijn kopieën van `docs/glossary.md` in `schoolwijs/platform`. Dat is de bron. Wil je een rij wijzigen? Maak dan een pull request in het platform en een hier, met dezelfde nieuwe rij. Merge eerst de pull request hier. De CI van het platform controleert of de kopieën gelijk zijn.
+- **Van het platform.** De rijen zijn kopieën van `docs/GLOSSARY.md` in `schoolwijs/platform`. Dat is de bron. Wil je een rij wijzigen? Maak dan een pull request in het platform en een hier, met dezelfde nieuwe rij. Merge eerst de pull request hier. De CI van het platform controleert of de kopieën gelijk zijn.
 - **Van het sjabloon.** Deze termen horen alleen bij het sjabloon. Het platform gebruikt ze niet.
 
 Voeg een rij toe voor elke nieuwe term. Een app die van dit sjabloon start, kan dit bestand houden.
