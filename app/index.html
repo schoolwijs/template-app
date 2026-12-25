@@ -904,7 +904,7 @@ const EXERCISE = {
      the skills that had too few get their turn, in the order of the learning path
    ============================================================================ */
 // The version of part 4 and TEMPLATE-COMPONENTS. An app takes it over with tools/upgrade_motor.mjs. Raise it when you change them.
-const SW_ENGINE_VERSION = 9;
+const SW_ENGINE_VERSION = 10;
 const LEVEL_UP = 2, LEVEL_DOWN = 2, MASTERED = 3, RETRY_AFTER = 3, MAX_RETRY = 2;
 // EXERCISE.retry = { max }: how often a wrong item comes back in the series (default 2).
 const retryMax = () => EXERCISE.retry?.max ?? MAX_RETRY;
@@ -2279,7 +2279,7 @@ function showScreen(id) {
   }
   measureOverflow();
 }
-function cleanUp() { while (cleanups.length) { try { cleanups.pop()(); } catch (e) { console.warn(e); } } keyChoice = null; swStopSpeaking(); }
+function cleanUp() { while (cleanups.length) { try { cleanups.pop()(); } catch (e) { console.warn(e); } } keyChoice = null; swStopSpeaking(); sw.item?.(null); }
 
 const swCanPrint = () => Boolean(EXERCISE.print && typeof EXERCISE.print.makeItems === 'function' && window.PDFLib);
 let swPrintState = null;
@@ -2562,6 +2562,7 @@ function showQuestion(item, hint = null, previous = hint ? state.previousRespons
   cleanUp();
   if (!state.explore && item?.skill) swOfferExplore(item.skill, item.level ?? skillModel(item.skill).level, 'vraag');
   state.current = item; state.awaiting = true;
+  sw.item?.(item.id); // Schoolwijs adds it to an error of the app
   const stage = $('stage'), panel = $('panel');
   swSetLayout(item.skill, item);
   swPhase(hint ? 'tip' : 'vraag');
@@ -2639,14 +2640,25 @@ function swIsText(what, x) {
   registerError(`${what} kreeg ${kind} in plaats van tekst. Maak er tekst van, bv. 'a=1 b=2': het overzicht van de leerkracht toont anders niets leesbaars.`);
   return false;
 }
+// The app cannot assess the answer: Schoolwijs gets the error, and the learner goes on. The question does not count, so another one
+// comes in its place. At the second chance the first mistake already counts, so then the question keeps its place.
+function swAssessFailed(item, error) {
+  if (window.reportError) window.reportError(error); else registerError(error?.message ?? error);
+  if (state.hintFor !== item.id && !state.explore) state.shown--;
+  state.hintFor = null;
+  $('panel').querySelectorAll('button, input').forEach((x) => { x.disabled = true; });
+  swLock($('stage'));
+  showFeedback({ title: 'Er ging iets mis', explanation: '<p>Dat ligt niet aan jou. Je kunt gewoon verder.</p>' }, false, []);
+  measureOverflow(false);
+}
 async function handleAnswer(item, response, el) {
   if (!state.awaiting || item !== state.current) return;
   state.awaiting = false; keyChoice = null; state.answers++; state.previousAnswer = response;
   swIsText('antwoord()', response);
   try { swIsText('juistAntwoord()', EXERCISE.correctAnswer(item)); } catch (e) { registerError(e.message); }
   const time = Math.round(performance.now() - state.shownAt);
-  const assessment = EXERCISE.assess(item, response);
-  const correct = assessment.correct ?? assessment.score === 1;
+  let assessment, correct;
+  try { assessment = EXERCISE.assess(item, response); correct = assessment.correct ?? assessment.score === 1; } catch (e) { return swAssessFailed(item, e); }
   const withHint = state.hintFor === item.id; // second chance, with hint
   state.hintFor = null;
   const exploring = Boolean(state.explore); // the teacher explores: nothing to Schoolwijs, the model stays
