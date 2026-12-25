@@ -418,6 +418,8 @@ Een onbekende optie, een map die niet bestaat of een map zonder `schoolwijs.json
 
 Met `--lees`, `--modus`, `--geluid-uit`, `--set` of `--layout` komen de schermafdrukken in een eigen map, zoals `.check-large/`, en blijft `screenshot.png` zoals hij was.
 
+De checker geeft de app de `theme.css` van Schoolwijs met de lettertypes, zoals de speler dat doet. Zo meet elke computer met dezelfde letters. Zonder internet zet je `SW_THEME=<map>` op een map met `theme.css` en `fonts/`. Voor de leesvoorkeur dyslexie gebruikt de checker een vrij lettertype met de breedte van Verdana, want Linux heeft Verdana niet (`tools/fonts/`).
+
 Met de omgevingsvariabele `SW_QUERY` komt een parameter bij elke meting, bv. `SW_QUERY=toeval=7` voor andere vragen. Met `SW_MODE=classroom` opent ook `browser_check.mjs` de app zoals op het digibord.
 
 De test gebruikt één Chrome en meet 4 schermen tegelijk. Kies een ander aantal met `SW_PARALLEL`, bv. `SW_PARALLEL=2`. Elk scherm wordt opnieuw geladen, met lege storage, op elk formaat apart: de motor kiest de letters als de vraag verschijnt.

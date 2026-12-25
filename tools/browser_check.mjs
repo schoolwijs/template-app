@@ -17,6 +17,7 @@
 // faster: the workers then wait for the main process of Chrome. Each worker has its own
 // browser context; before each measurement it loads the page again, after about:blank and with empty storage.
 // SW_QUERY goes with every page, for example 'lees=large&instelling.stroom=b'.
+// The app gets theme.css of Schoolwijs with its fonts, as in the player (theme.mjs). SW_THEME=<folder> gives another one.
 // SW_MODE=classroom (digibord) opens the app as Schoolwijs does on the classroom screen, and tests on that screen only.
 //
 // Per device and per ?scherm=start|voorbeeld|vraag|juist|feedback|uitleg (juist: after a correct answer, the short confirmation
@@ -39,6 +40,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { themeCss } from './theme.mjs';
 
 const CHROME = process.env.CHROME_BIN || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 // Extra parameters for every page, for example SW_QUERY='lees=large' (reading preference large) or 'geluid=uit'
@@ -296,6 +298,7 @@ class Chrome {
   constructor() { this.id = 0; this.pending = new Map(); this.sessions = new Map(); }
 
   async start() {
+    this.theme = Buffer.from(await themeCss()).toString('base64');
     this.profile = mkdtempSync(join(tmpdir(), 'swcdp-'));
     this.proc = spawn(CHROME, [
       '--headless=new', ...GPU, '--enable-unsafe-swiftshader', '--hide-scrollbars', '--no-first-run', '--no-default-browser-check',
@@ -359,6 +362,7 @@ class Page {
     this.session = (await c.send('Target.attachToTarget', { targetId, flatten: true })).sessionId;
     c.sessions.set(this.session, (m) => this.onEvent(m));
     await Promise.all(['Runtime.enable', 'Log.enable', 'Page.enable', 'DOMStorage.enable'].map((m) => this.send(m)));
+    await this.send('Fetch.enable', { patterns: [{ urlPattern: '*/_sdk/v1/theme.css' }] });
     if (MODE) await this.send('Page.addScriptToEvaluateOnNewDocument', { source: FAKE_SDK });
     await this.send('Emulation.setFocusEmulationEnabled', { enabled: true }).catch(() => {});
   }
@@ -380,6 +384,11 @@ class Page {
   send(method, params = {}, ms = 6000) { return this.c.send(method, params, this.session, ms); }
 
   onEvent(m) {
+    if (m.method === 'Fetch.requestPaused') {
+      this.send('Fetch.fulfillRequest', {
+        requestId: m.params.requestId, responseCode: 200, body: this.c.theme, responseHeaders: [{ name: 'Content-Type', value: 'text/css; charset=utf-8' }],
+      }).catch(() => {}); // the page is gone already
+    }
     if (m.method === 'Runtime.exceptionThrown') {
       const d = m.params.exceptionDetails;
       this.consoleErrors.push((d.exception?.description || d.text || 'exception').split('\n')[0].slice(0, 200));
