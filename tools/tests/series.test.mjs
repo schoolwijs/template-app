@@ -143,6 +143,27 @@ describe('a series in Chrome', { skip: HAS_CHROME ? false : `Chrome not found at
     });
   });
 
+  describe('the example (voorbeeld)', () => {
+    const examples = (steps) => steps.filter((s) => s.startsWith('example'));
+
+    test('comes at a new skill, and not at a higher level', async () => {
+      const r = await run(`await play(); return steps;`);
+      assert.equal(r[0], 'example vergelijken 1');
+      assert.deepEqual(examples(r), ['example vergelijken 1']);
+    });
+
+    test('of a higher level comes after a mistake at that level, before the next question', async () => {
+      const r = await run(`await play((item, n) => n === 4); return steps;`);
+      assert.deepEqual(examples(r), ['example vergelijken 1', 'example vergelijken 2']);
+      assert.equal(r[5], 'example vergelijken 2');
+    });
+
+    test('does not come again in the next series', async () => {
+      const r = await run(`await play(); await play(); return steps;`);
+      assert.deepEqual(examples(r), []);
+    });
+  });
+
   describe('the saved progress', () => {
     test('of a skill without a level does not count: the skill starts again at the first level', async () => {
       const r = await run(`saved.model = { vergelijken: { niveau: 2, reeks: 1, gezien: [1, 2] } }; const asked = await play(); return { n: asked.length, first: asked[0], done, level: saved.model.vergelijken.level };`);

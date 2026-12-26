@@ -882,10 +882,10 @@ const EXERCISE = {
 /* ============================================================================
    4. ENGINE. Do not change unless needed (send improvements to schoolwijs/template-app).
    Adaptive learning:
-   - learner model per skill {level, streak, wrongStreak, correct, wrong, mastered, explainedCorrect},
+   - learner model per skill {level, streak, wrongStreak, correct, wrong, mastered, seen, missed, explainedCorrect},
      saved through sw.storage ('model') across sessions (not in classroom mode)
    - 3× in a row correct (first attempt) → level up; 2× in a row wrong → level down
-   - new level → first a worked example
+   - new skill → first a worked example; a higher level → only after a mistake at that level
    - first attempt correct → short ✓ Juist!, and after 1 s it continues by itself (not in the classroom; EXERCISE.afterCorrect/verdict.read: the explanation,
      always ('read') or the first 2 times per skill and level ('first'))
    - first attempt wrong and the app has a hint → first the hint and a second chance, only then the explanation
@@ -1215,10 +1215,16 @@ function updateModel(item, correct, firstAttempt) {
     if (m.streak >= LEVEL_UP && m.level < N) { m.level++; m.streak = 0; message.push(`Sterk! Je gaat naar niveau ${m.level}.`); }
     else if (m.level === N && m.streak >= MASTERED && !m.mastered) { m.mastered = true; message.push(`Je beheerst ${EXERCISE.skillLabel?.(item.skill) ?? item.skill}!`); }
   } else {
-    m.wrong++; m.streak = 0; m.wrongStreak++;
+    m.wrong++; m.streak = 0; m.wrongStreak++; m.missed = [...new Set([...(m.missed ?? []), m.level])];
     if (m.wrongStreak >= LEVEL_DOWN && m.level > 1) { m.level--; m.wrongStreak = 0; message.push(`We oefenen even op niveau ${m.level}.`); }
   }
   return message;
+}
+// A worked example (voorbeeld) comes at a new skill (vaardigheid), and later only at a level where the learner made a mistake.
+// So a learner who can do it already does not have to read it. seen: the levels with an example, missed: the levels with a mistake.
+function swNeedsExample(skill) {
+  const m = skillModel(skill);
+  return !m.seen.includes(m.level) && (!m.seen.length || Boolean(m.missed?.includes(m.level))) && Boolean(EXERCISE.example?.(skill, m.level, settings()));
 }
 function chosenSkills() {
   const s = settings().skills;
@@ -2502,8 +2508,8 @@ function nextStep() {
       // the chosen skill, or another chosen skill when everything of that one was asked
       const first = chooseSkill();
       const skill = [first, ...chosenSkills().filter((s) => s !== first)].find((s) => (item = swNewItem(s)));
-      const m = skill && skillModel(skill);
-      if (m && !m.seen.includes(m.level) && EXERCISE.example?.(skill, m.level, settings())) {
+      if (skill && swNeedsExample(skill)) {
+        const m = skillModel(skill);
         m.seen.push(m.level);
         return showExample(skill, m.level);
       }
