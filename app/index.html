@@ -1218,19 +1218,23 @@ async function save() {
   await saveModel();
   try { await sw.storage.set('repeat', [...new Set(state.wrongIds)].slice(-20)); } catch (e) { console.warn('storage', e); }
 }
+// The message of the next answer, if it is correct and gives mastery (beheersing) of the skill (vaardigheid).
+function swMasteryMessages(skill) {
+  const m = skillModel(skill);
+  return m.level === N && m.streak + 1 >= MASTERED && !m.mastered ? [`Je beheerst ${EXERCISE.skillLabel?.(skill) ?? skill}!`] : [];
+}
 function updateModel(item, correct, firstAttempt) {
-  const m = skillModel(item.skill);
-  const message = [];
-  if (!firstAttempt) return message; // retries do not steer the level
+  if (!firstAttempt) return []; // retries do not steer the level
+  const m = skillModel(item.skill), messages = correct ? swMasteryMessages(item.skill) : [];
   if (correct) {
     m.correct++; m.streak++; m.wrongStreak = 0;
     if (m.streak >= LEVEL_UP && m.level < N) { m.level++; m.streak = 0; }
-    else if (m.level === N && m.streak >= MASTERED && !m.mastered) { m.mastered = true; message.push(`Je beheerst ${EXERCISE.skillLabel?.(item.skill) ?? item.skill}!`); }
+    if (messages.length) m.mastered = true;
   } else {
     m.wrong++; m.streak = 0; m.wrongStreak++; m.missed = [...new Set([...(m.missed ?? []), swLevelOf(item)])];
     if (m.wrongStreak >= LEVEL_DOWN && m.level > 1) { m.level--; m.wrongStreak = 0; }
   }
-  return message;
+  return messages;
 }
 // A worked example (voorbeeld) comes before the first question of a new skill (vaardigheid), and later only before a question of a level
 // where the learner made a mistake. So a learner who can do it already does not have to read it. seen: the levels with an example,
@@ -2599,11 +2603,6 @@ function swHintBox(hint, reserve = false, into = null) {
   if (anchor) anchor.after(t); else panel.prepend(t);
 }
 
-// The message that the model would give for a first correct answer (mastery): the feedback shows it under its text.
-function swPredictMessages(item) {
-  const m = skillModel(item.skill), backup = structuredClone(m);
-  try { return updateModel(item, true, true); } finally { for (const k of Object.keys(m)) delete m[k]; Object.assign(m, backup); }
-}
 // The stage (beeld) keeps its place and size during one question: vraag, juist, tip (the second chance, tweede kans) and feedback.
 // The engine decides this once, when the question shows:
 // - The split between the stage and the panel (paneel), in data-panel: 'wide' if the panel holds controls or an element with
@@ -2631,15 +2630,14 @@ function swReserveSpace(item, hint) {
   // hint is in the slot, in the same grid cell as the copies of the feedback, so the slot is as high as the heaviest of them. The CSS
   // shows this copy instead of the one under the question. The second chance has the real hint here: the slot keeps the space.
   if (hint || tip) swHintBox(hint || tip, true, slot);
-  // The second chance keeps the message that was predicted when the question showed. The first mistake changed the model, but the
-  // space stays that of the question.
-  const kept = hint && state.reserveMessages?.item === item ? state.reserveMessages : null;
-  const predicted = state.reserveMessages = kept ?? { item, right: null };
+  // The second chance keeps the message from when the question showed. The first mistake changed the model, but the space stays that of
+  // the question.
+  if (!hint || state.reserved?.item !== item) state.reserved = { item, messages: swMasteryMessages(item.skill) };
   slot.append(swFeedbackBox(assessment, false, [], false, true));
   // A correct answer with an explanation (EXERCISE.afterCorrect, verdict.read, or the classroom) can be heavier than the feedback for a mistake.
   try {
     const right = EXERCISE.assess(item, EXERCISE.correctAnswer(item)), l = right.read ?? EXERCISE.afterCorrect;
-    if (classroom || l === true || l === 'read' || (l === 'first' && (skillModel(item.skill).explainedCorrect?.[swLevelOf(item)] ?? 0) < SW_FIRST)) slot.append(swFeedbackBox(right, true, predicted.right ??= swPredictMessages(item), false, true));
+    if (classroom || l === true || l === 'read' || (l === 'first' && (skillModel(item.skill).explainedCorrect?.[swLevelOf(item)] ?? 0) < SW_FIRST)) slot.append(swFeedbackBox(right, true, state.reserved.messages, false, true));
   } catch { /* the answer itself reports an error of the app */ }
   panel.append(slot);
 }
