@@ -763,10 +763,15 @@ const EXERCISE = {
   // The header: the progress in words.
   header: { progress: (num, count) => `${num} van ${count}` },
   startPicture: () => cardSvg(7, 12),
-  // Worked example for new material. Also show HOW the controls work.
+  // Worked example for new material. Also show HOW the controls work. A higher level has its own example, or none (null) when it asks
+  // nothing new.
   example(skill, level) {
+    const compare = (a, b, steps) => ({ stage: cardSvg(a, b, Math.max(a, b)), html: `<div class="example"><strong>Zo vergelijk je: ${a} of ${b}?</strong><ol>${steps.map((step) => `<li>${step}</li>`).join('')}</ol></div>` });
+    if (skill === 'vergelijken' && level === 2) return compare(56, 52, ['De tientallen zijn gelijk: 5 T en 5 T. Kijk dan naar de eenheden.', '6 E is meer dan 2 E, dus <strong>56 is groter</strong>.']);
+    if (skill === 'vergelijken' && level === 3) return compare(98, 100, ['Tel eerst de cijfers: 98 heeft er 2 en 100 heeft er 3.', 'Een getal met meer cijfers is groter, dus <strong>100 is groter</strong>.']);
+    if (level > 1) return null;
     const ex = {
-      vergelijken: { stage: cardSvg(48, 84, 84), html: `<div class="example"><strong>Zo vergelijk je: 48 of 84?</strong><ol><li>Kijk eerst naar het hoogste rangcijfer: 4 T en 8 T.</li><li>8 T is meer dan 4 T, dus <strong>84 is groter</strong>. Tik dan op 84.</li></ol></div>` },
+      vergelijken: compare(48, 84, ['Kijk eerst naar het hoogste rangcijfer: 4 T en 8 T.', '8 T is meer dan 4 T, dus <strong>84 is groter</strong>. Tik dan op 84.']),
       ordenen: { stage: '<svg viewBox="0 0 240 80"><g class="dm-text" font-size="28" text-anchor="middle"><text x="40" y="50">12</text><text x="120" y="50">35</text><text x="200" y="50">71</text></g><path class="dm-arrow" d="M60 62 h40 M140 62 h40" stroke-width="4"/></svg>', html: '<div class="example"><strong>Zo orden je: van klein naar groot</strong><ol><li>Zoek het kleinste getal en sleep het naar het eerste vak.</li><li>Zoek dan het kleinste van wat overblijft, enzovoort.</li></ol></div>' },
       koppelen: { stage: '<svg viewBox="0 0 240 90"><g class="dm-text" font-size="22"><text x="20" y="35">7</text><text x="20" y="75">3</text><text x="150" y="35">drie</text><text x="150" y="75">zeven</text></g><path class="dm-arrow" d="M45 28 L140 70 M45 68 L140 30" stroke-width="4"/></svg>', html: '<div class="example"><strong>Zo verbind je</strong><ol><li>Tik op een getal links, dan op het woord rechts. Er komt een lijn.</li><li>Fout verbonden? Tik er nog eens op en kies opnieuw.</li></ol></div>' },
       sorteren: { stage: '<svg viewBox="0 0 240 90"><g class="dm-text" font-size="22" text-anchor="middle"><text x="60" y="30">even</text><text x="180" y="30">oneven</text><text x="60" y="70">14</text><text x="180" y="70">7</text></g></svg>', html: '<div class="example"><strong>Zo sorteer je: even of oneven?</strong><ol><li>Kijk alleen naar het <strong>laatste cijfer</strong>: 14 eindigt op 4, dat is even.</li><li>Sleep de kaart naar de bak (of tik de kaart en dan de bak).</li></ol></div>' },

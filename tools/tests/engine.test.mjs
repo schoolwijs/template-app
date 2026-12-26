@@ -43,6 +43,12 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
     assert.ok(r >= 2, `the highest level was ${r}`);
   });
 
+  test('the demo never shows the same example (voorbeeld) at two levels (niveaus)', async () => {
+    const r = await inEngine(`return EXERCISE.skills.map((skill) => [1, 2, 3].map((level) => EXERCISE.example(skill, level)?.html).filter(Boolean));`);
+    for (const texts of r) assert.equal(new Set(texts).size, texts.length, texts[0]);
+    assert.ok(r.some((texts) => texts.length > 1), 'one skill (vaardigheid) shows an example at a higher level');
+  });
+
   describe('the end screen', () => {
     test('shows the level (niveau) of each skill (vaardigheid) as dots, and says it to a screen reader', async () => {
       const r = await inEngine(`Object.assign(skillModel('vergelijken'), { level: 2 }); Object.assign(skillModel('ordenen'), { level: 3, mastered: true });
