@@ -180,6 +180,14 @@ describe('a series in Chrome', { skip: HAS_CHROME ? false : `Chrome not found at
     });
   });
 
+  describe('a teacher (leerkracht) who tries the app in preview', () => {
+    test('goes on in the next series: no example again, and the level stays', async () => {
+      const r = await run(`await play(); const asked = await play(); return { asked, steps };`, {}, { mode: 'preview' });
+      assert.deepEqual(r.steps, r.asked);
+      assert.equal(levels(r.asked)[0], 3);
+    });
+  });
+
   describe('the saved progress', () => {
     test('of a skill without a level does not count: the skill starts again at the first level', async () => {
       const r = await run(`saved.model = { vergelijken: { niveau: 2, reeks: 1, gezien: [1, 2] } }; const asked = await play(); return { n: asked.length, first: asked[0], done, level: saved.model.vergelijken.level };`);
