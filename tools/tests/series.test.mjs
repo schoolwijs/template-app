@@ -165,6 +165,19 @@ describe('a series in Chrome', { skip: HAS_CHROME ? false : `Chrome not found at
       assert.deepEqual(examples(r), []);
     });
 
+    test('comes before a question from the previous session that went wrong at that level', async () => {
+      const r = await run(`saved.model = { vergelijken: ${JSON.stringify(skillModel({ level: 2, seen: [1], missed: [2] }))} }; saved.repeat = ['v2-3-7'];
+        await play(); return steps;`);
+      assert.deepEqual(r.slice(0, 2), ['example vergelijken 2', 'v2-3-7']);
+      assert.equal(examples(r).length, 1);
+    });
+
+    test('comes at the first level (startNiveau) that the teacher (leerkracht) chose', async () => {
+      const r = await run(`await play(); return steps;`, { startNiveau: 2 });
+      assert.equal(r[0], 'example vergelijken 2');
+      assert.match(r[1], /^v2-/);
+    });
+
     test('does not come again in the next series', async () => {
       const r = await run(`await play(); await play(); return steps;`);
       assert.deepEqual(examples(r), []);
@@ -202,6 +215,11 @@ describe('a series in Chrome', { skip: HAS_CHROME ? false : `Chrome not found at
       assert.match(r.first, /^v1-/);
       assert.deepEqual(r.done, { score: 10, max: 10 });
       assert.ok(Number.isInteger(r.level), `the level in the storage is ${r.level}`);
+    });
+
+    test('of the classroom (digibord) stays empty', async () => {
+      const r = await run(`await startSeries(); nextStep(); await handleAnswer(state.current, EXERCISE.correctAnswer(state.current)); return { answers: state.answers, saved };`, {}, { mode: 'classroom' });
+      assert.deepEqual(r, { answers: 1, saved: {} });
     });
 
     test('of another skill stays', async () => {

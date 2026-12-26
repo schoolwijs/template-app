@@ -1232,11 +1232,12 @@ function updateModel(item, correct, firstAttempt) {
   }
   return message;
 }
-// A worked example (voorbeeld) comes at a new skill (vaardigheid), and later only at a level where the learner made a mistake.
-// So a learner who can do it already does not have to read it. seen: the levels with an example, missed: the levels with a mistake.
-function swNeedsExample(skill) {
-  const m = skillModel(skill);
-  return !m.seen.includes(m.level) && (!m.seen.length || Boolean(m.missed?.includes(m.level))) && Boolean(EXERCISE.example?.(skill, m.level, settings()));
+// A worked example (voorbeeld) comes before the first question of a new skill (vaardigheid), and later only before a question of a level
+// where the learner made a mistake. So a learner who can do it already does not have to read it. seen: the levels with an example,
+// missed: the levels with a mistake.
+function swNeedsExample(item) {
+  const { seen, missed = [] } = skillModel(item.skill), level = swLevelOf(item);
+  return !seen.includes(level) && (!seen.length || missed.includes(level)) && Boolean(EXERCISE.example?.(item.skill, level, settings()));
 }
 function chosenSkills() {
   const s = settings().skills;
@@ -2259,7 +2260,7 @@ async function swBuildWorksheetPdf(PDFLib, { title, subtitle = '', presetId = '2
 /* <<< PRINT-PDF */
 
 // ---------- Series ----------
-const state = { step: 0, shown: 0, retry: [], asked: new Map(), attempts: new Map(), firstTryCorrect: 0, points: 0, correctStreak: 0, wrongIds: [], history: [], exampleSkill: null, current: null, shownAt: 0, awaiting: false, choice: null, repeat: [], hintFor: null, hint: null, phase: null, answers: 0 };
+const state = { step: 0, shown: 0, retry: [], asked: new Map(), attempts: new Map(), firstTryCorrect: 0, points: 0, correctStreak: 0, wrongIds: [], history: [], afterExample: null, current: null, shownAt: 0, awaiting: false, choice: null, repeat: [], hintFor: null, hint: null, phase: null, answers: 0 };
 // Stream (stroom) and finality (finaliteit): the settings 'stroom' ('a' or 'b') and 'finaliteit' ('doorstroom', 'dubbel' or 'arbeidsmarkt') have
 // the option 'klas' ("Zoals de klas") in the manifest, as the first option and as the default. The engine turns that value into the value of the
 // class (sw.context.class), as llms.txt advises. The app never sees 'klas'. Without a value in the class (a guest, standalone, a mixed group, a
@@ -2476,7 +2477,7 @@ function showStart() {
 async function startSeries() {
   model = await loadModel();
   state.repeat = persist ? ((await sw.storage.get('repeat').catch(() => null)) ?? []).slice(-3) : [];
-  Object.assign(state, { step: 0, shown: 0, retry: [], asked: new Map(), attempts: new Map(), firstTryCorrect: 0, points: 0, correctStreak: 0, wrongIds: [], history: [], exampleSkill: null });
+  Object.assign(state, { step: 0, shown: 0, retry: [], asked: new Map(), attempts: new Map(), firstTryCorrect: 0, points: 0, correctStreak: 0, wrongIds: [], history: [], afterExample: null });
   if (SHOT && SHOT !== 'voorbeeld') for (const s of EXERCISE.skills) for (let n = 1; n <= N; n++) skillModel(s).seen.push(n); // test modes: no examples
   if (SHOT && SHOT_LEVEL) for (const s of EXERCISE.skills) skillModel(s).level = Math.min(N, SHOT_LEVEL);
   showScreen('practice');
@@ -2503,36 +2504,32 @@ function swOldestItem() {
   if (item) state.retry = state.retry.filter((t) => t.item.id !== item.id);
   return item;
 }
-// Choose what comes now: a retry that is due, a repetition from the previous session, a new item, or else the oldest item again.
+// Choose the question that comes now: a retry that is due, a repetition from the previous session, a new item, or else the oldest item again.
+function swNextItem() {
+  const dueIndex = state.retry.findIndex((t) => t.dueAt <= state.step);
+  if (dueIndex >= 0) return state.retry.splice(dueIndex, 1)[0].item;
+  const id = SHOT && SHOT_ITEM && state.shown === 0 ? SHOT_ITEM : state.repeat.shift();
+  const repeated = (id && EXERCISE.itemFromId(id)) || null;
+  if (SHOT && SHOT_ITEM && state.shown === 0 && !repeated) registerError(`itemFromId gaf niets voor ${SHOT_ITEM}`);
+  if (repeated && !state.asked.has(swKey(repeated))) return repeated;
+  // the chosen skill, or another chosen skill when everything of that one was asked
+  const first = chooseSkill();
+  for (const skill of [first, ...chosenSkills().filter((s) => s !== first)]) { const item = swNewItem(skill); if (item) return item; }
+  return swOldestItem();
+}
 function nextStep() {
   cleanUp();
   if (state.explore) return swExplore({ ...state.explore, screen: 'vraag', fresh: true }); // explore (verkennen): a new question
   if (state.shown >= questionCount()) return finish();
-  const dueIndex = state.retry.findIndex((t) => t.dueAt <= state.step);
-  let item = null;
-  if (dueIndex >= 0) item = state.retry.splice(dueIndex, 1)[0].item;
-  else {
-    // After an example (voorbeeld), the question is about the same skill: the choice of a skill is partly random.
-    const exampleSkill = state.exampleSkill;
-    state.exampleSkill = null;
-    const id = SHOT && SHOT_ITEM && state.shown === 0 ? SHOT_ITEM : exampleSkill ? null : state.repeat.shift();
-    item = (id && EXERCISE.itemFromId(id)) || null;
-    if (SHOT && SHOT_ITEM && state.shown === 0 && !item) registerError(`itemFromId gaf niets voor ${SHOT_ITEM}`);
-    if (item && state.asked.has(swKey(item))) item = null;
-    if (!item) {
-      // the chosen skill, or another chosen skill when everything of that one was asked
-      const first = exampleSkill ?? chooseSkill();
-      const skill = [first, ...chosenSkills().filter((s) => s !== first)].find((s) => (item = swNewItem(s)));
-      if (skill && swNeedsExample(skill)) {
-        const m = skillModel(skill);
-        m.seen.push(m.level); state.exampleSkill = skill;
-        saveModel(); // a learner who stops at the example does not get it again
-        return showExample(skill, m.level);
-      }
-      item ??= swOldestItem();
-    }
-  }
+  const item = state.afterExample ?? swNextItem();
+  state.afterExample = null;
   if (!item) return finish();
+  if (swNeedsExample(item)) {
+    const level = swLevelOf(item);
+    skillModel(item.skill).seen.push(level); state.afterExample = item;
+    saveModel(); // a learner who stops at the example does not get it again
+    return showExample(item.skill, level);
+  }
   state.asked.delete(swKey(item)); state.asked.set(swKey(item), item); // the Map keeps the order: the oldest first
   state.shown++;
   showQuestion(item);
