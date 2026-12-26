@@ -341,7 +341,7 @@ function checkDynamic(app, m, r, options, variant = null, first = true) {
   }
   if (!auto || !Object.keys(auto).length) r.error('autoplay: de reeks liep niet tot het einde (data-sw-autoplay ontbreekt)');
   else {
-    if (auto.complete !== 1) r.error(`autoplay: evidence.complete werd ${text(auto.complete)} keer opgeroepen (moet 1 zijn)`);
+    if (auto.complete !== 1) r.error(`autoplay: sw.complete werd ${text(auto.complete)} keer opgeroepen (moet 1 zijn)`);
     // An engine without a version does not give `questions`, and the classroom screen (digibord) gives no score.
     if (!options.mode && auto.questions !== undefined && (auto.score !== auto.correct || auto.max !== auto.questions)) {
       r.error(`autoplay: de score is ${text(auto.score)} van ${text(auto.max)}, maar ${text(auto.correct)} van de ${text(auto.questions)} vragen waren juist zonder tip`);

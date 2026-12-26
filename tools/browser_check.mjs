@@ -68,15 +68,15 @@ const FAKE_SDK = `(() => {
   const sw = {
     context: {
       protocol: 1, app: { id: 'check', version: '0', title: document.title }, mode: ${JSON.stringify(MODE)},
-      variant: new URLSearchParams(location.search).get('variant'), locale: 'nl-BE', learner: null, assignment: null, class: null, subject: null,
+      variant: new URLSearchParams(location.search).get('variant'), locale: 'nl-BE', learner: null, assignment: null, request: null, class: null, subject: null,
       settings: {}, preferences: { sound: true, reducedMotion: false, reading: 'default', readAloud: false },
     },
     ready: () => report('ready'), progress: (d, t) => report('progress', { d, t }), exit: () => report('exit'),
-    choose: async () => null, on: () => () => {},
+    on: () => () => {},
+    complete: async (c) => { report('complete', c); return { reward: empty, summary: { answered: n, correct, score: c?.score ?? null, max: c?.max ?? null, xp: 0 } }; },
     evidence: {
       answer: async (a) => { n++; if (a.correct || a.score === 1) correct++; report('answer', a); return { reward: empty }; },
       milestone: async (id) => { report('milestone', id); return { reward: empty, first: true }; },
-      complete: async (c) => { report('complete', c); return { reward: empty, summary: { answered: n, correct, score: c?.score ?? null, max: c?.max ?? null, xp: 0 } }; },
     },
     storage: { get: async (k) => memory.get(k) ?? null, set: async (k, v) => void memory.set(k, v), remove: async (k) => void memory.delete(k), keys: async () => [...memory.keys()] },
     print: { pdf: async () => report('print.pdf') },

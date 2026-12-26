@@ -21,8 +21,9 @@ export const context = (changes = {}) => ({
   settings: {}, preferences: { sound: false, reducedMotion: true, reading: 'default', readAloud: false }, ...changes,
 });
 
-const fakeSchoolwijs = (ctx) => `<script>window.Schoolwijs = { connect: async () => ({ context: ${JSON.stringify(ctx)}, ready() {}, progress() {}, exit() {}, choose: async () => null, on: () => () => {},
-  evidence: { answer: async () => ({ reward: {} }), milestone: async () => ({ reward: {}, first: true }), complete: async () => ({ reward: {}, summary: {} }) },
+const fakeSchoolwijs = (ctx) => `<script>window.Schoolwijs = { connect: async () => ({ context: ${JSON.stringify(ctx)}, ready() {}, progress() {}, exit() {}, on: () => () => {},
+  complete: async () => ({ reward: {}, summary: {} }),
+  evidence: { answer: async () => ({ reward: {} }), milestone: async () => ({ reward: {}, first: true }) },
   storage: { get: async () => null, set: async () => {}, remove: async () => {}, keys: async () => [] } }) };</script>`;
 
 /**
