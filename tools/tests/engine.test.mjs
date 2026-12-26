@@ -17,6 +17,26 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
     });
   });
 
+  describe('the level (niveau) during a series', () => {
+    test('is not in the header: only the skill (vaardigheid)', async () => {
+      const r = await inEngine(`return { text: $('levelPill').textContent, title: $('levelPill').title, hidden: $('levelPill').hidden };`, { query: 'scherm=vraag&vaardigheid=vergelijken&niveau=2' });
+      assert.deepEqual(r, { text: 'VergelijkenVergelijken', title: 'Vergelijken', hidden: false });
+    });
+
+    test('goes up and down without a message', async () => {
+      const r = await inEngine(`const item = state.current, m = skillModel(item.skill); m.level = 1;
+        const up = [1, 2, 3].flatMap(() => updateModel(item, true, true)), high = m.level;
+        const down = [1, 2].flatMap(() => updateModel(item, false, true));
+        return { up, high, down, low: m.level };`);
+      assert.deepEqual(r, { up: [], high: 2, down: [], low: 1 });
+    });
+
+    test('gives a message when the learner (leerling) masters the skill', async () => {
+      const r = await inEngine(`const item = state.current; skillModel(item.skill).level = 3; return [1, 2, 3].map(() => updateModel(item, true, true));`);
+      assert.deepEqual(r, [[], [], ['Je beheerst Vergelijken!']]);
+    });
+  });
+
   describe('the reserved space', () => {
     test('stays the same at the second chance, also when the first mistake takes the message of mastery (beheersing) away', async () => {
       const r = await inEngine(`EXERCISE.afterCorrect = true;

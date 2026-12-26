@@ -757,8 +757,8 @@ const EXERCISE = {
   // Layout (README.md): 'naast' (default), 'gestapeld', 'podium' or 'eigen'. Here per skill: ordenen is gestapeld
   // (the stage wide, the cards below it), the rest podium (the stage as a scene with a floating card).
   layout: (skill) => (skill === 'ordenen' ? 'gestapeld' : 'podium'),
-  // The header: the level as stars (a screen reader says "niveau 2 van 3").
-  header: { level: (n, max) => '★'.repeat(n) + '☆'.repeat(max - n) },
+  // The header: the progress in words.
+  header: { progress: (num, count) => `${num} van ${count}` },
   startPicture: () => cardSvg(7, 12),
   // Worked example for new material. Also show HOW the controls work.
   example(skill, level) {
@@ -884,7 +884,7 @@ const EXERCISE = {
    Adaptive learning:
    - learner model per skill {level, streak, wrongStreak, correct, wrong, mastered, seen, missed, explainedCorrect},
      saved through sw.storage ('model') across sessions (not in classroom mode)
-   - 3× in a row correct (first attempt) → level up; 2× in a row wrong → level down
+   - 3× in a row correct (first attempt) → level up; 2× in a row wrong → level down; the learner sees the level only on the end screen
    - new skill → first a worked example; a higher level → only after a mistake at that level
    - first attempt correct → short ✓ Juist!, and after 1 s it continues by itself (not in the classroom; EXERCISE.afterCorrect/verdict.read: the explanation,
      always ('read') or the first 2 times per skill and level ('first'))
@@ -1218,11 +1218,11 @@ function updateModel(item, correct, firstAttempt) {
   if (!firstAttempt) return message; // retries do not steer the level
   if (correct) {
     m.correct++; m.streak++; m.wrongStreak = 0;
-    if (m.streak >= LEVEL_UP && m.level < N) { m.level++; m.streak = 0; message.push(`Sterk! Je gaat naar niveau ${m.level}.`); }
+    if (m.streak >= LEVEL_UP && m.level < N) { m.level++; m.streak = 0; }
     else if (m.level === N && m.streak >= MASTERED && !m.mastered) { m.mastered = true; message.push(`Je beheerst ${EXERCISE.skillLabel?.(item.skill) ?? item.skill}!`); }
   } else {
     m.wrong++; m.streak = 0; m.wrongStreak++; m.missed = [...new Set([...(m.missed ?? []), m.level])];
-    if (m.wrongStreak >= LEVEL_DOWN && m.level > 1) { m.level--; m.wrongStreak = 0; message.push(`We oefenen even op niveau ${m.level}.`); }
+    if (m.wrongStreak >= LEVEL_DOWN && m.level > 1) { m.level--; m.wrongStreak = 0; }
   }
   return message;
 }
@@ -2538,7 +2538,7 @@ function showExample(skill, level) {
   swSetLayout(skill);
   swPhase('voorbeeld');
   $('practice').dataset.panel = 'wide'; // the example has its own split: the text needs room
-  setPills(skill, level);
+  setPills(skill);
   $('stage').classList.remove('is-locked');
   $('stage').innerHTML = v.stage ?? '';
   const p = $('panel'); p.innerHTML = v.html;
@@ -2549,21 +2549,19 @@ function showExample(skill, level) {
   measureOverflow();
 }
 
-// The header: skill · level and the progress ("3 / 10"). A screen reader says "Vraag 3 van 10" and "niveau 2 van 3".
-// EXERCISE.header = { title, skill, level, progress } hides a part (false) or shows it differently (a function
-// that gives text: level(level, levels, skill), progress(num, count)).
-const SW_HEADER = { title: true, skill: true, level: true, progress: true, ...(EXERCISE.header ?? {}) };
+// The header: the skill (vaardigheid) and the progress ("3 / 10"). A screen reader says "Vraag 3 van 10".
+// EXERCISE.header = { title, skill, progress } hides a part (false). progress can also be a function that gives another text:
+// progress(num, count). The level (niveau) is not in the header: each skill has its own, so it would jump up and down.
+const SW_HEADER = { title: true, skill: true, progress: true, ...(EXERCISE.header ?? {}) };
 function swSetPill(el, visible, full) {
   const a = document.createElement('span'); a.setAttribute('aria-hidden', 'true'); a.textContent = visible;
   const b = document.createElement('span'); b.className = 'sr-only'; b.textContent = full;
   el.replaceChildren(a, b); el.title = full;
 }
-function setPills(skill, level) {
+function setPills(skill) {
   const label = SW_HEADER.skill === false ? '' : (EXERCISE.skillLabel?.(skill) ?? '');
-  const withLevel = N > 1 && SW_HEADER.level !== false;
-  const visible = [label, withLevel ? (typeof SW_HEADER.level === 'function' ? SW_HEADER.level(level, N, skill) : `niveau ${level}`) : ''].filter(Boolean).join(' · ');
-  $('levelPill').hidden = N <= 1 || !visible;
-  swSetPill($('levelPill'), visible, [label, withLevel ? `niveau ${level} van ${N}` : ''].filter(Boolean).join(', '));
+  $('levelPill').hidden = N <= 1 || !label;
+  swSetPill($('levelPill'), label, label);
   const num = Math.min(state.shown, questionCount());
   $('progress').hidden = SW_HEADER.progress === false;
   swSetPill($('progress'), typeof SW_HEADER.progress === 'function' ? SW_HEADER.progress(num, questionCount()) : `${num} / ${questionCount()}`, `Vraag ${num} van ${questionCount()}`);
@@ -2579,7 +2577,7 @@ function showQuestion(item, hint = null, previous = hint ? state.previousRespons
   swPhase(hint ? 'tip' : 'vraag');
   stage.classList.remove('is-locked');
   stage.replaceChildren(); panel.replaceChildren();
-  setPills(item.skill, item.level ?? skillModel(item.skill).level);
+  setPills(item.skill);
   EXERCISE.show(item, { stage, panel, ui, answer: (r, el) => handleAnswer(item, r, el), settings: settings(), classroom, cleanup: (f) => cleanups.push(f), hint, previous, shot: SHOT, calm: swCalm() });
   if (hint) swHintBox(hint);
   swReserveSpace(item, hint);
@@ -2598,10 +2596,10 @@ function swHintBox(hint, reserve = false, into = null) {
   if (anchor) anchor.after(t); else panel.prepend(t);
 }
 
-// The messages that the model would give for a first answer (a new level, mastery): the feedback shows them under its text.
-function swPredictMessages(item, correct) {
+// The message that the model would give for a first correct answer (mastery): the feedback shows it under its text.
+function swPredictMessages(item) {
   const m = skillModel(item.skill), backup = structuredClone(m);
-  try { return updateModel(item, correct, true); } finally { for (const k of Object.keys(m)) delete m[k]; Object.assign(m, backup); }
+  try { return updateModel(item, true, true); } finally { for (const k of Object.keys(m)) delete m[k]; Object.assign(m, backup); }
 }
 // The stage (beeld) keeps its place and size during one question: vraag, juist, tip (the second chance, tweede kans) and feedback.
 // The engine decides this once, when the question shows:
@@ -2630,15 +2628,15 @@ function swReserveSpace(item, hint) {
   // hint is in the slot, in the same grid cell as the copies of the feedback, so the slot is as high as the heaviest of them. The CSS
   // shows this copy instead of the one under the question. The second chance has the real hint here: the slot keeps the space.
   if (hint || tip) swHintBox(hint || tip, true, slot);
-  // The second chance keeps the messages that were predicted when the question showed. The first mistake changed the model, but the
+  // The second chance keeps the message that was predicted when the question showed. The first mistake changed the model, but the
   // space stays that of the question.
   const kept = hint && state.reserveMessages?.item === item ? state.reserveMessages : null;
-  const predicted = state.reserveMessages = kept ?? { item, wrong: hint || tip || state.explore ? [] : swPredictMessages(item, false), right: null };
-  slot.append(swFeedbackBox(assessment, false, predicted.wrong, false, true));
+  const predicted = state.reserveMessages = kept ?? { item, right: null };
+  slot.append(swFeedbackBox(assessment, false, [], false, true));
   // A correct answer with an explanation (EXERCISE.afterCorrect, verdict.read, or the classroom) can be heavier than the feedback for a mistake.
   try {
     const right = EXERCISE.assess(item, EXERCISE.correctAnswer(item)), l = right.read ?? EXERCISE.afterCorrect;
-    if (classroom || l === true || l === 'read' || (l === 'first' && (skillModel(item.skill).explainedCorrect?.[item.level ?? skillModel(item.skill).level] ?? 0) < SW_FIRST)) slot.append(swFeedbackBox(right, true, predicted.right ??= swPredictMessages(item, true), false, true));
+    if (classroom || l === true || l === 'read' || (l === 'first' && (skillModel(item.skill).explainedCorrect?.[item.level ?? skillModel(item.skill).level] ?? 0) < SW_FIRST)) slot.append(swFeedbackBox(right, true, predicted.right ??= swPredictMessages(item), false, true));
   } catch { /* the answer itself reports an error of the app */ }
   panel.append(slot);
 }
@@ -2762,7 +2760,7 @@ function swFocusControl() {
 
 // Correct at the first attempt: after ms, the engine goes to the next question by itself. A click, tap or key continues at once,
 // and does nothing else (it does not reach the next question). In the test modes, it does not wait: the confirmation stays.
-const SW_WAIT_CORRECT = 1000, SW_WAIT_MESSAGE = 2200; // ms; with a message (a new level) a bit longer, to read
+const SW_WAIT_CORRECT = 1000, SW_WAIT_MESSAGE = 2200; // ms; with a message (mastery) a bit longer, to read
 function swAdvance(ms) {
   let finished = false, down = false, t = 0, t2 = 0;
   // an invisible layer over everything: otherwise a click on a locked button arrives nowhere
@@ -2790,7 +2788,7 @@ function swFeedbackBox(assessment, correct, messages, short, reserve = false) {
   f.append(b); // right under the text of the feedback, not far away at the bottom right
   return f;
 }
-// short: correct at the first attempt, and the engine continues by itself: only the title ("Juist!") and a new level, without button.
+// short: correct at the first attempt, and the engine continues by itself: only the title ("Juist!") and the message of mastery, without button.
 // The feedback comes in .feedback-slot, over the invisible copy that keeps the space of the question.
 function showFeedback(assessment, correct, messages, short = false) {
   swPhase(short ? 'juist' : 'feedback');
