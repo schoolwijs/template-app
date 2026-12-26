@@ -17,31 +17,65 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
     });
   });
 
-  describe('the quick start', () => {
-    test('explains itself at the first level up of a skill, and not again', async () => {
-      const r = await inEngine(`const item = state.current; return [updateModel(item, true, true), updateModel(item, true, true)];`);
-      assert.deepEqual(r, [
-        ['Je kan dit al! Naar niveau 2.'],
-        ['Sterk! Je gaat naar niveau 3.'],
-      ]);
+  describe('the level (niveau) during a series', () => {
+    test('is not in the header: only the skill (vaardigheid)', async () => {
+      const r = await inEngine(`return { text: $('levelPill').textContent, title: $('levelPill').title, hidden: $('levelPill').hidden };`, { query: 'scherm=vraag&vaardigheid=vergelijken&niveau=2' });
+      assert.deepEqual(r, { text: 'Vergelijken', title: 'Vergelijken', hidden: false });
     });
 
-    test('says nothing extra when a level up comes after two correct answers in a row', async () => {
-      const r = await inEngine(`const item = state.current; updateModel(item, false, true); return [updateModel(item, true, true), updateModel(item, true, true)];`);
-      assert.deepEqual(r, [[], ['Sterk! Je gaat naar niveau 2.']]);
+    test('goes up and down without a message', async () => {
+      const r = await inEngine(`const item = state.current, m = skillModel(item.skill); m.level = 1;
+        const up = [1, 2, 3].flatMap(() => updateModel(item, true, true)), high = m.level;
+        const down = [1, 2].flatMap(() => updateModel(item, false, true));
+        return { up, high, down, low: m.level };`);
+      assert.deepEqual(r, { up: [], high: 2, down: [], low: 1 });
+    });
+
+    test('gives a message when the learner (leerling) masters the skill', async () => {
+      const r = await inEngine(`const item = state.current; skillModel(item.skill).level = 3; return [1, 2, 3].map(() => updateModel(item, true, true));`);
+      assert.deepEqual(r, [[], [], ['Je beheerst Vergelijken!']]);
+    });
+  });
+
+  test('the automatic series of the checker also reaches a higher level (niveau)', async () => {
+    const r = await inEngine(`while (!html.dataset.swAutoplay) await new Promise((ok) => setTimeout(ok, 10));
+      return Math.max(...Object.values(JSON.parse(html.dataset.swAutoplay).model));`, { query: 'scherm=automatisch' });
+    assert.ok(r >= 2, `the highest level was ${r}`);
+  });
+
+  test('the demo never shows the same example (voorbeeld) at two levels (niveaus)', async () => {
+    const r = await inEngine(`return EXERCISE.skills.map((skill) => [1, 2, 3].map((level) => EXERCISE.example(skill, level)?.html).filter(Boolean));`);
+    for (const texts of r) assert.equal(new Set(texts).size, texts.length, texts[0]);
+    assert.ok(r.some((texts) => texts.length > 1), 'one skill (vaardigheid) shows an example at a higher level');
+  });
+
+  describe('the end screen', () => {
+    test('shows the level (niveau) of each skill (vaardigheid) as dots, and says it to a screen reader', async () => {
+      const r = await inEngine(`Object.assign(skillModel('vergelijken'), { level: 2 }); Object.assign(skillModel('ordenen'), { level: 3, mastered: true });
+        await finish();
+        return [...$('endLevels').children].slice(0, 2).map((pill) => ({
+          text: pill.querySelector('[aria-hidden]').textContent, read: pill.querySelector('.sr-only').textContent,
+          dots: [...pill.querySelectorAll('.sw-dot')].map((dot) => dot.classList.contains('sw-dot--full')),
+          sizes: new Set([...pill.querySelectorAll('.sw-dot')].map((dot) => { const { width, height } = dot.getBoundingClientRect(); return width + 'x' + height; })).size,
+        }));`);
+      assert.deepEqual(r, [
+        { text: 'Vergelijken', read: 'Vergelijken, niveau 2 van 3', dots: [true, true, false], sizes: 1 },
+        { text: 'Ordenen ★', read: 'Ordenen, niveau 3 van 3, beheerst', dots: [true, true, true], sizes: 1 },
+      ]);
     });
   });
 
   describe('the reserved space', () => {
-    test('stays the same at the second chance, also when the first mistake ends the quick start', async () => {
+    test('stays the same at the second chance, also when the first mistake takes the message of mastery (beheersing) away', async () => {
       const r = await inEngine(`EXERCISE.afterCorrect = true;
         const item = state.current;
+        Object.assign(skillModel(item.skill), { level: 3, streak: 2 }); showQuestion(item);
         const reserve = () => [...$('panel').querySelectorAll('.feedback-slot .feedback-reserve')].map((box) => box.textContent);
         const first = reserve();
         updateModel(item, false, true);
         showQuestion(item, 'Kijk naar de eenheden.');
         return { first, second: reserve() };`);
-      assert.ok(r.first.some((text) => text.includes('niveau')), 'the reserve of the question has the message of a new level');
+      assert.ok(r.first.some((text) => text.includes('Je beheerst')), 'the reserve of the question has the message of mastery');
       assert.deepEqual(r.second, r.first);
     });
 
