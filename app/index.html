@@ -2678,7 +2678,7 @@ function swIsText(what, x) {
 // comes in its place. At the second chance the first mistake already counts, so then the question keeps its place.
 function swAssessFailed(item, error) {
   if (window.reportError) window.reportError(error); else registerError(error?.message ?? error);
-  if (state.hintFor !== item.id && !state.explore) state.shown--;
+  if (!state.explore) { if (state.hintFor === item.id) sw.progress(state.step, questionCount()); else state.shown--; }
   state.hintFor = null;
   $('panel').querySelectorAll('button, input').forEach((x) => { x.disabled = true; });
   swLock($('stage'));
