@@ -2247,7 +2247,7 @@ async function swBuildWorksheetPdf(PDFLib, { title, subtitle = '', presetId = '2
 /* <<< PRINT-PDF */
 
 // ---------- Series ----------
-const state = { step: 0, shown: 0, retry: [], asked: new Map(), attempts: new Map(), firstTryCorrect: 0, points: 0, correctStreak: 0, wrongIds: [], history: [], current: null, shownAt: 0, awaiting: false, choice: null, repeat: [], hintFor: null, hint: null, phase: null, answers: 0 };
+const state = { step: 0, shown: 0, retry: [], asked: new Map(), attempts: new Map(), firstTryCorrect: 0, points: 0, correctStreak: 0, wrongIds: [], history: [], exampleSkill: null, current: null, shownAt: 0, awaiting: false, choice: null, repeat: [], hintFor: null, hint: null, phase: null, answers: 0 };
 // Stream (stroom) and finality (finaliteit): the settings 'stroom' ('a' or 'b') and 'finaliteit' ('doorstroom', 'dubbel' or 'arbeidsmarkt') have
 // the option 'klas' ("Zoals de klas") in the manifest, as the first option and as the default. The engine turns that value into the value of the
 // class (sw.context.class), as llms.txt advises. The app never sees 'klas'. Without a value in the class (a guest, standalone, a mixed group, a
@@ -2464,7 +2464,7 @@ function showStart() {
 async function startSeries() {
   model = await loadModel();
   state.repeat = persist ? ((await sw.storage.get('repeat').catch(() => null)) ?? []).slice(-3) : [];
-  Object.assign(state, { step: 0, shown: 0, retry: [], asked: new Map(), attempts: new Map(), firstTryCorrect: 0, points: 0, correctStreak: 0, wrongIds: [], history: [] });
+  Object.assign(state, { step: 0, shown: 0, retry: [], asked: new Map(), attempts: new Map(), firstTryCorrect: 0, points: 0, correctStreak: 0, wrongIds: [], history: [], exampleSkill: null });
   if (SHOT && SHOT !== 'voorbeeld') for (const s of EXERCISE.skills) for (let n = 1; n <= N; n++) skillModel(s).seen.push(n); // test modes: no examples
   if (SHOT && SHOT_LEVEL) for (const s of EXERCISE.skills) skillModel(s).level = Math.min(N, SHOT_LEVEL);
   showScreen('practice');
@@ -2500,17 +2500,20 @@ function nextStep() {
   let item = null;
   if (dueIndex >= 0) item = state.retry.splice(dueIndex, 1)[0].item;
   else {
-    const id = SHOT && SHOT_ITEM && state.shown === 0 ? SHOT_ITEM : state.repeat.shift();
+    // After an example (voorbeeld), the question is about the same skill: the choice of a skill is partly random.
+    const exampleSkill = state.exampleSkill;
+    state.exampleSkill = null;
+    const id = SHOT && SHOT_ITEM && state.shown === 0 ? SHOT_ITEM : exampleSkill ? null : state.repeat.shift();
     item = (id && EXERCISE.itemFromId(id)) || null;
     if (SHOT && SHOT_ITEM && state.shown === 0 && !item) registerError(`itemFromId gaf niets voor ${SHOT_ITEM}`);
     if (item && state.asked.has(swKey(item))) item = null;
     if (!item) {
       // the chosen skill, or another chosen skill when everything of that one was asked
-      const first = chooseSkill();
+      const first = exampleSkill ?? chooseSkill();
       const skill = [first, ...chosenSkills().filter((s) => s !== first)].find((s) => (item = swNewItem(s)));
       if (skill && swNeedsExample(skill)) {
         const m = skillModel(skill);
-        m.seen.push(m.level);
+        m.seen.push(m.level); state.exampleSkill = skill;
         return showExample(skill, m.level);
       }
       item ??= swOldestItem();

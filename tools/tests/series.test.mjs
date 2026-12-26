@@ -162,6 +162,17 @@ describe('a series in Chrome', { skip: HAS_CHROME ? false : `Chrome not found at
       const r = await run(`await play(); await play(); return steps;`);
       assert.deepEqual(examples(r), []);
     });
+
+    test('comes with a question of the same skill after it', async () => {
+      const both = skillModel({ level: 2, seen: [1], missed: [2] });
+      const r = await run(`const all = [];
+        for (let i = 0; i < 10; i++) { saved.model = ${JSON.stringify({ vergelijken: both, ordenen: both })}; await play(); all.push(steps); }
+        return all;`, { skills: ['vergelijken', 'ordenen'] });
+      for (const steps of r) {
+        assert.equal(examples(steps).length, 2, steps.join(' | '));
+        steps.forEach((step, i) => { if (step.startsWith('example')) assert.equal(steps[i + 1][0], step.split(' ')[1][0], steps.join(' | ')); });
+      }
+    });
   });
 
   describe('the saved progress', () => {
