@@ -204,9 +204,9 @@ body { line-height: 1.45; }
 .sw-button--secondary:hover { background: var(--app-soft); filter: none; }
 .sw-button:is(:disabled, [aria-disabled='true']):hover { filter: none; }
 .sw-pill { background: var(--app-soft); color: var(--app-accent); }
-/* the pills in the header clip their text, also the text for a screen reader (.sr-only is absolute). Otherwise a long
+/* the pills in the header and on the end screen clip the text for a screen reader (.sr-only is absolute). Otherwise a long
    skill name (vaardigheid) makes the page wider on a phone */
-.header .sw-pill { position: relative; }
+:is(.header, .levels) .sw-pill { position: relative; }
 .sw-tile { background: var(--app-card); border-color: var(--app-border); border-radius: min(18px, var(--app-corner)); color: var(--app-ink); }
 .sw-tile:hover { border-color: var(--app-accent); }
 .sw-tile[aria-pressed='true'] { border-color: var(--app-accent); background: var(--app-soft); color: var(--app-accent); }
@@ -607,6 +607,10 @@ html[data-sw-reading='large'] .sw-print-label { font-size: .68rem; }
 html[data-sw-reading='large'] .sw-print-group .sw-tile { min-height: 1.9rem; padding: .2rem .5rem; font-size: .78rem; }
 html[data-sw-reading='large'] .sw-print-tip { padding: .24rem .5rem; font-size: .74rem; line-height: 1.2; }
 html[data-sw-reading='large'] .sw-print-actions .sw-button { min-height: 2.15rem; padding: .35rem .85rem; font-size: .85rem; }
+/* The level (niveau) on the end screen. Drawn, because ● and ○ come from two fonts and get another size */
+.sw-dots { display: inline-flex; gap: .2em; margin-left: .45em; }
+.sw-dot { box-sizing: border-box; width: .65em; height: .65em; border: .13em solid; border-radius: 50%; }
+.sw-dot--full { background: currentColor; }
 /* Version of the app: small and gray in the corner of the start screen, as the Schoolwijs management page shows it */
 .sw-version { position: fixed; right: .5rem; bottom: .25rem; margin: 0; font: 600 .7rem/1 var(--app-font); pointer-events: none; }
 /* <<< TEMPLATE-COMPONENTS */
@@ -2809,6 +2813,16 @@ function swEndTitle(score, max) {
   return 'Dit lukte nog niet';
 }
 
+// The level (niveau) of a skill (vaardigheid) on the end screen: a dot for each level, and a star for mastery (beheersing).
+function swLevelPill(skill) {
+  const { level, mastered } = skillModel(skill), label = EXERCISE.skillLabel?.(skill) ?? skill;
+  const pill = document.createElement('span'); pill.className = 'sw-pill';
+  swSetPill(pill, label, `${label}, niveau ${level} van ${N}${mastered ? ', beheerst' : ''}`);
+  const dots = document.createElement('span'); dots.className = 'sw-dots';
+  for (let n = 1; n <= N; n++) { const dot = document.createElement('span'); dot.className = `sw-dot${n <= level ? ' sw-dot--full' : ''}`; dots.append(dot); }
+  pill.firstChild.append(dots, mastered ? ' ★' : '');
+  return pill;
+}
 async function finish() {
   cleanUp();
   const max = questionCount();
@@ -2818,7 +2832,7 @@ async function finish() {
   $('endTitle').textContent = classroom ? 'Reeks klaar!' : swEndTitle(score, max);
   $('endScore').textContent = classroom ? '' : `${score} van de ${max} juist`;
   $('endText').innerHTML = EXERCISE.endText?.(stats()) ?? '';
-  $('endLevels').innerHTML = N > 1 ? chosenSkills().map((s) => `<span class="sw-pill">${EXERCISE.skillLabel?.(s) ?? s}: niveau ${skillModel(s).level}${skillModel(s).mastered ? ' ★' : ''}</span>`).join('') : '';
+  $('endLevels').replaceChildren(...(N > 1 ? chosenSkills().map(swLevelPill) : []));
   $('progress').hidden = true; $('levelPill').hidden = true;
   swPhase('einde');
   showScreen('end');

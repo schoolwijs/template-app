@@ -37,6 +37,22 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
     });
   });
 
+  describe('the end screen', () => {
+    test('shows the level (niveau) of each skill (vaardigheid) as dots, and says it to a screen reader', async () => {
+      const r = await inEngine(`Object.assign(skillModel('vergelijken'), { level: 2 }); Object.assign(skillModel('ordenen'), { level: 3, mastered: true });
+        await finish();
+        return [...$('endLevels').children].slice(0, 2).map((pill) => ({
+          text: pill.querySelector('[aria-hidden]').textContent, read: pill.querySelector('.sr-only').textContent,
+          dots: [...pill.querySelectorAll('.sw-dot')].map((dot) => dot.classList.contains('sw-dot--full')),
+          sizes: new Set([...pill.querySelectorAll('.sw-dot')].map((dot) => { const { width, height } = dot.getBoundingClientRect(); return width + 'x' + height; })).size,
+        }));`);
+      assert.deepEqual(r, [
+        { text: 'Vergelijken', read: 'Vergelijken, niveau 2 van 3', dots: [true, true, false], sizes: 1 },
+        { text: 'Ordenen ★', read: 'Ordenen, niveau 3 van 3, beheerst', dots: [true, true, true], sizes: 1 },
+      ]);
+    });
+  });
+
   describe('the reserved space', () => {
     test('stays the same at the second chance, also when the first mistake takes the message of mastery (beheersing) away', async () => {
       const r = await inEngine(`EXERCISE.afterCorrect = true;
