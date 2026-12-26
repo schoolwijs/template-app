@@ -2855,12 +2855,12 @@ async function swAnswer(item, r) {
   else if (state.previousAnswer !== r) console.warn(`swAnswer: via de bediening werd ${JSON.stringify(r)} ${JSON.stringify(state.previousAnswer)}`);
 }
 async function playAuto() {
-  // Plays the whole series: wrong at the first attempt of every third item, otherwise correct.
+  // Plays the whole series: wrong at the first attempt of every fifth item, otherwise correct. So a level (niveau) also goes up.
   let steps = 0;
   while (!$('practice').hidden && steps++ < 300) {
     if (!state.awaiting) { nextStep(); await new Promise((r) => setTimeout(r, 0)); continue; }
     const item = state.current;
-    const wrong = !state.attempts.has(item.id) && state.step % 3 === 0;
+    const wrong = !state.attempts.has(item.id) && state.step % 5 === 0;
     await handleAnswer(item, wrong ? EXERCISE.wrongAnswer(item) : EXERCISE.correctAnswer(item));
     await new Promise((r) => setTimeout(r, 0));
   }

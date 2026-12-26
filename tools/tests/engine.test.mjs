@@ -37,6 +37,12 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
     });
   });
 
+  test('the automatic series of the checker also reaches a higher level (niveau)', async () => {
+    const r = await inEngine(`while (!html.dataset.swAutoplay) await new Promise((ok) => setTimeout(ok, 10));
+      return Math.max(...Object.values(JSON.parse(html.dataset.swAutoplay).model));`, { query: 'scherm=automatisch' });
+    assert.ok(r >= 2, `the highest level was ${r}`);
+  });
+
   describe('the end screen', () => {
     test('shows the level (niveau) of each skill (vaardigheid) as dots, and says it to a screen reader', async () => {
       const r = await inEngine(`Object.assign(skillModel('vergelijken'), { level: 2 }); Object.assign(skillModel('ordenen'), { level: 3, mastered: true });
