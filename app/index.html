@@ -1207,6 +1207,8 @@ async function loadModel() {
 function skillModel(skill) {
   return (model[skill] ??= { level: Math.min(N, Math.max(1, Number(settings().startNiveau) || 1)), streak: 0, wrongStreak: 0, correct: 0, wrong: 0, mastered: false, seen: [] });
 }
+// The level (niveau) of a question. A question from an earlier session can be easier than the level of the learner now.
+const swLevelOf = (item) => item.level ?? skillModel(item.skill).level;
 async function saveModel() {
   if (!persist) return;
   try { await sw.storage.set('model', model); } catch (e) { console.warn('storage', e); }
@@ -1225,7 +1227,7 @@ function updateModel(item, correct, firstAttempt) {
     if (m.streak >= LEVEL_UP && m.level < N) { m.level++; m.streak = 0; }
     else if (m.level === N && m.streak >= MASTERED && !m.mastered) { m.mastered = true; message.push(`Je beheerst ${EXERCISE.skillLabel?.(item.skill) ?? item.skill}!`); }
   } else {
-    m.wrong++; m.streak = 0; m.wrongStreak++; m.missed = [...new Set([...(m.missed ?? []), m.level])];
+    m.wrong++; m.streak = 0; m.wrongStreak++; m.missed = [...new Set([...(m.missed ?? []), swLevelOf(item)])];
     if (m.wrongStreak >= LEVEL_DOWN && m.level > 1) { m.level--; m.wrongStreak = 0; }
   }
   return message;
@@ -2573,7 +2575,7 @@ function setPills(skill) {
 
 function showQuestion(item, hint = null, previous = hint ? state.previousResponse : null) {
   cleanUp();
-  if (!state.explore && item?.skill) swOfferExplore(item.skill, item.level ?? skillModel(item.skill).level, 'vraag');
+  if (!state.explore && item?.skill) swOfferExplore(item.skill, swLevelOf(item), 'vraag');
   state.current = item; state.awaiting = true;
   sw.item?.(item.id); // Schoolwijs adds it to an error of the app
   const stage = $('stage'), panel = $('panel');
@@ -2640,7 +2642,7 @@ function swReserveSpace(item, hint) {
   // A correct answer with an explanation (EXERCISE.afterCorrect, verdict.read, or the classroom) can be heavier than the feedback for a mistake.
   try {
     const right = EXERCISE.assess(item, EXERCISE.correctAnswer(item)), l = right.read ?? EXERCISE.afterCorrect;
-    if (classroom || l === true || l === 'read' || (l === 'first' && (skillModel(item.skill).explainedCorrect?.[item.level ?? skillModel(item.skill).level] ?? 0) < SW_FIRST)) slot.append(swFeedbackBox(right, true, predicted.right ??= swPredictMessages(item), false, true));
+    if (classroom || l === true || l === 'read' || (l === 'first' && (skillModel(item.skill).explainedCorrect?.[swLevelOf(item)] ?? 0) < SW_FIRST)) slot.append(swFeedbackBox(right, true, predicted.right ??= swPredictMessages(item), false, true));
   } catch { /* the answer itself reports an error of the app */ }
   panel.append(slot);
 }
@@ -2720,7 +2722,7 @@ function swReadExplanation(item, assessment) {
   const l = assessment.read ?? EXERCISE.afterCorrect ?? 'continue';
   if (l === true || l === 'read') return true;
   if (l !== 'first') return false;
-  const m = skillModel(item.skill), n = item.level ?? m.level;
+  const m = skillModel(item.skill), n = swLevelOf(item);
   if ((m.explainedCorrect?.[n] ?? 0) >= SW_FIRST) return false;
   if (ctx.mode !== 'preview') (m.explainedCorrect ??= {})[n] = (m.explainedCorrect[n] ?? 0) + 1;
   return true;

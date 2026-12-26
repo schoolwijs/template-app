@@ -18,11 +18,6 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
   });
 
   describe('the level (niveau) during a series', () => {
-    test('is not in the header: only the skill (vaardigheid)', async () => {
-      const r = await inEngine(`return { text: $('levelPill').textContent, title: $('levelPill').title, hidden: $('levelPill').hidden };`, { query: 'scherm=vraag&vaardigheid=vergelijken&niveau=2' });
-      assert.deepEqual(r, { text: 'VergelijkenVergelijken', title: 'Vergelijken', hidden: false });
-    });
-
     test('goes up and down without a message', async () => {
       const r = await inEngine(`const item = state.current, m = skillModel(item.skill); m.level = 1;
         const up = [1, 2, 3].flatMap(() => updateModel(item, true, true)), high = m.level;

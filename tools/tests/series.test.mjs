@@ -158,6 +158,13 @@ describe('a series in Chrome', { skip: HAS_CHROME ? false : `Chrome not found at
       assert.equal(r[5], 'example vergelijken 2');
     });
 
+    test('of a higher level does not come after a mistake at an easier question from the previous session', async () => {
+      const r = await run(`saved.model = { vergelijken: ${JSON.stringify(skillModel({ level: 3, seen: [1, 2], missed: [2] }))} }; saved.repeat = ['v2-3-7'];
+        await play((item, n) => n === 1); return steps;`);
+      assert.equal(r[0], 'v2-3-7');
+      assert.deepEqual(examples(r), []);
+    });
+
     test('does not come again in the next series', async () => {
       const r = await run(`await play(); await play(); return steps;`);
       assert.deepEqual(examples(r), []);
