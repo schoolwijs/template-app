@@ -159,6 +159,45 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
         assert.equal(r.question.reserve, 'on');
       });
 
+      // lines: the length of the explanation of each question. Gives the top and the height of the stage per question, first as it is
+      // after a fresh start and then in one series.
+      const series = (lines, extra = '') => `const make = EXERCISE.assess, item = EXERCISE.itemFromId('o1-3-7'), out = { alone: [], series: [] };
+        const show = (n) => { EXERCISE.assess = function (i, x) { return { ...make.call(this, i, x), explanation: '<p>' + 'regel<br>'.repeat(n) + '</p>' }; };
+          EXERCISE.hint = () => null; showQuestion(state.current); ${extra} const g = $('stage').getBoundingClientRect(); return [g.top, g.height].map(Math.round); };
+        for (const n of ${JSON.stringify(lines)}) { swStageEdges.clear(); out.alone.push(show(n)); }
+        swStageEdges.clear(); for (const n of ${JSON.stringify(lines)}) out.series.push(show(n));
+        return out;`;
+
+      test('keeps the stage as small as the question with the longest explanation needed it, also for the next questions', async () => {
+        const r = await inEngine(series([5, 6, 5, 4]), { ...gestapeld, size: [1366, 800] });
+        assert.ok(new Set(r.alone.map(([, height]) => height)).size === 3, 'the test needs explanations of different heights');
+        assert.deepEqual(r.series, [r.alone[0], r.alone[1], r.alone[1], r.alone[1]]);
+      });
+
+      test('gives the stage its own height again when the difference is large', async () => {
+        const r = await inEngine(series([5, 12, 5]), { ...gestapeld, size: [1366, 800] });
+        assert.deepEqual(r.series, r.alone);
+      });
+
+      test('keeps the height of the question when its stage does not fit in a smaller place', async () => {
+        // On the stage of the question with 5 lines: a button that is as high as the stage of that question alone.
+        const fill = `if (n === 5) { $('stage').innerHTML = '<button style="flex: none; height: ' + (out.series.length ? out.alone[1][1] : $('stage').offsetHeight) + 'px">'; $('stage').style.padding = '0'; $('stage').style.border = '0'; measureOverflow(); }`;
+        const r = await inEngine(series([6, 5], fill).replace('return out;', "return { ...out, reserve: $('practice').dataset.reserve ?? 'on' };"), { ...gestapeld, size: [1366, 800] });
+        assert.equal(r.reserve, 'on');
+        assert.deepEqual(r.series[1], r.alone[1]);
+      });
+
+      test('gives the stage its own place back when the real feedback is longer than expected', async () => {
+        // The second question has a stage that is as full as the one of the first question, and then an explanation that is as long.
+        const fill = `if (n === 4) { $('stage').innerHTML = '<button style="flex: none; height: ' + out.alone[0][1] + 'px">'; $('stage').style.padding = '0'; $('stage').style.border = '0'; measureOverflow(); }`;
+        const r = await inEngine(series([6, 4], fill).replace('return out;', `const kept = $('stage').style.marginBottom;
+          showFeedback({ ...make.call(EXERCISE, state.current, EXERCISE.wrongAnswer(state.current)), explanation: '<p>' + 'regel<br>'.repeat(6) + '</p>' }, false, [], false); measureOverflow(false);
+          return { kept, reserve: $('practice').dataset.reserve ?? 'on', tooBig: swTooBig(), height: Math.round($('stage').getBoundingClientRect().height), first: out.series[0][1] };`), { ...gestapeld, size: [1366, 800] });
+        assert.ok(parseFloat(r.kept) > 0, 'the test needs a stage that kept the place of the first question');
+        assert.deepEqual([r.reserve, r.tooBig], ['on', false]);
+        assert.ok(r.height >= r.first, `${r.height} < ${r.first}`);
+      });
+
       test('gives the stage the height of the hint row that is gone', async () => {
         const r = await inEngine(`${states()} return { subBottom: (document.querySelector('.question-sub') ?? document.querySelector('.question')).getBoundingClientRect().bottom, stageTop: $('stage').getBoundingClientRect().top };`, gestapeld);
         assert.ok(r.stageTop - r.subBottom < 16, `the stage starts under the question (${r.stageTop - r.subBottom} px), without a row for the hint`);
@@ -550,6 +589,65 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
         return { without: await all({}), with: await all({ answers: [{ a: 'y', b: 'x' }, { a: 'z', b: 'y' }] }) };`, { size: [1366, 900] });
       for (const [before, after] of r.without) assert.notEqual(before, after, 'the test needs slots that grow without answers');
       for (const [before, after] of r.with) assert.equal(before, after);
+    });
+
+    // The app calls ui.fitIn itself, on an element around the component.
+    for (const [name, fit] of [['ui.fillIn'], ['ui.sort', true], ['ui.sort', false]]) {
+      const kind = fit === undefined ? name : `${name} with fit: ${fit}`;
+      test(`${kind} in a ui.fitIn of the app keeps its room, its zoom and the letters, also with the cards in place`, async () => {
+        const r = await inEngine(`${SETUP}
+          const words = ['ja', 'onafhankelijkheid', 'een heel lang antwoord', 'nee', 'misschien', 'nog een kaart'].map((html, i) => ({ id: 'w' + i, html }));
+          const slots = { a: 'w1', b: 'w2', c: 'w4' }, other = { a: 'w2', b: 'w0', c: 'w5' };
+          const build = (start) => {
+            host.replaceChildren(); const sheet = document.createElement('div'); sheet.style.padding = '1rem'; host.append(sheet);
+            if (${name === 'ui.fillIn'}) ui.fillIn(sheet, { template: '<p>Eerst {a} en dan {b}.</p><p>Op het einde komt {c} in deze zin.</p>', cards: words, start, answers: [slots, other], done() {} });
+            else ui.sort(sheet, { cards, bins: [{ id: 'a', html: 'A' }, { id: 'b', html: 'B' }], start, answers: [right, wrong], fit: ${fit}, done() {} });
+            ui.fitIn(sheet);
+          };
+          const filled = ${name === 'ui.fillIn'} ? slots : right, out = [], zooms = new Set(), letters = document.head.appendChild(document.createElement('style'));
+          const state = () => { const z = [host.firstChild, host.querySelector('.fill-in, .sort')].map((el) => el.style.zoom || '1').join('·'); zooms.add(z); return [z, sizes('.fill-slot, .fill-tray, .bin-content, .source-bin')].join(' '); };
+          host.style.display = 'flex'; host.style.flexDirection = 'column'; host.style.flex = 'none';
+          for (let height = 16; height <= 56; height += 4) {
+            host.style.height = height + 'rem';
+            const seen = [{}, filled].map((start) => { letters.textContent = ''; build(start); for (const size of ['125%', '115%']) { letters.textContent = 'html { font-size: ' + size + ' !important; }'; swFitAgain(); } return state(); });
+            for (const again of [1, 2]) { swFitAgain(); seen.push(state()); }
+            if (new Set(seen).size > 1) out.push(height + ': ' + seen.join(' → '));
+          }
+          return { out, zooms: zooms.size };`, { size: [1366, 900] });
+        assert.ok(r.zooms > 2, 'the test needs different zooms');
+        assert.deepEqual(r.out, []);
+      });
+
+      test(`${kind} in a ui.fitIn of the app does not measure again when nothing changes`, async () => {
+        const r = await inEngine(`${SETUP}
+          let copies = 0; const cloneNode = Node.prototype.cloneNode;
+          Node.prototype.cloneNode = function (deep) { if (this.matches?.('.fill-in, .sort')) copies++; return cloneNode.call(this, deep); };
+          const sheet = document.createElement('div'); host.append(sheet); host.style.height = '16rem';
+          if (${name === 'ui.fillIn'}) ui.fillIn(sheet, { template: 'Eerst {a} en dan {b}.', cards, answers: [{ a: 'k1', b: 'k2' }], done() {} });
+          else ui.sort(sheet, { cards, bins: [{ id: 'a', html: 'A' }, { id: 'b', html: 'B' }], answers: [right, wrong], fit: ${fit}, done() {} });
+          ui.fitIn(sheet);
+          const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+          await wait(500); const start = copies; await wait(500); return { start, atRest: copies - start };`, { size: [1366, 900] });
+        assert.ok(r.start > 0, 'the test needs a component that measures its answers');
+        assert.equal(r.atRest, 0);
+      });
+    }
+
+    test('a card that stays in the tray keeps its size when the tray gets emptier', async () => {
+      const r = await inEngine(`${SETUP}
+        const tray = () => Object.fromEntries([...stage.querySelectorAll('.source-bin .card, .fill-tray .fill-card')].map((k) => [k.dataset.id, k.offsetHeight]));
+        const words = Array.from({ length: 8 }, (_, i) => ({ id: 'w' + i, html: 'een lang antwoord ' + i })), out = [];
+        sort({ answers: [right, wrong] }); let before = tray();
+        for (const k of ['k1', 'k2', 'k3']) await move('.card[data-id="' + k + '"]', '.bin[data-id="a"]');
+        out.push([before, tray()]);
+        host.replaceChildren(); ui.fillIn(host, { template: '{a} {b} {c} {d} {e} {f}', cards: words, answers: [{ a: 'w0', b: 'w1' }], done() {} }); before = tray();
+        for (const [i, slot] of [...'abcdef'].entries()) await move('.fill-card[data-id="w' + i + '"]', '.fill-slot[data-slot="' + slot + '"]');
+        out.push([before, tray()]);
+        return out;`, { size: [1366, 900] });
+      for (const [before, after] of r) {
+        assert.ok(Object.keys(after).length > 0 && Object.keys(after).length < Object.keys(before).length, 'the test needs cards that stay');
+        for (const [id, height] of Object.entries(after)) assert.ok(height <= before[id], `${id}: ${before[id]} → ${height}`);
+      }
     });
 
     test('leaves no copies, and keeps the focus on a card', async () => {

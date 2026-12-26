@@ -4,7 +4,8 @@ import { describe, test } from 'node:test';
 import { CHROME, HAS_CHROME, context, inEngine } from './engine-helper.mjs';
 
 const START = `
-  const named = [], sent = [], uncaught = [];
+  const named = [], sent = [], uncaught = [], progress = [];
+  sw.progress = (done) => { progress.push(done); };
   sw.item = (id) => { named.push(id); };
   sw.evidence.answer = async (a) => { sent.push(a.item); return {}; };
   addEventListener('error', (e) => { uncaught.push([e.message, named.at(-1)]); });
@@ -43,12 +44,13 @@ describe('an error of the app', { skip: HAS_CHROME ? false : `Chrome not found a
   });
 
   test('an error at the second chance (tweede kans) keeps the first mistake', async () => {
-    const r = await run(`const id = state.current.id, shown = state.shown; await answer(false); const phase = state.phase; breakApp(); await answer(); repairApp();
+    const r = await run(`const id = state.current.id, shown = state.shown; await answer(false); const phase = state.phase, bar = [progress.at(-1)]; breakApp(); await answer(); repairApp(); bar.push(progress.at(-1));
       const title = $('panel').querySelector('.feedback .title').textContent; next().click(); while (!state.awaiting) nextStep();
-      return { phase, title, id, sent, shown: [shown, state.shown] };`);
+      return { phase, title, id, sent, bar, shown: [shown, state.shown] };`);
     assert.equal(r.phase, 'tip');
     assert.equal(r.title, 'Er ging iets mis');
     assert.deepEqual(r.sent, [r.id]);
     assert.deepEqual(r.shown, [1, 2]);
+    assert.deepEqual(r.bar, [0, 1], 'the question counts in the bar of the player (speler)');
   });
 });

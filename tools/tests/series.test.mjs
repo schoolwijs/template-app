@@ -62,6 +62,33 @@ describe('a series in Chrome', { skip: HAS_CHROME ? false : `Chrome not found at
     });
   });
 
+  // The player (speler) of Schoolwijs has a bar with the finished questions. A second count in the app is one ahead during a question.
+  describe('the count of the questions', () => {
+    const header = "return { hidden: $('progress').hidden, text: $('progress').textContent, progress };";
+
+    for (const mode of ['learner', 'preview', 'classroom']) {
+      test(`in the mode ${mode} is only in the bar of Schoolwijs, from the first question`, async () => {
+        const r = await run(`await startSeries(); ${header}`, {}, { mode });
+        assert.equal(r.hidden, true);
+        assert.deepEqual(r.progress, [[0, 10]]);
+      });
+    }
+
+    test('for a guest (gast) is in the app, because there is no bar', async () => {
+      const r = await run(`await startSeries(); nextStep(); ${header}`, {}, { mode: 'guest' }); // after the example (voorbeeld)
+      assert.equal(r.hidden, false);
+      assert.match(r.text, /Vraag 1 van 10/);
+    });
+
+    test('goes up in the bar when the question is finished, not at the hint (tip) after a first mistake', async () => {
+      const r = await run(`await startSeries(); nextStep();
+        const item = state.current; await handleAnswer(item, EXERCISE.wrongAnswer(item));
+        const atHint = { hint: state.hintFor === item.id, last: progress.at(-1) };
+        await handleAnswer(item, EXERCISE.correctAnswer(item)); return { atHint, last: progress.at(-1) };`);
+      assert.deepEqual(r, { atHint: { hint: true, last: [0, 10] }, last: [1, 10] });
+    });
+  });
+
   describe('the score', () => {
     const end = "{ ...done, text: $('endScore').textContent, title: $('endTitle').textContent }";
 
