@@ -438,7 +438,7 @@ main.app:where([data-layout='podium']) #start .picture { background: var(--app-s
 
 /* sort into bins */
 .sort { display: flex; flex-direction: column; gap: .7rem; width: 100%; }
-.sort .source-bin { flex: none; justify-content: center; padding: .3rem; border-radius: 14px; }
+.sort .source-bin { flex: none; justify-content: center; align-content: flex-start; padding: .3rem; border-radius: 14px; }
 .sort .bins { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: .6rem; flex: 1 1 auto; min-height: auto; } /* never lower than the bins: otherwise they fall out */
 .sort .bin { border: 2px dashed var(--app-border); border-radius: min(16px, var(--app-corner)); padding: .45rem; display: flex; flex-direction: column; gap: .4rem; background: var(--app-card); cursor: pointer; }
 .sort .bin-title { margin: 0; text-align: center; font: 800 1.2rem/1.2 var(--app-font-header); color: var(--app-accent); }
@@ -466,7 +466,7 @@ main.app:where([data-layout='podium']) #start .picture { background: var(--app-s
 .fill-slot { display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; min-width: 3.6rem; min-height: 3rem; margin: .1rem .15rem; padding: .15rem; border: 2px dashed var(--app-border); border-radius: min(12px, var(--app-corner)); background: var(--app-card); line-height: 1.2; cursor: pointer; }
 .fill-slot.is-over { background: var(--app-soft); border-color: var(--app-accent); }
 .fill-slot .card { border-style: solid; }
-.fill-tray { justify-content: center; padding: .3rem; border-radius: 14px; }
+.fill-tray { justify-content: center; align-content: flex-start; padding: .3rem; border-radius: 14px; }
 /* The label of a slot (slotLabels) shows small in an empty slot. It is absolute, so the slot has the same size with and without a card. */
 .fill-slot { position: relative; }
 .fill-slot[data-label]:empty::before { content: attr(data-label); position: absolute; left: .2rem; right: .2rem; top: 50%; transform: translateY(-50%); overflow: hidden; text-align: center; text-overflow: ellipsis; white-space: nowrap; font: 700 .72rem/1.2 var(--app-font); color: var(--app-muted); pointer-events: none; }

@@ -578,6 +578,23 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
       });
     }
 
+    test('a card that stays in the tray keeps its size when the tray gets emptier', async () => {
+      const r = await inEngine(`${SETUP}
+        const tray = () => Object.fromEntries([...stage.querySelectorAll('.source-bin .card, .fill-tray .fill-card')].map((k) => [k.dataset.id, k.offsetHeight]));
+        const words = Array.from({ length: 8 }, (_, i) => ({ id: 'w' + i, html: 'een lang antwoord ' + i })), out = [];
+        sort({ answers: [right, wrong] }); let before = tray();
+        for (const k of ['k1', 'k2', 'k3']) await move('.card[data-id="' + k + '"]', '.bin[data-id="a"]');
+        out.push([before, tray()]);
+        host.replaceChildren(); ui.fillIn(host, { template: '{a} {b} {c} {d} {e} {f}', cards: words, answers: [{ a: 'w0', b: 'w1' }], done() {} }); before = tray();
+        for (const [i, slot] of [...'abcdef'].entries()) await move('.fill-card[data-id="w' + i + '"]', '.fill-slot[data-slot="' + slot + '"]');
+        out.push([before, tray()]);
+        return out;`, { size: [1366, 900] });
+      for (const [before, after] of r) {
+        assert.ok(Object.keys(after).length > 0 && Object.keys(after).length < Object.keys(before).length, 'the test needs cards that stay');
+        for (const [id, height] of Object.entries(after)) assert.ok(height <= before[id], `${id}: ${before[id]} → ${height}`);
+      }
+    });
+
     test('leaves no copies, and keeps the focus on a card', async () => {
       const r = await inEngine(`${SETUP}
         sort({ answers: [right, wrong] });
