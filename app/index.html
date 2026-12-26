@@ -1209,15 +1209,12 @@ function skillModel(skill) {
 }
 // The level (niveau) of a question. A question from an earlier session can be easier than the level of the learner now.
 const swLevelOf = (item) => item.level ?? skillModel(item.skill).level;
-async function saveModel() {
+async function swStore(key, value) {
   if (!persist) return;
-  try { await sw.storage.set('model', model); } catch (e) { console.warn('storage', e); }
+  try { await sw.storage.set(key, value); } catch (e) { console.warn('storage', e); }
 }
-async function save() {
-  if (!persist) return;
-  await saveModel();
-  try { await sw.storage.set('repeat', [...new Set(state.wrongIds)].slice(-20)); } catch (e) { console.warn('storage', e); }
-}
+const saveModel = () => swStore('model', model);
+async function save() { await saveModel(); await swStore('repeat', [...new Set(state.wrongIds)].slice(-20)); }
 // The message of the next answer, if it is correct and gives mastery (beheersing) of the skill (vaardigheid).
 function swMasteryMessages(skill) {
   const m = skillModel(skill);
