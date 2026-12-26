@@ -767,8 +767,8 @@ const EXERCISE = {
   // nothing new.
   example(skill, level) {
     const compare = (a, b, steps) => ({ stage: cardSvg(a, b, Math.max(a, b)), html: `<div class="example"><strong>Zo vergelijk je: ${a} of ${b}?</strong><ol>${steps.map((step) => `<li>${step}</li>`).join('')}</ol></div>` });
-    if (skill === 'vergelijken' && level === 2) return compare(56, 52, ['De tientallen zijn gelijk: 5 T en 5 T. Kijk dan naar de eenheden.', '6 E is meer dan 2 E, dus <strong>56 is groter</strong>.']);
-    if (skill === 'vergelijken' && level === 3) return compare(98, 100, ['Tel eerst de cijfers: 98 heeft er 2 en 100 heeft er 3.', 'Een getal met meer cijfers is groter, dus <strong>100 is groter</strong>.']);
+    if (skill === 'vergelijken' && level === 2) return compare(46, 42, ['De tientallen zijn gelijk: 4 T en 4 T. Kijk dan naar de eenheden.', '6 E is meer dan 2 E, dus <strong>46 is groter</strong>.']);
+    if (skill === 'vergelijken' && level === 3) return compare(69, 71, ['De 9 is het grootste cijfer, maar dat zijn eenheden. Kijk eerst naar de tientallen.', '7 T is meer dan 6 T, dus <strong>71 is groter</strong>.']);
     if (level > 1) return null;
     const ex = {
       vergelijken: compare(48, 84, ['Kijk eerst naar het hoogste rangcijfer: 4 T en 8 T.', '8 T is meer dan 4 T, dus <strong>84 is groter</strong>. Tik dan op 84.']),
