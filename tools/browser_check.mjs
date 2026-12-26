@@ -73,10 +73,10 @@ const FAKE_SDK = `(() => {
     },
     ready: () => report('ready'), progress: (d, t) => report('progress', { d, t }), exit: () => report('exit'),
     on: () => () => {},
+    complete: async (c) => { report('complete', c); return { reward: empty, summary: { answered: n, correct, score: c?.score ?? null, max: c?.max ?? null, xp: 0 } }; },
     evidence: {
       answer: async (a) => { n++; if (a.correct || a.score === 1) correct++; report('answer', a); return { reward: empty }; },
       milestone: async (id) => { report('milestone', id); return { reward: empty, first: true }; },
-      complete: async (c) => { report('complete', c); return { reward: empty, summary: { answered: n, correct, score: c?.score ?? null, max: c?.max ?? null, xp: 0 } }; },
     },
     storage: { get: async (k) => memory.get(k) ?? null, set: async (k, v) => void memory.set(k, v), remove: async (k) => void memory.delete(k), keys: async () => [...memory.keys()] },
     print: { pdf: async () => report('print.pdf') },

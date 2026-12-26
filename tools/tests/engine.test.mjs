@@ -57,7 +57,7 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
           text: pill.querySelector('[aria-hidden]').textContent, read: pill.querySelector('.sr-only').textContent,
           dots: [...pill.querySelectorAll('.sw-dot')].map((dot) => dot.classList.contains('sw-dot--full')),
           sizes: new Set([...pill.querySelectorAll('.sw-dot')].map((dot) => { const { width, height } = dot.getBoundingClientRect(); return width + 'x' + height; })).size,
-        }));`);
+        }));`, { ctx: context({ mode: 'standalone', assignment: null }) });
       assert.deepEqual(r, [
         { text: 'Vergelijken', read: 'Vergelijken, niveau 2 van 3', dots: [true, true, false], sizes: 1 },
         { text: 'Ordenen ★', read: 'Ordenen, niveau 3 van 3, beheerst', dots: [true, true, true], sizes: 1 },

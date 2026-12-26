@@ -22,7 +22,8 @@ export const context = (changes = {}) => ({
 });
 
 const fakeSchoolwijs = (ctx) => `<script>window.Schoolwijs = { connect: async () => ({ context: ${JSON.stringify(ctx)}, ready() {}, progress() {}, exit() {}, on: () => () => {},
-  evidence: { answer: async () => ({ reward: {} }), milestone: async () => ({ reward: {}, first: true }), complete: async () => ({ reward: {}, summary: {} }) },
+  complete: async () => ({ reward: {}, summary: {} }),
+  evidence: { answer: async () => ({ reward: {} }), milestone: async () => ({ reward: {}, first: true }) },
   storage: { get: async () => null, set: async () => {}, remove: async () => {}, keys: async () => [] } }) };</script>`;
 
 /**
