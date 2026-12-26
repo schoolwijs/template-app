@@ -1069,23 +1069,21 @@ function swTryAnswer() {
   swFitAgain();
   return fits;
 }
-// In the stacked layout (gestapeld), the height of the question and of its explanation decides the height of the stage (beeld). So that
-// the stage does not jump at each question, it takes the smallest place that an earlier question needed. It does not do so when it
-// would lose more than SW_STAGE_LOSS (rem) at the top or at the bottom, or when its content does not fit there.
+// In the stacked layout (gestapeld), the length of the explanation decides the height of the stage (beeld). So that the stage does not
+// jump at each question, it takes the smallest place that an earlier question needed, up to a loss of SW_STAGE_LOSS (rem) on each side.
 const SW_STAGE_LOSS = 3.2;
 const swStageEdges = new Map(); // the space above and below the stage of the earlier questions, for each size of the window and the letters
 function swKeepStage() {
   const practice = $('practice'), stage = $('stage');
   if (practice.dataset.layout !== 'gestapeld' || innerWidth < 800 || practice.dataset.reserve === 'off' || !practice.querySelector('.feedback-slot')) return;
-  const rem = parseFloat(getComputedStyle(html).fontSize), key = `${swFitSize} ${rem}`;
-  const area = practice.getBoundingClientRect(), box = stage.getBoundingClientRect(), margins = getComputedStyle(stage);
-  if (!swStageEdges.has(key)) swStageEdges.set(key, { marginTop: new Set(), marginBottom: new Set() });
-  const added = Object.entries({ marginTop: box.top - area.top, marginBottom: area.bottom - box.bottom }).map(([side, free]) => {
-    const edges = swStageEdges.get(key)[side].add(free);
-    const loss = Math.max(...[...edges].map((edge) => edge - free).filter((x) => x <= SW_STAGE_LOSS * rem));
-    return [side, `${parseFloat(margins[side]) + loss}px`];
-  });
-  Object.assign(stage.style, Object.fromEntries(added));
+  const rem = parseFloat(getComputedStyle(html).fontSize), margins = getComputedStyle(stage), added = {};
+  const area = practice.getBoundingClientRect(), box = stage.getBoundingClientRect();
+  for (const [side, free] of [['marginTop', box.top - area.top], ['marginBottom', area.bottom - box.bottom]]) {
+    const key = `${swFitSize} ${rem} ${side}`, edges = [...(swStageEdges.get(key) ?? []), free];
+    swStageEdges.set(key, edges);
+    added[side] = `${parseFloat(margins[side]) + Math.max(...edges.map((edge) => edge - free).filter((loss) => loss <= SW_STAGE_LOSS * rem))}px`;
+  }
+  Object.assign(stage.style, added);
   if (swSettledTooBig()) { swFreeStage(); swFitAgain(); }
 }
 const swFreeStage = () => Object.assign($('stage').style, { marginTop: '', marginBottom: '' });
