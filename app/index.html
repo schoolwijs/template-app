@@ -1242,7 +1242,7 @@ function updateModel(item, correct, firstAttempt) {
 // missed: the levels with a mistake.
 function swNeedsExample(item) {
   const { seen, missed = [] } = skillModel(item.skill), level = swLevelOf(item);
-  return !seen.includes(level) && (!seen.length || missed.includes(level)) && Boolean(EXERCISE.example?.(item.skill, level, settings()));
+  return !seen.includes(level) && (!seen.length || missed.includes(level)) && EXERCISE.example?.(item.skill, level, settings());
 }
 function chosenSkills() {
   const s = settings().skills;
