@@ -259,6 +259,8 @@ Het beeld (`#stage`) blijft tijdens één vraag op dezelfde plaats en even groot
 - `gestapeld`: de tip staat onderaan, in de kolom met de uitleg. Daar komt later de feedback. De rij met de tip bovenaan vervalt, dus het beeld is hoger. Heeft het paneel geen bediening (`data-panel="narrow"`), dan staat de tip rechts naast Controleer en niet erover.
 - `eigen`: de motor deelt niets. Zorg zelf dat het beeld blijft staan.
 
+**Van vraag tot vraag.** In `gestapeld` hangt de hoogte van het beeld af van de vraag en van haar uitleg. Eén regel uitleg meer maakt het beeld lager. Heeft een vraag meer plaats nodig, dan houdt het beeld die kleinere plaats ook bij de volgende vragen. Zo springt het niet bij elke vraag. De motor doet dat vanaf 800 px. Hij doet het niet als het beeld boven of onder meer dan 3,2 rem zou verliezen, of als de inhoud er niet in past. Hou de uitleg van al je vaardigheden dus ongeveer even lang.
+
 Wat na het antwoord verdwijnt (de opdracht op het beeld, Controleer, de tip en een lege lade), blijft op zijn plaats en is enkel onzichtbaar (`visibility: hidden`).
 
 Past de vraag niet met die reservering, ook niet met de kleinste letters die de leesvoorkeur toestaat, dan geeft de motor ze voor die vraag op (`data-reserve="off"` op `#practice`). Vanaf 800 px probeert hij dan vooraf de tip en de feedback uit. Hij kiest de grootste letters waarmee de vraag, de tip en de feedback elk apart passen. Zo blijven het beeld en de letters toch even groot. Enkel als de feedback ook met de kleinste letters niet past, is er nog een probleem: de checker meldt dat. Op een smal scherm kiest de motor de letters voor de vraag alleen. Het beeld verandert daar wel als de feedback komt, en de checker meldt dat als waarschuwing.
