@@ -1165,7 +1165,7 @@ if (ctx.mode !== 'standalone' && ctx.app?.version) {
 }
 const classroom = ctx.mode === 'classroom';
 const isAssignment = Boolean(ctx.assignment);
-// In preview, Schoolwijs keeps the storage until the teacher (leerkracht) closes the app.
+// In preview, Schoolwijs keeps the storage until the teacher (leerkracht) closes the app or changes a setting.
 const persist = !classroom && ctx.mode !== 'print' && !SHOT;
 if (classroom) html.classList.add('is-classroom');
 const swCalm = () => !!SHOT || reducedMotionOn(); // no animations in test modes or with reduced motion
