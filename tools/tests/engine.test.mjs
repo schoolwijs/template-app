@@ -606,6 +606,20 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
         assert.ok(r.zooms > 2, 'the test needs different zooms');
         assert.deepEqual(r.out, []);
       });
+
+      test(`${kind} in a ui.fitIn of the app does not measure again when nothing changes`, async () => {
+        const r = await inEngine(`${SETUP}
+          let copies = 0; const cloneNode = Node.prototype.cloneNode;
+          Node.prototype.cloneNode = function (deep) { if (this.matches?.('.fill-in, .sort')) copies++; return cloneNode.call(this, deep); };
+          const sheet = document.createElement('div'); host.append(sheet); host.style.height = '16rem';
+          if (${name === 'ui.fillIn'}) ui.fillIn(sheet, { template: 'Eerst {a} en dan {b}.', cards, answers: [{ a: 'k1', b: 'k2' }], done() {} });
+          else ui.sort(sheet, { cards, bins: [{ id: 'a', html: 'A' }, { id: 'b', html: 'B' }], answers: [right, wrong], fit: ${fit}, done() {} });
+          ui.fitIn(sheet);
+          const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+          await wait(500); const start = copies; await wait(500); return { start, atRest: copies - start };`, { size: [1366, 900] });
+        assert.ok(r.start > 0, 'the test needs a component that measures its answers');
+        assert.equal(r.atRest, 0);
+      });
     }
 
     test('a card that stays in the tray keeps its size when the tray gets emptier', async () => {

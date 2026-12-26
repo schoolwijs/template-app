@@ -1956,7 +1956,7 @@ const ui = {
     // other content (cards moved, text changed, something shown or hidden): fit again. fitIn itself
     // changes only style, and the observer does not follow that: so it is not a loop.
     const isMeasure = (n) => n.classList?.contains('sw-measure');
-    const mo = new MutationObserver((list) => { if (list.some((m) => m.type !== 'childList' || [...m.addedNodes, ...m.removedNodes].some((n) => !isMeasure(n)))) later(); });
+    const mo = new MutationObserver((list) => { if (list.some((m) => !m.target.closest?.('.sw-measure') && (m.type !== 'childList' || [...m.addedNodes, ...m.removedNodes].some((n) => !isMeasure(n))))) later(); });
     mo.observe(el, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'class'] });
     swFitters.add(fit);
     cleanups.push(() => { ro.disconnect(); mo.disconnect(); cancelAnimationFrame(scheduled); swFitters.delete(fit); });
