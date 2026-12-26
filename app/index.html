@@ -2708,7 +2708,7 @@ async function handleAnswer(item, response, el) {
   }
   if (exploring) return;
   reportAnswer({ item: item.id, skills: [item.skill], correct: correct, score: assessment.score, response: response, expected: EXERCISE.correctAnswer(item), errorType: correct ? undefined : (assessment.errorType ?? 'andere'), hints: withHint ? 1 : undefined, ms: time });
-  sw.progress(state.step, questionCount());
+  sw.progress(state.step - (state.hintFor ? 1 : 0), questionCount()); // at the hint, the question is not finished
   for (const m of EXERCISE.milestones ?? []) if (m.check(stats())) reportMilestone(m.id);
   save();
 }

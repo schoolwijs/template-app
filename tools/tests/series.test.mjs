@@ -79,6 +79,14 @@ describe('a series in Chrome', { skip: HAS_CHROME ? false : `Chrome not found at
       assert.equal(r.hidden, false);
       assert.match(r.text, /Vraag 1 van 10/);
     });
+
+    test('goes up in the bar when the question is finished, not at the hint (tip) after a first mistake', async () => {
+      const r = await run(`await startSeries(); nextStep();
+        const item = state.current; await handleAnswer(item, EXERCISE.wrongAnswer(item));
+        const atHint = { hint: state.hintFor === item.id, last: progress.at(-1) };
+        await handleAnswer(item, EXERCISE.correctAnswer(item)); return { atHint, last: progress.at(-1) };`);
+      assert.deepEqual(r, { atHint: { hint: true, last: [0, 10] }, last: [1, 10] });
+    });
   });
 
   describe('the score', () => {
