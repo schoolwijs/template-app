@@ -1202,9 +1202,14 @@ async function loadModel() {
 function skillModel(skill) {
   return (model[skill] ??= { level: Math.min(N, Math.max(1, Number(settings().startNiveau) || 1)), streak: 0, wrongStreak: 0, correct: 0, wrong: 0, mastered: false, seen: [] });
 }
+async function saveModel() {
+  if (!persist) return;
+  try { await sw.storage.set('model', model); } catch (e) { console.warn('storage', e); }
+}
 async function save() {
   if (!persist) return;
-  try { await sw.storage.set('model', model); await sw.storage.set('repeat', [...new Set(state.wrongIds)].slice(-20)); } catch (e) { console.warn('storage', e); }
+  await saveModel();
+  try { await sw.storage.set('repeat', [...new Set(state.wrongIds)].slice(-20)); } catch (e) { console.warn('storage', e); }
 }
 function updateModel(item, correct, firstAttempt) {
   const m = skillModel(item.skill);
@@ -2514,6 +2519,7 @@ function nextStep() {
       if (skill && swNeedsExample(skill)) {
         const m = skillModel(skill);
         m.seen.push(m.level); state.exampleSkill = skill;
+        saveModel(); // a learner who stops at the example does not get it again
         return showExample(skill, m.level);
       }
       item ??= swOldestItem();

@@ -173,6 +173,11 @@ describe('a series in Chrome', { skip: HAS_CHROME ? false : `Chrome not found at
         steps.forEach((step, i) => { if (step.startsWith('example')) assert.equal(steps[i + 1][0], step.split(' ')[1][0], steps.join(' | ')); });
       }
     });
+
+    test('is saved as seen before the learner (leerling) answers', async () => {
+      const r = await run(`await startSeries(); return { phase: state.phase, seen: saved.model?.vergelijken.seen };`);
+      assert.deepEqual(r, { phase: 'voorbeeld', seen: [1] });
+    });
   });
 
   describe('the saved progress', () => {
