@@ -203,10 +203,9 @@ body { line-height: 1.45; }
 .sw-button--secondary { background: var(--app-card); color: var(--app-accent); box-shadow: inset 0 0 0 2px var(--app-border); }
 .sw-button--secondary:hover { background: var(--app-soft); filter: none; }
 .sw-button:is(:disabled, [aria-disabled='true']):hover { filter: none; }
-.sw-pill { background: var(--app-soft); color: var(--app-accent); }
-/* the pills in the header and on the end screen clip the text for a screen reader (.sr-only is absolute). Otherwise a long
-   skill name (vaardigheid) makes the page wider on a phone */
-:is(.header, .levels) .sw-pill { position: relative; }
+/* relative: a pill clips its text for a screen reader (.sr-only is absolute). Otherwise a long skill name (vaardigheid) makes the page
+   wider on a phone */
+.sw-pill { background: var(--app-soft); color: var(--app-accent); position: relative; }
 .sw-tile { background: var(--app-card); border-color: var(--app-border); border-radius: min(18px, var(--app-corner)); color: var(--app-ink); }
 .sw-tile:hover { border-color: var(--app-accent); }
 .sw-tile[aria-pressed='true'] { border-color: var(--app-accent); background: var(--app-soft); color: var(--app-accent); }
@@ -2565,7 +2564,7 @@ function swSetPill(el, visible, full) {
 function setPills(skill) {
   const label = SW_HEADER.skill === false ? '' : (EXERCISE.skillLabel?.(skill) ?? '');
   $('levelPill').hidden = N <= 1 || !label;
-  swSetPill($('levelPill'), label, label);
+  $('levelPill').textContent = $('levelPill').title = label;
   const num = Math.min(state.shown, questionCount());
   $('progress').hidden = SW_HEADER.progress === false;
   swSetPill($('progress'), typeof SW_HEADER.progress === 'function' ? SW_HEADER.progress(num, questionCount()) : `${num} / ${questionCount()}`, `Vraag ${num} van ${questionCount()}`);
