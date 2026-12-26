@@ -913,7 +913,7 @@ const EXERCISE = {
      the skills that had too few get their turn, in the order of the learning path
    ============================================================================ */
 // The version of part 4 and TEMPLATE-COMPONENTS. An app takes it over with tools/upgrade_motor.mjs. Raise it when you change them.
-const SW_ENGINE_VERSION = 13;
+const SW_ENGINE_VERSION = 14;
 const LEVEL_UP = 3, LEVEL_DOWN = 2, MASTERED = 3, RETRY_AFTER = 3, MAX_RETRY = 2;
 // EXERCISE.retry = { max }: how often a wrong item comes back in the series (default 2).
 const retryMax = () => EXERCISE.retry?.max ?? MAX_RETRY;
@@ -1137,9 +1137,9 @@ function stub() {
   const report = (m, p) => { log.push({ m, p }); console.info('[standalone]', m, p ?? ''); };
   let n = 0, correct = 0;
   return {
-    context: { protocol: 1, app: { id: 'standalone', version: '0', title: document.title }, mode: 'standalone', variant: PARAMS.get('variant'), locale: 'nl-BE', learner: null, assignment: null, class: null, subject: null, settings: {}, preferences: { sound: true, reducedMotion: false, reading: 'default', readAloud: false } },
+    context: { protocol: 1, app: { id: 'standalone', version: '0', title: document.title }, mode: 'standalone', variant: PARAMS.get('variant'), locale: 'nl-BE', learner: null, assignment: null, request: null, class: null, subject: null, settings: {}, preferences: { sound: true, reducedMotion: false, reading: 'default', readAloud: false } },
     ready: () => report('ready'), progress: (d, t) => report('progress', { d, t }), exit: () => report('exit'),
-    choose: async () => null, on: () => () => {},
+    on: () => () => {},
     evidence: {
       answer: async (a) => { n++; if (a.correct || a.score === 1) correct++; report('answer', a); return { reward: empty }; },
       milestone: async (id) => { report('milestone', id); return { reward: empty, first: true }; },
@@ -1188,7 +1188,7 @@ if (ctx.mode !== 'standalone' && ctx.app?.version) {
 const classroom = ctx.mode === 'classroom';
 const isAssignment = Boolean(ctx.assignment);
 // In preview, Schoolwijs keeps the storage until the teacher (leerkracht) closes the app or changes a setting.
-const persist = !classroom && ctx.mode !== 'print' && !SHOT;
+const persist = !classroom && !SHOT;
 if (classroom) html.classList.add('is-classroom');
 const swCalm = () => !!SHOT || reducedMotionOn(); // no animations in test modes or with reduced motion
 const reducedMotionOn = () => html.dataset.swReducedMotion === 'true' || matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -2991,7 +2991,7 @@ document.title = EXERCISE.title;
 await Promise.all([swWaitForVoices(), swWaitForFonts()]);
 
 if (SHOT === 'start') showStart();
-else if (SHOT === 'print' || ctx.mode === 'print') showPrint(false);
+else if (SHOT === 'print' || ctx.request?.type === 'print') showPrint(false);
 else if (SHOT === 'voorbeeld' || SHOT === 'vraag') await startSeries();
 else if (SHOT === 'juist') {
   // correct at the first attempt: the short confirmation (in the test modes the engine does not continue by itself), or with read the feedback

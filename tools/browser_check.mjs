@@ -68,11 +68,11 @@ const FAKE_SDK = `(() => {
   const sw = {
     context: {
       protocol: 1, app: { id: 'check', version: '0', title: document.title }, mode: ${JSON.stringify(MODE)},
-      variant: new URLSearchParams(location.search).get('variant'), locale: 'nl-BE', learner: null, assignment: null, class: null, subject: null,
+      variant: new URLSearchParams(location.search).get('variant'), locale: 'nl-BE', learner: null, assignment: null, request: null, class: null, subject: null,
       settings: {}, preferences: { sound: true, reducedMotion: false, reading: 'default', readAloud: false },
     },
     ready: () => report('ready'), progress: (d, t) => report('progress', { d, t }), exit: () => report('exit'),
-    choose: async () => null, on: () => () => {},
+    on: () => () => {},
     evidence: {
       answer: async (a) => { n++; if (a.correct || a.score === 1) correct++; report('answer', a); return { reward: empty }; },
       milestone: async (id) => { report('milestone', id); return { reward: empty, first: true }; },
