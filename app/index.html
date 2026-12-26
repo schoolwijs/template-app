@@ -911,7 +911,7 @@ const EXERCISE = {
      the skills that had too few get their turn, in the order of the learning path
    ============================================================================ */
 // The version of part 4 and TEMPLATE-COMPONENTS. An app takes it over with tools/upgrade_motor.mjs. Raise it when you change them.
-const SW_ENGINE_VERSION = 11;
+const SW_ENGINE_VERSION = 12;
 const LEVEL_UP = 3, LEVEL_DOWN = 2, MASTERED = 3, RETRY_AFTER = 3, MAX_RETRY = 2;
 // EXERCISE.retry = { max }: how often a wrong item comes back in the series (default 2).
 const retryMax = () => EXERCISE.retry?.max ?? MAX_RETRY;
@@ -2486,6 +2486,7 @@ async function startSeries() {
   if (SHOT && SHOT !== 'voorbeeld') for (const s of EXERCISE.skills) for (let n = 1; n <= N; n++) skillModel(s).seen.push(n); // test modes: no examples
   if (SHOT && SHOT_LEVEL) for (const s of EXERCISE.skills) skillModel(s).level = Math.min(N, SHOT_LEVEL);
   showScreen('practice');
+  sw.progress(0, questionCount());
   nextStep();
 }
 
@@ -2559,7 +2560,9 @@ function showExample(skill, level) {
 
 // The header: the skill (vaardigheid) and the progress ("3 / 10"). A screen reader says "Vraag 3 van 10".
 // EXERCISE.header = { title, skill, progress } hides a part (false). progress can also be a function that gives another text:
-// progress(num, count). The level (niveau) is not in the header: each skill has its own, so it would jump up and down.
+// progress(num, count). In a mode with the bar of Schoolwijs, the header never shows the progress: the bar counts the finished
+// questions, so the header would be one ahead. The level (niveau) is not in the header: each skill has its own, so it would jump up and down.
+const swHasBar = !['standalone', 'guest'].includes(ctx.mode);
 const SW_HEADER = { title: true, skill: true, progress: true, ...(EXERCISE.header ?? {}) };
 function swSetPill(el, visible, full) {
   const a = document.createElement('span'); a.setAttribute('aria-hidden', 'true'); a.textContent = visible;
@@ -2571,7 +2574,7 @@ function setPills(skill) {
   $('levelPill').hidden = N <= 1 || !label;
   $('levelPill').textContent = $('levelPill').title = label;
   const num = Math.min(state.shown, questionCount());
-  $('progress').hidden = SW_HEADER.progress === false;
+  $('progress').hidden = SW_HEADER.progress === false || swHasBar;
   swSetPill($('progress'), typeof SW_HEADER.progress === 'function' ? SW_HEADER.progress(num, questionCount()) : `${num} / ${questionCount()}`, `Vraag ${num} van ${questionCount()}`);
 }
 
