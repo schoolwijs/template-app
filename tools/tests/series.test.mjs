@@ -31,8 +31,8 @@ const PLAY = `
     return asked;
   };`;
 const pairs = (n) => JSON.stringify(Array.from({ length: n }, (_, i) => `v1-1-${i + 2}`));
-const run = (code, settings = {}, changes = {}) => inEngine(`${PLAY}\n${code}`, {
-  query: '', ctx: context({ variant: 'sjabloon-demo-tot-100', settings: { skills: ['vergelijken'], aantal: 10, ...settings }, ...changes }),
+const run = (code, settings = {}, changes = {}, edit = undefined) => inEngine(`${PLAY}\n${code}`, {
+  edit, query: '', ctx: context({ variant: 'sjabloon-demo-tot-100', settings: { skills: ['vergelijken'], aantal: 10, ...settings }, ...changes }),
 });
 /** The level of each question: an id of the demo starts with the letter of the skill (vaardigheid) and the level. */
 const levels = (asked) => asked.map((id) => Number(id[1]));
@@ -91,22 +91,65 @@ describe('a series in Chrome', { skip: HAS_CHROME ? false : `Chrome not found at
 
   describe('the score', () => {
     const end = "{ ...done, text: $('endScore').textContent, title: $('endTitle').textContent }";
+    const alone = { mode: 'standalone' }; // Schoolwijs shows the score itself
 
     test('each question is one point, also a retry: one mistake in 10 gives 9 of 10', async () => {
-      const r = await run(`await play((item, n) => n === 1); return ${end};`);
+      const r = await run(`await play((item, n) => n === 1); return ${end};`, {}, alone);
       assert.deepEqual(r, { score: 9, max: 10, text: '9 van de 10 juist', title: 'Goed gedaan!' });
     });
 
     test('a correct answer after a hint gives no point', async () => {
       const r = await run(`const hints = []; sw.evidence.answer = async (a) => { if (a.hints) hints.push(a.correct); return {}; };
-        await play(() => true); return { hints, end: ${end} };`);
+        await play(() => true); return { hints, end: ${end} };`, {}, alone);
       assert.ok(r.hints.length > 0 && r.hints.every(Boolean), 'the learner answered correctly after each hint');
       assert.deepEqual(r.end, { score: 0, max: 10, text: '0 van de 10 juist', title: 'Dit lukte nog niet' });
     });
 
     test('everything correct is the maximum', async () => {
-      const r = await run(`await play(); return ${end};`);
+      const r = await run(`await play(); return ${end};`, {}, alone);
       assert.deepEqual(r, { score: 10, max: 10, text: '10 van de 10 juist', title: 'Alles in één keer juist!' });
+    });
+  });
+
+  // The result card (resultaatkaart) of Schoolwijs has the score. It covers the app, so the learner reads the end screen first.
+  describe('the end screen', () => {
+    const end = `{ done, exits, title: $('endTitle').textContent, score: $('endScore').textContent, text: $('endText').textContent, pills: $('endLevels').children.length,
+      eyebrow: document.querySelector('#end .sw-eyebrow').checkVisibility(), button: $('swDone')?.checkVisibility() ? $('swDone').textContent : null, focus: document.activeElement.id, described: $('swDone')?.getAttribute('aria-describedby') }`;
+    const COUNT_EXITS = "let exits = 0; sw.exit = () => { exits++; }; EXERCISE.endText = () => '<p>Onthoud dit.</p>';";
+    const LATER = { title: 'Reeks klaar!', score: '', text: 'Onthoud dit.', pills: 1, eyebrow: false, button: 'Klaar', focus: 'swDone', described: 'endText' };
+
+    for (const mode of ['learner', 'guest', 'preview']) {
+      test(`in the mode ${mode} stays until the button Klaar, and leaves the score to the card`, async () => {
+        const r = await run(`${COUNT_EXITS} await play(); const end = ${end}; $('swDone').click(); return { end, exits };`, {}, { mode });
+        assert.deepEqual(r, { end: { ...LATER, done: { score: 10, max: 10, card: 'later' }, exits: 0 }, exits: 1 });
+      });
+    }
+
+    test('on the classroom (digibord) does the same, without a score', async () => {
+      const r = await run(`${COUNT_EXITS} await play(); return ${end};`, {}, { mode: 'classroom' });
+      assert.deepEqual(r, { ...LATER, done: { card: 'later' }, exits: 0 });
+    });
+
+    test('has no button in a live session (live sessie), because the class goes on together', async () => {
+      const r = await run(`${COUNT_EXITS} sw.live = {}; await play(); return ${end};`);
+      assert.equal(r.button, null);
+      assert.deepEqual(r.done, { score: 10, max: 10 });
+    });
+
+    test('has no button without Schoolwijs, and then it shows the score', async () => {
+      const r = await run(`${COUNT_EXITS} await play(); return ${end};`, {}, { mode: 'standalone' });
+      assert.deepEqual([r.button, r.title, r.score, r.eyebrow], [null, 'Alles in één keer juist!', '10 van de 10 juist', true]);
+      assert.deepEqual(r.done, { score: 10, max: 10 });
+    });
+
+    test('without a text or levels (niveaus) has nothing to read, so the card comes by itself', async () => {
+      const r = await run(`EXERCISE.endText = undefined; await play(); return ${end};`.replace('exits,', ''), {}, {}, (text) => text.replace(/^const N = .*$/m, 'const N = 1;'));
+      assert.deepEqual([r.button, r.score, r.done], [null, '10 van de 10 juist', { score: 10, max: 10 }]);
+    });
+
+    test('has one button after a second series', async () => {
+      const r = await run(`${COUNT_EXITS} await play(); await play(); return document.querySelectorAll('#end button').length;`);
+      assert.equal(r, 1);
     });
   });
 
@@ -117,10 +160,10 @@ describe('a series in Chrome', { skip: HAS_CHROME ? false : `Chrome not found at
     });
 
     test('keeps its length when the pool is empty: then the item of the longest time ago comes again, and it can score', async () => {
-      const r = await run(`pool('vergelijken', ${pairs(4)}); return { asked: await play(), done };`);
+      const r = await run(`pool('vergelijken', ${pairs(4)}); return { asked: await play(), score: done.score };`);
       assert.equal(new Set(r.asked.slice(0, 4)).size, 4);
       assert.deepEqual(r.asked.slice(4), [...r.asked.slice(0, 4), ...r.asked.slice(0, 2)]);
-      assert.deepEqual(r.done, { score: 10, max: 10 });
+      assert.equal(r.score, 10);
     });
 
     test('never shows the same item twice in a row, also with mistakes in a very small pool', async () => {
@@ -240,7 +283,7 @@ describe('a series in Chrome', { skip: HAS_CHROME ? false : `Chrome not found at
       const r = await run(`saved.model = { vergelijken: { niveau: 2, reeks: 1, gezien: [1, 2] } }; const asked = await play(); return { n: asked.length, first: asked[0], done, level: saved.model.vergelijken.level };`);
       assert.equal(r.n, 10);
       assert.match(r.first, /^v1-/);
-      assert.deepEqual(r.done, { score: 10, max: 10 });
+      assert.equal(r.done.score, 10);
       assert.ok(Number.isInteger(r.level), `the level in the storage is ${r.level}`);
     });
 

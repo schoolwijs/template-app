@@ -74,8 +74,20 @@ Begin een eigen naam in deel 3 niet met `sw`. Gebruik ook geen `$`, `html`, `ui`
 | `afterHint(item, response, verdict, { stage, panel, ui, classroom, hint, previous })` | Niet verplicht: na de eerste fout, op de tweede kans. De vraag staat er dan opnieuw, met de tip en het vorige antwoord. Duid bv. het foute stuk aan in het beeld. Het beeld blijft bruikbaar: vergrendel het niet. |
 | `correctAnswer(item)`, `wrongAnswer(item)` | Voor de automatische test. Het foute antwoord is de fout die leerlingen het vaakst maken. |
 | `milestones` | `[{ id, check(stats) }]`, 2 tot 5. Elke leerling kan de eerste halen. |
-| `endText(stats)`, `chooseSkill(…)` | Niet verplicht: tekst op het eindscherm, en een eigen keuze van de volgende vaardigheid. De titel van het eindscherm kiest de motor eerlijk naar de score: lof pas vanaf 8 op 10. Bij 0 juist staat er "Dit lukte nog niet". Zeg in `endText` wat de leerling nu kan oefenen. |
+| `endText(stats)`, `chooseSkill(…)` | Niet verplicht: tekst op het eindscherm (zie [Het eindscherm](#het-eindscherm)), en een eigen keuze van de volgende vaardigheid. Zeg in `endText` wat de leerling nu kan oefenen, en niet de score. |
 | `variants` | Niet verplicht: per `id` van een variant in `schoolwijs.json` de velden van `EXERCISE` die de variant vervangt (zie [Varianten](#varianten)) |
+
+### Het eindscherm
+
+Na de laatste vraag toont de motor "Reeks klaar!", de tekst van `endText`, het niveau van elke vaardigheid en de knop "Klaar". Schoolwijs bewaart de reeks meteen. De resultaatkaart van Schoolwijs, met de titel en de score, komt pas na een tik op "Klaar" of "Stoppen". Zo kan de leerling eerst lezen wat er staat.
+
+Er is geen knop:
+
+- in een live sessie: daar komt geen kaart, want de klas gaat samen verder;
+- zonder Schoolwijs, zoals in de testmodi;
+- in een app zonder `endText` en zonder niveaus: er is dan niets te lezen, en de kaart komt vanzelf.
+
+Dan staan de titel en de score op het eindscherm zelf. Op het digibord staat er nooit een score. De motor kiest de titel eerlijk naar de score: lof pas vanaf 8 op 10. Bij 0 juist staat er "Dit lukte nog niet".
 
 ### Varianten
 

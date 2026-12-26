@@ -610,6 +610,8 @@ html[data-sw-reading='large'] .sw-print-actions .sw-button { min-height: 2.15rem
 .sw-dots { display: inline-flex; gap: .2em; margin-left: .45em; }
 .sw-dot { box-sizing: border-box; width: .65em; height: .65em; border: .13em solid; border-radius: 50%; }
 .sw-dot--full { background: currentColor; }
+#swDone { margin-top: 1.2rem; }
+#end .score:empty { display: none; }
 /* Version of the app: small and gray in the corner of the start screen, as the Schoolwijs management page shows it */
 .sw-version { position: fixed; right: .5rem; bottom: .25rem; margin: 0; font: 600 .7rem/1 var(--app-font); pointer-events: none; }
 /* <<< TEMPLATE-COMPONENTS */
@@ -676,7 +678,7 @@ html[data-sw-reading='large'] .sw-print-actions .sw-button { min-height: 2.15rem
     <div class="sw-card panel" id="panel" aria-live="polite"></div>
   </section>
 
-  <!-- 3. End (the player then shows the result card itself, with 'Nog eens') -->
+  <!-- 3. End (the engine adds the button Klaar; the player then shows the result card, with 'Nog eens') -->
   <section class="screen" id="end" hidden aria-labelledby="endTitle">
     <div class="sw-card">
       <p class="sw-eyebrow">Reeks klaar</p>
@@ -911,7 +913,7 @@ const EXERCISE = {
      the skills that had too few get their turn, in the order of the learning path
    ============================================================================ */
 // The version of part 4 and TEMPLATE-COMPONENTS. An app takes it over with tools/upgrade_motor.mjs. Raise it when you change them.
-const SW_ENGINE_VERSION = 12;
+const SW_ENGINE_VERSION = 13;
 const LEVEL_UP = 3, LEVEL_DOWN = 2, MASTERED = 3, RETRY_AFTER = 3, MAX_RETRY = 2;
 // EXERCISE.retry = { max }: how often a wrong item comes back in the series (default 2).
 const retryMax = () => EXERCISE.retry?.max ?? MAX_RETRY;
@@ -1214,10 +1216,10 @@ async function reportMilestone(id) {
   try { await sw.evidence.milestone(id); } catch (e) { console.warn('evidence.milestone', e); }
 }
 let completed = false;
-async function reportDone(score, max) {
+async function reportDone(score, max, isCardLater) {
   if (completed) return; // exactly once
   completed = true; html.dataset.swComplete = '1';
-  try { return await sw.evidence.complete(classroom ? {} : { score, max }); } catch (e) { console.warn('evidence.complete', e); }
+  try { return await sw.evidence.complete({ ...(classroom ? {} : { score, max }), ...(isCardLater ? { card: 'later' } : {}) }); } catch (e) { console.warn('evidence.complete', e); }
 }
 
 // ---------- Learner model (adaptive) ----------
@@ -2842,20 +2844,36 @@ function swLevelPill(skill) {
   pill.firstChild.append(dots, mastered ? ' ★' : '');
   return pill;
 }
+// The button that asks Schoolwijs for the result card (resultaatkaart).
+function swDoneButton() {
+  const b = document.createElement('button'); b.className = 'sw-button'; b.id = 'swDone'; b.type = 'button'; b.textContent = 'Klaar';
+  b.setAttribute('aria-describedby', 'endText'); // the focus comes here at once, so a screen reader also says the text above it
+  b.addEventListener('click', () => sw.exit());
+  return b;
+}
 async function finish() {
   cleanUp();
   const max = questionCount();
   const score = state.points; // one point for each question that is correct without a hint, also for a retry
   for (const m of EXERCISE.milestones ?? []) if (m.check({ ...stats(), done: true })) reportMilestone(m.id);
   await save();
-  $('endTitle').textContent = classroom ? 'Reeks klaar!' : swEndTitle(score, max);
-  $('endScore').textContent = classroom ? '' : `${score} van de ${max} juist`;
-  $('endText').innerHTML = EXERCISE.endText?.(stats()) ?? '';
+  const endText = EXERCISE.endText?.(stats()) ?? '';
+  // The result card covers this screen and has the score. So when there is something to read here, the card waits for a button.
+  // Without Schoolwijs, and in a live session (live sessie), no card comes.
+  const isCardLater = ctx.mode !== 'standalone' && !sw.live && (Boolean(endText) || N > 1);
+  const showsScore = !classroom && !isCardLater;
+  $('endTitle').textContent = showsScore ? swEndTitle(score, max) : 'Reeks klaar!';
+  document.querySelector('#end .sw-eyebrow').hidden = isCardLater; // the title says the same
+  $('endScore').textContent = showsScore ? `${score} van de ${max} juist` : '';
+  $('endText').innerHTML = endText;
   $('endLevels').replaceChildren(...(N > 1 ? chosenSkills().map(swLevelPill) : []));
   $('progress').hidden = true; $('levelPill').hidden = true;
   swPhase('einde');
+  $('swDone')?.remove();
+  if (isCardLater) $('endLevels').after(swDoneButton());
   showScreen('end');
-  await reportDone(score, max);
+  $('swDone')?.focus({ preventScroll: true });
+  await reportDone(score, max, isCardLater);
 }
 
 // Keyboard: 1–9 chooses a tile. Enter or space = Next (the focus is already on the button).
