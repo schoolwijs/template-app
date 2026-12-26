@@ -552,6 +552,32 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
       for (const [before, after] of r.with) assert.equal(before, after);
     });
 
+    // The app calls ui.fitIn itself, on an element around the component.
+    for (const name of ['ui.fillIn', 'ui.sort']) {
+      test(`${name} in a ui.fitIn of the app keeps its room, its zoom and the letters, also with the cards in place`, async () => {
+        const r = await inEngine(`${SETUP}
+          const words = ['ja', 'onafhankelijkheid', 'een heel lang antwoord', 'nee', 'misschien', 'nog een kaart'].map((html, i) => ({ id: 'w' + i, html }));
+          const slots = { a: 'w1', b: 'w2', c: 'w4' }, other = { a: 'w2', b: 'w0', c: 'w5' };
+          const build = (start) => {
+            host.replaceChildren(); const sheet = document.createElement('div'); sheet.style.padding = '1rem'; host.append(sheet);
+            if (${name === 'ui.fillIn'}) ui.fillIn(sheet, { template: '<p>Eerst {a} en dan {b}.</p><p>Op het einde komt {c} in deze zin.</p>', cards: words, start, answers: [slots, other], done() {} });
+            else ui.sort(sheet, { cards, bins: [{ id: 'a', html: 'A' }, { id: 'b', html: 'B' }], start, answers: [right, wrong], fit: false, done() {} });
+            ui.fitIn(sheet);
+          };
+          const filled = ${name === 'ui.fillIn'} ? slots : right, out = [], zooms = new Set(), letters = document.head.appendChild(document.createElement('style'));
+          const state = () => { const z = host.firstChild.style.zoom || '1'; zooms.add(z); return [z, sizes('.fill-slot, .fill-tray, .bin-content, .source-bin')].join(' '); };
+          host.style.display = 'flex'; host.style.flexDirection = 'column'; host.style.flex = 'none';
+          for (let height = 16; height <= 56; height += 4) {
+            host.style.height = height + 'rem';
+            const seen = [{}, filled].map((start) => { letters.textContent = ''; build(start); for (const size of ['125%', '115%']) { letters.textContent = 'html { font-size: ' + size + ' !important; }'; swFitAgain(); } return state(); });
+            if (seen[0] !== seen[1]) out.push(height + ': ' + seen.join(' → '));
+          }
+          return { out, zooms: zooms.size };`, { size: [1366, 900] });
+        assert.ok(r.zooms > 2, 'the test needs different zooms');
+        assert.deepEqual(r.out, []);
+      });
+    }
+
     test('leaves no copies, and keeps the focus on a card', async () => {
       const r = await inEngine(`${SETUP}
         sort({ answers: [right, wrong] });

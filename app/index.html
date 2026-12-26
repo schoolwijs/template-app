@@ -1399,7 +1399,7 @@ const swNoButton = { button: null, status: () => {} };
 // targets: the elements that hold the cards. pairs(answer) gives [card id, index of the target]. width: keep the width too.
 // Gives a function that measures and sets the sizes, or null without answers.
 // data-room on #practice is 'on' while the engine keeps this room, and 'off' after it gave the room up (see measureOverflow).
-const swRooms = new Set();
+const swRooms = new Map(); // the component → the function that measures and sets its room, or null when ui.sort gives it to its own ui.fitIn
 const swAnswered = () => ['juist', 'feedback'].includes($('practice').dataset.phase) && !('try' in $('practice').dataset); // data-try: see swTryAnswer
 function swKeepRoom(w, answers, { cards: all, targets, tray, pairs, width = false }) {
   const order = all.map((k) => String(k.id)); // the order in the tray, also when an app builds the question again with cards in the bins
@@ -1427,7 +1427,7 @@ function swKeepRoom(w, answers, { cards: all, targets, tray, pairs, width = fals
     }
     copy.remove();
   };
-  swRooms.add(w); cleanups.push(() => swRooms.delete(w));
+  swRooms.set(w, null); cleanups.push(() => swRooms.delete(w));
   return () => {
     if (!w.isConnected || !w.getClientRects().length) return;
     if (!swAnswered()) measure();
@@ -1437,9 +1437,11 @@ function swKeepRoom(w, answers, { cards: all, targets, tray, pairs, width = fals
     set(realTray, traySize, keep);
   };
 }
-// The room of a component without ui.fitIn: the engine sets it again at each letter size.
-function swFollowLetters(room) {
+// The room of a component without a ui.fitIn of its own: the engine sets it again at each letter size, and so does a ui.fitIn around
+// the component before it measures.
+function swFollowLetters(w, room) {
   if (!room) return;
+  swRooms.set(w, room);
   swFitters.add(room); cleanups.push(() => swFitters.delete(room));
   room();
 }
@@ -1707,7 +1709,7 @@ const ui = {
     const binIds = bins.map((b) => String(b.id));
     const room = swKeepRoom(w, answers, { cards, targets: '.bin-content', tray: '.source-bin', pairs: (a) => Object.entries(a).map(([k, b]) => [k, binIds.indexOf(String(b))]) });
     if (fit) fitter = ui.fitIn(w, { letters: '.card, .bin-title', room });
-    else swFollowLetters(room);
+    else swFollowLetters(w, room);
     refresh();
     button?.addEventListener('click', () => { locked = true; drag.clear(); refresh(); done(placement()); });
     if (readOnly) swReadOnly(w);
@@ -1781,7 +1783,7 @@ const ui = {
     drag = ui.drag(w, { source: '.fill-card', target: '.fill-slot, .fill-tray', onChoose: (c) => { picked = c; refresh(); }, place(b, d) { if (locked) return; if (d.classList.contains('fill-slot')) placeIn(b, d); else putBack(b); refresh(); } });
     for (const [slot, id] of Object.entries(start ?? {})) { const v = slots.find((x) => x.dataset.slot === slot), k = tray.querySelector(`.fill-card[data-id="${CSS.escape(String(id))}"]`); if (v && k) placeIn(k, v); }
     const slotIds = slots.map((v) => v.dataset.slot);
-    swFollowLetters(swKeepRoom(w, answers, { cards, targets: '.fill-slot', tray: '.fill-tray', pairs: (a) => Object.entries(a).map(([v, k]) => [k, slotIds.indexOf(v)]), width: true }));
+    swFollowLetters(w, swKeepRoom(w, answers, { cards, targets: '.fill-slot', tray: '.fill-tray', pairs: (a) => Object.entries(a).map(([v, k]) => [k, slotIds.indexOf(v)]), width: true }));
     refresh();
     button?.addEventListener('click', () => { locked = true; drag.clear(); refresh(); done(filling()); });
     if (readOnly) swReadOnly(w);
@@ -1866,8 +1868,10 @@ const ui = {
     const outer = el.parentElement;
     const isVisible = (x) => !x.closest('.sr-only') && (x.checkVisibility ? x.checkVisibility({ opacityProperty: true, visibilityProperty: true }) : x.getClientRects().length > 0);
     // The space that is needed (el at its natural size) against the space that the parent has left: the factor k.
+    const rooms = () => (room ? [room] : [...swRooms].filter(([w, set]) => set && el.contains(w)).map(([, set]) => set));
+    const setRooms = () => rooms().forEach((set) => set());
     const factor = () => {
-      room?.(); // the white space and the zoom change how much room the cards need
+      setRooms(); // the white space and the zoom change how much room the cards need
       const old = el.getAttribute('style') ?? '', zoom = el.style.zoom;
       el.style.flex = 'none'; el.style.height = 'auto'; el.style.minHeight = '0'; el.style.maxHeight = 'none';
       const z = Number(zoom) || 1; // scrollHeight and scrollWidth do not count the zoom of el itself
@@ -1901,7 +1905,7 @@ const ui = {
       if (!el.isConnected || !outer || !outer.clientHeight || getComputedStyle(outer).display === 'contents') return;
       // With room, the content has the same size after the answer. So the fit of the question stays, as long as it fits.
       const now = `${getComputedStyle(html).fontSize} ${outer.clientWidth}x${outer.clientHeight} ${$('practice').dataset.room}`;
-      if (room && swAnswered() && now === question && factor().k >= 0.995) return;
+      if (rooms().length && swAnswered() && now === question && factor().k >= 0.995) return;
       question = now;
       restore(); el.style.zoom = '';
       const z0 = Number(getComputedStyle(el).zoom) || 1; // a zoom from the CSS of the app stays the base
@@ -1918,11 +1922,13 @@ const ui = {
           const textParent = n.parentElement;
           if (n.data.trim() && !textParent.closest('svg') && isVisible(textParent)) smallest = Math.min(smallest, parseFloat(getComputedStyle(textParent).fontSize) || Infinity);
         }
+        // The status next to Controleer is empty when all cards are in place. It counts then too, so the zoom does not depend on the cards.
+        if (!swAnswered()) for (const x of el.querySelectorAll('.check-row .status')) smallest = Math.min(smallest, parseFloat(getComputedStyle(x).fontSize) || Infinity);
       }
       const rem = parseFloat(getComputedStyle(html).fontSize) || 16;
       let k = m.k;
       if (Number.isFinite(smallest)) k = Math.max(k, Math.min(1, (minLetter * rem) / (smallest * z0)));
-      if (k < 0.995) { el.style.zoom = String(Math.floor(z0 * k * 100) / 100); room?.(); }
+      if (k < 0.995) { el.style.zoom = String(Math.floor(z0 * k * 100) / 100); setRooms(); }
     };
     // after a new zoom, the engine checks again if the large letters still fit (only smaller, so this stops)
     const refit = () => { fit(); requestAnimationFrame(() => swFitLetters(false)); };
