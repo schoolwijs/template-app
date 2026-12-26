@@ -187,6 +187,17 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
         assert.deepEqual(r.series[1], r.alone[1]);
       });
 
+      test('gives the stage its own place back when the real feedback is longer than expected', async () => {
+        // The second question has a stage that is as full as the one of the first question, and then an explanation that is as long.
+        const fill = `if (n === 4) { $('stage').innerHTML = '<button style="flex: none; height: ' + out.alone[0][1] + 'px">'; $('stage').style.padding = '0'; $('stage').style.border = '0'; measureOverflow(); }`;
+        const r = await inEngine(series([6, 4], fill).replace('return out;', `const kept = $('stage').style.marginBottom;
+          showFeedback({ ...make.call(EXERCISE, state.current, EXERCISE.wrongAnswer(state.current)), explanation: '<p>' + 'regel<br>'.repeat(6) + '</p>' }, false, [], false); measureOverflow(false);
+          return { kept, reserve: $('practice').dataset.reserve ?? 'on', tooBig: swTooBig(), height: Math.round($('stage').getBoundingClientRect().height), first: out.series[0][1] };`), { ...gestapeld, size: [1366, 800] });
+        assert.ok(parseFloat(r.kept) > 0, 'the test needs a stage that kept the place of the first question');
+        assert.deepEqual([r.reserve, r.tooBig], ['on', false]);
+        assert.ok(r.height >= r.first, `${r.height} < ${r.first}`);
+      });
+
       test('gives the stage the height of the hint row that is gone', async () => {
         const r = await inEngine(`${states()} return { subBottom: (document.querySelector('.question-sub') ?? document.querySelector('.question')).getBoundingClientRect().bottom, stageTop: $('stage').getBoundingClientRect().top };`, gestapeld);
         assert.ok(r.stageTop - r.subBottom < 16, `the stage starts under the question (${r.stageTop - r.subBottom} px), without a row for the hint`);

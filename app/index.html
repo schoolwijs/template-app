@@ -1036,6 +1036,7 @@ const swFitAgain = () => { for (const fit of swFitters) fit(); };
 function swSettledTooBig(settingLetters = false) { swFitAgain(); return swTooBig(settingLetters); }
 const swLetterRange = () => (matchMedia('(min-width: 1600px) and (min-height: 800px)').matches ? SW_CLASSROOM : SW_LETTERS[html.dataset.swReading] ?? []);
 function swFitLetters(restart = true) {
+  if (!restart && $('stage').style.marginTop && swSettledTooBig()) swFreeStage(); // the real feedback can be longer than expected
   const [from, to] = swLetterRange();
   if (!from) { html.style.removeProperty('font-size'); swFitAgain(); return; }
   if (restart) html.style.removeProperty('font-size');
