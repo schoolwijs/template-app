@@ -884,9 +884,8 @@ const EXERCISE = {
    Adaptive learning:
    - learner model per skill {level, streak, wrongStreak, correct, wrong, mastered, explainedCorrect},
      saved through sw.storage ('model') across sessions (not in classroom mode)
-   - 2× in a row correct (first attempt) → level up; 2× in a row wrong → level down
-   - quick start: a skill without history rises after 1× correct, until the first mistake
-   - new level → first a worked example (during the quick start only at level 1)
+   - 3× in a row correct (first attempt) → level up; 2× in a row wrong → level down
+   - new level → first a worked example
    - first attempt correct → short ✓ Juist!, and after 1 s it continues by itself (not in the classroom; EXERCISE.afterCorrect/verdict.read: the explanation,
      always ('read') or the first 2 times per skill and level ('first'))
    - first attempt wrong and the app has a hint → first the hint and a second chance, only then the explanation
@@ -904,8 +903,8 @@ const EXERCISE = {
      the skills that had too few get their turn, in the order of the learning path
    ============================================================================ */
 // The version of part 4 and TEMPLATE-COMPONENTS. An app takes it over with tools/upgrade_motor.mjs. Raise it when you change them.
-const SW_ENGINE_VERSION = 10;
-const LEVEL_UP = 2, LEVEL_DOWN = 2, MASTERED = 3, RETRY_AFTER = 3, MAX_RETRY = 2;
+const SW_ENGINE_VERSION = 11;
+const LEVEL_UP = 3, LEVEL_DOWN = 2, MASTERED = 3, RETRY_AFTER = 3, MAX_RETRY = 2;
 // EXERCISE.retry = { max }: how often a wrong item comes back in the series (default 2).
 const retryMax = () => EXERCISE.retry?.max ?? MAX_RETRY;
 const SW_COVERAGE = 2; // each chosen skill gets ±2 questions per series (see chooseSkill)
@@ -1143,7 +1142,6 @@ const ctx = sw.context;
 // Variants: the fields of the variant replace those of EXERCISE, as in schoolwijs.json.
 const SW_VARIANT = swChooseVariant();
 if (SW_VARIANT) Object.assign(EXERCISE, EXERCISE.variants[SW_VARIANT]);
-const SW_QUICK_START = (EXERCISE.quickStart ?? true) && SHOT !== 'voorbeeld'; // scherm=voorbeeld shows every level
 function swChooseVariant() {
   const ids = Object.keys(EXERCISE.variants ?? {});
   if (!ids.length) return null;
@@ -1202,7 +1200,7 @@ async function loadModel() {
   try { return Object.fromEntries(Object.entries(await sw.storage.get('model') ?? {}).filter(([, m]) => Number.isInteger(m?.level))); } catch { return {}; }
 }
 function skillModel(skill) {
-  return (model[skill] ??= { level: Math.min(N, Math.max(1, Number(settings().startNiveau) || 1)), streak: 0, wrongStreak: 0, correct: 0, wrong: 0, mastered: false, seen: [], quick: SW_QUICK_START });
+  return (model[skill] ??= { level: Math.min(N, Math.max(1, Number(settings().startNiveau) || 1)), streak: 0, wrongStreak: 0, correct: 0, wrong: 0, mastered: false, seen: [] });
 }
 async function save() {
   if (!persist) return;
@@ -1214,15 +1212,10 @@ function updateModel(item, correct, firstAttempt) {
   if (!firstAttempt) return message; // retries do not steer the level
   if (correct) {
     m.correct++; m.streak++; m.wrongStreak = 0;
-    if ((m.streak >= LEVEL_UP || m.quick) && m.level < N) {
-      // The first level up of the quick start (snelle start) says why the level goes up after one correct answer.
-      const explain = m.quick && m.correct === 1;
-      m.level++; m.streak = 0;
-      message.push(explain ? `Je kan dit al! Naar niveau ${m.level}.` : `Sterk! Je gaat naar niveau ${m.level}.`);
-    }
+    if (m.streak >= LEVEL_UP && m.level < N) { m.level++; m.streak = 0; message.push(`Sterk! Je gaat naar niveau ${m.level}.`); }
     else if (m.level === N && m.streak >= MASTERED && !m.mastered) { m.mastered = true; message.push(`Je beheerst ${EXERCISE.skillLabel?.(item.skill) ?? item.skill}!`); }
   } else {
-    m.wrong++; m.streak = 0; m.wrongStreak++; m.quick = false;
+    m.wrong++; m.streak = 0; m.wrongStreak++;
     if (m.wrongStreak >= LEVEL_DOWN && m.level > 1) { m.level--; m.wrongStreak = 0; message.push(`We oefenen even op niveau ${m.level}.`); }
   }
   return message;
@@ -1232,8 +1225,10 @@ function chosenSkills() {
   const list = (Array.isArray(s) && s.length ? s : EXERCISE.skills).filter((k) => EXERCISE.skills.includes(k));
   return list.length ? list : EXERCISE.skills;
 }
+// In an app without levels (niveaus), this many correct answers show that the learner can do a skill apart.
+const SW_CORRECT_APART = 2;
 // "Can the learner do this skill apart?" Only then do we mix it with others (llms.txt: alternate kinds of questions as soon as the learner can do them apart).
-function swCanSeparate(s) { const m = skillModel(s); return m.mastered || (N > 1 ? m.level >= 2 : m.correct >= LEVEL_UP); }
+function swCanSeparate(s) { const m = skillModel(s); return m.mastered || (N > 1 ? m.level >= 2 : m.correct >= SW_CORRECT_APART); }
 function chooseSkill() {
   if (SHOT && SHOT_SKILL && EXERCISE.skills.includes(SHOT_SKILL) && SHOT !== 'automatisch' && SHOT !== 'einde') return SHOT_SKILL;
   if (EXERCISE.chooseSkill) return EXERCISE.chooseSkill({ model, skills: chosenSkills(), rnd, history: state.history });
@@ -2508,7 +2503,7 @@ function nextStep() {
       const first = chooseSkill();
       const skill = [first, ...chosenSkills().filter((s) => s !== first)].find((s) => (item = swNewItem(s)));
       const m = skill && skillModel(skill);
-      if (m && !m.seen.includes(m.level) && !(m.quick && m.level > 1) && EXERCISE.example?.(skill, m.level, settings())) {
+      if (m && !m.seen.includes(m.level) && EXERCISE.example?.(skill, m.level, settings())) {
         m.seen.push(m.level);
         return showExample(skill, m.level);
       }
@@ -2619,8 +2614,8 @@ function swReserveSpace(item, hint) {
   // hint is in the slot, in the same grid cell as the copies of the feedback, so the slot is as high as the heaviest of them. The CSS
   // shows this copy instead of the one under the question. The second chance has the real hint here: the slot keeps the space.
   if (hint || tip) swHintBox(hint || tip, true, slot);
-  // The second chance keeps the messages that were predicted when the question showed. The first mistake changed the model (it
-  // ends the quick start), but the space stays that of the question.
+  // The second chance keeps the messages that were predicted when the question showed. The first mistake changed the model, but the
+  // space stays that of the question.
   const kept = hint && state.reserveMessages?.item === item ? state.reserveMessages : null;
   const predicted = state.reserveMessages = kept ?? { item, wrong: hint || tip || state.explore ? [] : swPredictMessages(item, false), right: null };
   slot.append(swFeedbackBox(assessment, false, predicted.wrong, false, true));

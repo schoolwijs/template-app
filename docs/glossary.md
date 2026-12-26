@@ -47,7 +47,7 @@ Voeg een rij toe voor elke nieuwe term. Een app die van dit sjabloon start, kan 
 |---|---|---|
 | opgave | `item` | Eén vraag met haar gegevens, zoals `makeItem` ze maakt. `?opgave=` opent een opgave via haar id (`itemFromId`). |
 | vraag | `question` | De tekst die de leerling iets vraagt, boven de bediening (`ui.question`). |
-| niveau | `level` | Een stap in moeilijkheid binnen een vaardigheid, van 1 tot `levels`. Na twee juiste antwoorden op rij ga je één niveau omhoog. |
+| niveau | `level` | Een stap in moeilijkheid binnen een vaardigheid, van 1 tot `levels`. Na drie juiste antwoorden op rij ga je één niveau omhoog, na twee fouten op rij één niveau omlaag. |
 | reeks | `series` | De vragen die een leerling in één keer beantwoordt (`startSeries`). De instelling `aantal` bepaalt hoeveel. |
 | tip | `hint` | De hulp na een eerste fout antwoord |
 | tweede kans | `swSecondChance` | Na een eerste fout antwoord blijft de vraag staan, met de tip. De leerling antwoordt opnieuw. |

@@ -17,31 +17,17 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
     });
   });
 
-  describe('the quick start', () => {
-    test('explains itself at the first level up of a skill, and not again', async () => {
-      const r = await inEngine(`const item = state.current; return [updateModel(item, true, true), updateModel(item, true, true)];`);
-      assert.deepEqual(r, [
-        ['Je kan dit al! Naar niveau 2.'],
-        ['Sterk! Je gaat naar niveau 3.'],
-      ]);
-    });
-
-    test('says nothing extra when a level up comes after two correct answers in a row', async () => {
-      const r = await inEngine(`const item = state.current; updateModel(item, false, true); return [updateModel(item, true, true), updateModel(item, true, true)];`);
-      assert.deepEqual(r, [[], ['Sterk! Je gaat naar niveau 2.']]);
-    });
-  });
-
   describe('the reserved space', () => {
-    test('stays the same at the second chance, also when the first mistake ends the quick start', async () => {
+    test('stays the same at the second chance, also when the first mistake takes the message of mastery (beheersing) away', async () => {
       const r = await inEngine(`EXERCISE.afterCorrect = true;
         const item = state.current;
+        Object.assign(skillModel(item.skill), { level: 3, streak: 2 }); showQuestion(item);
         const reserve = () => [...$('panel').querySelectorAll('.feedback-slot .feedback-reserve')].map((box) => box.textContent);
         const first = reserve();
         updateModel(item, false, true);
         showQuestion(item, 'Kijk naar de eenheden.');
         return { first, second: reserve() };`);
-      assert.ok(r.first.some((text) => text.includes('niveau')), 'the reserve of the question has the message of a new level');
+      assert.ok(r.first.some((text) => text.includes('Je beheerst')), 'the reserve of the question has the message of mastery');
       assert.deepEqual(r.second, r.first);
     });
 

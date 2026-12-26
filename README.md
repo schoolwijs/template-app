@@ -61,7 +61,7 @@ Begin een eigen naam in deel 3 niet met `sw`. Gebruik ook geen `$`, `html`, `ui`
 | `skills`, `levels`, `skillLabel(s)` | De vaardigheden in de volgorde van de leerlijn, het aantal niveaus en de labels |
 | `layout`, `questionOnTop` | Niet verplicht: de lay-out (zie [Lay-out en eigen gezicht](#lay-out-en-eigen-gezicht)), en de vraag boven het beeld op een smal scherm |
 | `header` | Niet verplicht: `{ title, skill, level, progress }`. Met `false` verdwijnt een deel uit de kop; een functie toont het anders, bv. `level: (n, max) => '★'.repeat(n)` of `progress: (nr, count) => …`. Een schermlezer hoort altijd "Vraag 3 van 10" en "niveau 2 van 3". |
-| `language`, `quickStart` | Niet verplicht: de taal om voor te lezen (standaard `'nl-BE'`), en de snelle instap aan of uit (standaard aan) |
+| `language` | Niet verplicht: de taal om voor te lezen (standaard `'nl-BE'`) |
 | `example(skill, level, inst)` | `{ stage, html, after? }` met een uitgewerkt voorbeeld, of `null`. Toon ook hoe de bediening werkt. |
 | `makeItem(skill, level, rnd, inst)` | Een nieuwe vraag `{ id, skill, level, … }`. Gebruik `rnd()`, nooit `Math.random()`: zo geven de testmodi telkens dezelfde vragen. |
 | `itemFromId(id)` | Dezelfde vraag uit haar `id`, voor de herhaling in een volgende sessie. Zet alles in het `id`, hoogstens 64 tekens. Vragen twee verschillende `id`'s hetzelfde, zoals dezelfde hoofdstad met andere foute keuzes? Geef de vraag dan ook een `key` die zegt wat ze vraagt. De reeks stelt ze dan maar één keer. In de demo hebben 3 en 7, en 7 en 3, dezelfde `key`. |
@@ -302,9 +302,8 @@ Zet deze variabelen op `:root` in blok 2b. Wat je weglaat, blijft de stijl van S
 
 ## Wat de motor doet
 
-- Na 2 juiste antwoorden op rij gaat het niveau van een vaardigheid omhoog, na 2 fouten op rij omlaag. Na 3 juiste antwoorden op het hoogste niveau beheerst de leerling de vaardigheid.
-- Een vaardigheid zonder voorgeschiedenis stijgt na elk juist antwoord, tot de eerste fout. Bij de eerste stap zegt de motor waarom: "Je kan dit al! Naar niveau 2."
-- Op een nieuw niveau toont de motor eerst het uitgewerkte voorbeeld. Tijdens de snelle instap doet hij dat enkel op niveau 1.
+- Na 3 juiste antwoorden op rij gaat het niveau van een vaardigheid omhoog, na 2 fouten op rij omlaag. Na 3 juiste antwoorden op het hoogste niveau beheerst de leerling de vaardigheid.
+- Op een nieuw niveau toont de motor eerst het uitgewerkte voorbeeld.
 - Juist bij de eerste poging: de motor toont kort ✓ Juist! (met een nieuw niveau erbij), en gaat na 1 s zelf naar de volgende vraag (met een nieuw niveau na 2,2 s). Een klik, tik of toets gaat meteen verder, en komt niet bij de volgende vraag terecht. De uitleg van een juist antwoord toont hij dan niet, tenzij de app dat vraagt (`afterCorrect`, `verdict.read`): altijd (`'read'`), of de eerste 2 keer per vaardigheid en niveau (`'first'`). Die keren telt de motor in het leerlingmodel, zodat het ook in een volgende sessie geldt; in preview telt hij niet, dus daar ziet de leerkracht de uitleg telkens. In de klas gaat hij nooit zelf verder: de leerkracht kiest het tempo. Juist pas na de tip: de uitleg en Volgende, want de leerling had hulp nodig. Een schermlezer hoort "Juist!".
 - Bij een eerste fout blijft de vraag staan: de tip komt onder de vraag, en het vorige antwoord blijft liggen (`previous`, als `start` van de component). De leerling antwoordt meteen opnieuw, zonder klik op Probeer opnieuw: een andere tegel, of de kaarten verleggen en opnieuw Controleer. Een gekozen tegel krijgt een ✗ en is niet meer te kiezen. Pas na de tweede poging toont de motor de uitleg. Het tweede antwoord gaat naar Schoolwijs met `hints: 1`.
 - Een reeks heeft precies `aantal` vragen. Een foute vraag komt terug na 3 andere vragen, hoogstens 2 keer, in de plaats van een nieuwe vraag. Is de reeks al gedaan? Dan komt ze vooraan in de volgende sessie. Met `retry` kies je een ander aantal keren.

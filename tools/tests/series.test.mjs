@@ -5,7 +5,8 @@ import { CHROME, HAS_CHROME, context, inEngine } from './engine-helper.mjs';
 
 // play(wrong) plays a whole series as a learner (leerling). wrong(item, n) says if question n gets a wrong answer first; the answer
 // after a hint (tip) is always correct. `asked` has the ids in the order of the questions, `done` what evidence.complete got.
-// pool(skill, ids) lets makeItem draw from these ids only.
+// pool(skill, ids) lets makeItem draw from these ids only. `steps` has the examples (voorbeelden) and the questions of the last
+// series, in their order: 'example vergelijken 1', 'v1-3-7'.
 const PLAY = `
   const saved = {}, progress = []; let done = null;
   sw.storage.get = async (k) => saved[k] ?? null; sw.storage.set = async (k, v) => { saved[k] = structuredClone(v); };
@@ -14,22 +15,28 @@ const PLAY = `
   const pools = {}, pool = (skill, ids) => { pools[skill] = ids; };
   const make = EXERCISE.makeItem;
   EXERCISE.makeItem = function (skill, level, rnd, inst) { const ids = pools[skill]; return ids ? this.itemFromId(ids[Math.floor(rnd() * ids.length)]) : make.call(this, skill, level, rnd, inst); };
+  let steps = [];
+  EXERCISE.example = (skill, level) => ({ html: \`<p id="test-example">example \${skill} \${level}</p>\` });
   const play = async (wrong = () => false) => {
-    const asked = [], examples = []; completed = false; done = null; progress.length = 0;
+    const asked = []; steps = []; completed = false; done = null; progress.length = 0;
     await startSeries();
     for (let i = 0; i < 500 && !$('practice').hidden; i++) {
+      if (state.phase === 'voorbeeld') steps.push($('test-example').textContent);
       if (!state.awaiting) { nextStep(); continue; }
       const item = state.current, hint = state.hintFor === item.id;
-      if (!hint) asked.push(item.id);
+      if (!hint) { asked.push(item.id); steps.push(item.id); }
       await handleAnswer(item, !hint && wrong(item, asked.length) ? EXERCISE.wrongAnswer(item) : EXERCISE.correctAnswer(item));
     }
     while (!done) await new Promise((ok) => setTimeout(ok, 0)); // the engine saves first, and then reports the end
     return asked;
   };`;
 const pairs = (n) => JSON.stringify(Array.from({ length: n }, (_, i) => `v1-1-${i + 2}`));
-const run = (code, settings = {}) => inEngine(`${PLAY}\n${code}`, {
-  query: '', ctx: context({ variant: 'sjabloon-demo-tot-100', settings: { skills: ['vergelijken'], aantal: 10, ...settings } }),
+const run = (code, settings = {}, changes = {}) => inEngine(`${PLAY}\n${code}`, {
+  query: '', ctx: context({ variant: 'sjabloon-demo-tot-100', settings: { skills: ['vergelijken'], aantal: 10, ...settings }, ...changes }),
 });
+/** The level of each question: an id of the demo starts with the letter of the skill (vaardigheid) and the level. */
+const levels = (asked) => asked.map((id) => Number(id[1]));
+const skillModel = (changes = {}) => ({ level: 1, streak: 0, wrongStreak: 0, correct: 0, wrong: 0, mastered: false, seen: [], ...changes });
 
 describe('a series in Chrome', { skip: HAS_CHROME ? false : `Chrome not found at ${CHROME} (set CHROME_BIN)` }, () => {
   describe('the length', () => {
@@ -103,6 +110,36 @@ describe('a series in Chrome', { skip: HAS_CHROME ? false : `Chrome not found at
     test('a key says that two items ask the same: 3 and 7 is the same question as 7 and 3', async () => {
       const r = await run(`pool('vergelijken', ['v1-3-7', 'v1-7-3', 'v2-3-7', 'v1-4-9']); return (await play()).slice(0, 2);`);
       assert.ok(r.includes('v1-4-9'), r.join(' '));
+    });
+  });
+
+  describe('the level (niveau)', () => {
+    test('goes up after 3 correct answers in a row', async () => {
+      const r = await run(`return play();`);
+      assert.deepEqual(levels(r), [1, 1, 1, 2, 2, 2, 3, 3, 3, 3]);
+    });
+
+    test('needs 3 correct answers in a row again after a mistake', async () => {
+      const r = await run(`return play((item, n) => n === 2);`);
+      assert.deepEqual(levels(r).slice(0, 7), [1, 1, 1, 1, 1, 1, 2]);
+    });
+
+    test('goes down after 2 mistakes in a row', async () => {
+      const r = await run(`saved.model = { vergelijken: ${JSON.stringify(skillModel({ level: 2, seen: [1] }))} }; return play((item, n) => n <= 2);`);
+      assert.deepEqual(levels(r).slice(0, 3), [2, 2, 1]);
+    });
+
+    test('goes up after 3 correct answers too in progress that an older engine saved during its quick start', async () => {
+      const r = await run(`saved.model = { vergelijken: ${JSON.stringify(skillModel({ seen: [1], quick: true }))} }; return play();`);
+      assert.deepEqual(levels(r).slice(0, 4), [1, 1, 1, 2]);
+    });
+
+    test('of an app without levels does not count: the skills mix after 2 correct answers', async () => {
+      const r = await inEngine(`${PLAY}\nreturn play();`, {
+        query: '', edit: (t) => t.replace('levels: 3,', 'levels: 1,'),
+        ctx: context({ variant: 'sjabloon-demo-tot-100', settings: { skills: ['vergelijken', 'ordenen'], aantal: 10 } }),
+      });
+      assert.deepEqual(r.slice(0, 3).map((id) => id[0]), ['v', 'v', 'o']);
     });
   });
 
