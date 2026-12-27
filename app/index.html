@@ -678,7 +678,7 @@ html[data-sw-reading='large'] .sw-print-actions .sw-button { min-height: 2.15rem
     <div class="sw-card panel" id="panel" aria-live="polite"></div>
   </section>
 
-  <!-- 3. End (the engine adds the button Klaar; the player then shows the result card, with 'Nog eens') -->
+  <!-- 3. End (without the result card of Schoolwijs, the engine shows here the score, endText and the levels) -->
   <section class="screen" id="end" hidden aria-labelledby="endTitle">
     <div class="sw-card">
       <p class="sw-eyebrow">Reeks klaar</p>
@@ -913,7 +913,7 @@ const EXERCISE = {
      the skills that had too few get their turn, in the order of the learning path
    ============================================================================ */
 // The version of part 4 and TEMPLATE-COMPONENTS. An app takes it over with tools/upgrade_motor.mjs. Raise it when you change them.
-const SW_ENGINE_VERSION = 13;
+const SW_ENGINE_VERSION = 14;
 const LEVEL_UP = 3, LEVEL_DOWN = 2, MASTERED = 3, RETRY_AFTER = 3, MAX_RETRY = 2;
 // EXERCISE.retry = { max }: how often a wrong item comes back in the series (default 2).
 const retryMax = () => EXERCISE.retry?.max ?? MAX_RETRY;
@@ -1137,13 +1137,13 @@ function stub() {
   const report = (m, p) => { log.push({ m, p }); console.info('[standalone]', m, p ?? ''); };
   let n = 0, correct = 0;
   return {
-    context: { protocol: 1, app: { id: 'standalone', version: '0', title: document.title }, mode: 'standalone', variant: PARAMS.get('variant'), locale: 'nl-BE', learner: null, assignment: null, class: null, subject: null, settings: {}, preferences: { sound: true, reducedMotion: false, reading: 'default', readAloud: false } },
+    context: { protocol: 1, app: { id: 'standalone', version: '0', title: document.title }, mode: 'standalone', variant: PARAMS.get('variant'), locale: 'nl-BE', learner: null, assignment: null, request: null, class: null, subject: null, settings: {}, preferences: { sound: true, reducedMotion: false, reading: 'default', readAloud: false } },
     ready: () => report('ready'), progress: (d, t) => report('progress', { d, t }), exit: () => report('exit'),
-    choose: async () => null, on: () => () => {},
+    on: () => () => {},
+    complete: async (c) => { report('complete', c); return { reward: empty, summary: { answered: n, correct: correct, score: c?.score ?? null, max: c?.max ?? null, xp: 0 } }; },
     evidence: {
       answer: async (a) => { n++; if (a.correct || a.score === 1) correct++; report('answer', a); return { reward: empty }; },
       milestone: async (id) => { report('milestone', id); return { reward: empty, first: true }; },
-      complete: async (c) => { report('complete', c); return { reward: empty, summary: { answered: n, correct: correct, score: c?.score ?? null, max: c?.max ?? null, xp: 0 } }; },
     },
     storage: { get: async (k) => memory.get(k) ?? null, set: async (k, v) => void memory.set(k, v), remove: async (k) => void memory.delete(k), keys: async () => [...memory.keys()] },
     print: {
@@ -1188,7 +1188,7 @@ if (ctx.mode !== 'standalone' && ctx.app?.version) {
 const classroom = ctx.mode === 'classroom';
 const isAssignment = Boolean(ctx.assignment);
 // In preview, Schoolwijs keeps the storage until the teacher (leerkracht) closes the app or changes a setting.
-const persist = !classroom && ctx.mode !== 'print' && !SHOT;
+const persist = !classroom && !SHOT;
 if (classroom) html.classList.add('is-classroom');
 const swCalm = () => !!SHOT || reducedMotionOn(); // no animations in test modes or with reduced motion
 const reducedMotionOn = () => html.dataset.swReducedMotion === 'true' || matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1215,11 +1215,9 @@ async function reportMilestone(id) {
   earned.add(id); checkKey('milestones', id);
   try { await sw.evidence.milestone(id); } catch (e) { console.warn('evidence.milestone', e); }
 }
-let completed = false;
-async function reportDone(score, max, isCardLater) {
-  if (completed) return; // exactly once
-  completed = true; html.dataset.swComplete = '1';
-  try { return await sw.evidence.complete({ ...(classroom ? {} : { score, max }), ...(isCardLater ? { card: 'later' } : {}) }); } catch (e) { console.warn('evidence.complete', e); }
+/** Tells Schoolwijs that a series is done, with what comes on the result card (resultaatkaart). Gives true when that worked. */
+async function reportDone(result) {
+  try { await sw.complete(result); return true; } catch (e) { console.warn('complete', e); return false; }
 }
 
 // ---------- Learner model (adaptive) ----------
@@ -2463,12 +2461,11 @@ async function swDownloadPrintPdf() {
   }
 }
 
-function showStart() {
+function showStart({ focus = true } = {}) {
   $('startTitle').textContent = EXERCISE.title;
   $('startText').innerHTML = EXERCISE.intro;
   $('startPicture').innerHTML = EXERCISE.startPicture?.() ?? '';
-  state.choice = null;
-  const current = settings();
+  const current = settings(); // with the choice of the previous series, if there was one
   state.choice = Object.fromEntries((EXERCISE.choices ?? []).map((k) => [k.setting, structuredClone(current[k.setting] ?? (k.multiple ? [] : null))]));
   const wrap = $('startChoices'); wrap.replaceChildren();
   for (const k of EXERCISE.choices ?? []) {
@@ -2496,10 +2493,12 @@ function showStart() {
   swEnsurePrintUi();
   swPhase('start');
   showScreen('start');
-  $('startButton').focus({ preventScroll: true });
+  if (focus) $('startButton').focus({ preventScroll: true });
 }
 
+let completed = false;
 async function startSeries() {
+  completed = false;
   model = await loadModel();
   state.repeat = persist ? ((await sw.storage.get('repeat').catch(() => null)) ?? []).slice(-3) : [];
   Object.assign(state, { step: 0, shown: 0, retry: [], asked: new Map(), attempts: new Map(), firstTryCorrect: 0, points: 0, correctStreak: 0, wrongIds: [], history: [], afterExample: null });
@@ -2834,6 +2833,32 @@ function swEndTitle(score, max) {
   return 'Dit lukte nog niet';
 }
 
+// The markup of endText as plain text for the result card (resultaatkaart): a text for a paragraph, a list for a list.
+// Italics and words in another language are examples, so they get quotation marks.
+function swCardText(markup) {
+  const { content } = Object.assign(document.createElement('template'), { innerHTML: markup });
+  const EXAMPLES = 'i, em, [lang]', BLOCKS = 'p, ul, ol, div', parts = [];
+  for (const el of content.querySelectorAll(EXAMPLES)) if (!el.parentElement?.closest(EXAMPLES)) { el.prepend('‘'); el.append('’'); }
+  const text = (node) => node.textContent.replace(/[ \t\r\n]+/g, ' ').trim();
+  const add = (node) => {
+    if (node.matches?.('ul, ol')) parts.push([...node.children].map(text));
+    else if (node.querySelector?.(BLOCKS)) node.childNodes.forEach(add);
+    else if (text(node)) parts.push(text(node));
+  };
+  add(content);
+  return parts;
+}
+// The accent of the app as #rrggbb, the only form that Schoolwijs takes. A canvas gives an opaque color in that form.
+function swCardColor() {
+  const pen = document.createElement('canvas').getContext('2d');
+  pen.fillStyle = getComputedStyle(html).getPropertyValue('--app-accent').trim();
+  return /^#[0-9a-f]{6}$/.test(pen.fillStyle) ? pen.fillStyle : undefined;
+}
+function swCardSkill(skill) {
+  const { level, mastered } = skillModel(skill);
+  return { label: swStripTags(EXERCISE.skillLabel?.(skill) ?? skill), level, levels: N, mastered };
+}
+
 // The level (niveau) of a skill (vaardigheid) on the end screen: a dot for each level, and a star for mastery (beheersing).
 function swLevelPill(skill) {
   const { level, mastered } = skillModel(skill), label = EXERCISE.skillLabel?.(skill) ?? skill;
@@ -2844,36 +2869,48 @@ function swLevelPill(skill) {
   pill.firstChild.append(dots, mastered ? ' ★' : '');
   return pill;
 }
-// The button that asks Schoolwijs for the result card (resultaatkaart).
 function swDoneButton() {
   const b = document.createElement('button'); b.className = 'sw-button'; b.id = 'swDone'; b.type = 'button'; b.textContent = 'Klaar';
   b.setAttribute('aria-describedby', 'endText'); // the focus comes here at once, so a screen reader also says the text above it
   b.addEventListener('click', () => sw.exit());
   return b;
 }
+// Without a result, it only says that the series is done.
+function swShowEnd(result = null) {
+  const { score = 0, max = 0, endText = '', skills = [] } = result ?? {};
+  const showsScore = Boolean(result) && !classroom;
+  $('endTitle').textContent = showsScore ? swEndTitle(score, max) : 'Reeks klaar!';
+  document.querySelector('#end .sw-eyebrow').hidden = !showsScore; // the title says the same
+  $('endScore').textContent = showsScore ? `${score} van de ${max} juist` : '';
+  $('endText').innerHTML = endText;
+  $('endLevels').replaceChildren(...skills.map(swLevelPill));
+  $('swDone')?.remove();
+  showScreen('end');
+}
 async function finish() {
+  if (completed) return; // a second tap on Afronden
+  completed = true;
   cleanUp();
   const max = questionCount();
   const score = state.points; // one point for each question that is correct without a hint, also for a retry
   for (const m of EXERCISE.milestones ?? []) if (m.check({ ...stats(), done: true })) reportMilestone(m.id);
   await save();
   const endText = EXERCISE.endText?.(stats()) ?? '';
-  // The result card covers this screen and has the score. So when there is something to read here, the card waits for a button.
-  // Without Schoolwijs, and in a live session (live sessie), no card comes.
-  const isCardLater = ctx.mode !== 'standalone' && !sw.live && (Boolean(endText) || N > 1);
-  const showsScore = !classroom && !isCardLater;
-  $('endTitle').textContent = showsScore ? swEndTitle(score, max) : 'Reeks klaar!';
-  document.querySelector('#end .sw-eyebrow').hidden = isCardLater; // the title says the same
-  $('endScore').textContent = showsScore ? `${score} van de ${max} juist` : '';
-  $('endText').innerHTML = endText;
-  $('endLevels').replaceChildren(...(N > 1 ? chosenSkills().map(swLevelPill) : []));
+  const skills = N > 1 ? chosenSkills() : [];
   $('progress').hidden = true; $('levelPill').hidden = true;
   swPhase('einde');
-  $('swDone')?.remove();
-  if (isCardLater) $('endLevels').after(swDoneButton());
-  showScreen('end');
-  $('swDone')?.focus({ preventScroll: true });
-  await reportDone(score, max, isCardLater);
+  // Without Schoolwijs, and in a live session (live sessie), no result card comes. The learner then reads everything here.
+  const hasCard = ctx.mode !== 'standalone' && !sw.live;
+  if (hasCard) swShowEnd(); else swShowEnd({ score, max, endText, skills });
+  const isSaved = await reportDone({ ...(classroom ? {} : { score, max }), text: swCardText(endText), skills: skills.map(swCardSkill), color: swCardColor() });
+  if (!hasCard) return;
+  if (!isSaved) {
+    swShowEnd({ score, max, endText, skills });
+    $('endLevels').after(swDoneButton());
+    $('swDone').focus({ preventScroll: true });
+  } else if (!isAssignment) {
+    showStart({ focus: false }); // for "Verder spelen" on the card, and the card has the focus
+  }
 }
 
 // Keyboard: 1–9 chooses a tile. Enter or space = Next (the focus is already on the button).
@@ -2991,7 +3028,7 @@ document.title = EXERCISE.title;
 await Promise.all([swWaitForVoices(), swWaitForFonts()]);
 
 if (SHOT === 'start') showStart();
-else if (SHOT === 'print' || ctx.mode === 'print') showPrint(false);
+else if (SHOT === 'print' || ctx.request?.type === 'print') showPrint(false);
 else if (SHOT === 'voorbeeld' || SHOT === 'vraag') await startSeries();
 else if (SHOT === 'juist') {
   // correct at the first attempt: the short confirmation (in the test modes the engine does not continue by itself), or with read the feedback

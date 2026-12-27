@@ -4,13 +4,15 @@ import { describe, test } from 'node:test';
 import { CHROME, HAS_CHROME, context, inEngine } from './engine-helper.mjs';
 
 // play(wrong) plays a whole series as a learner (leerling). wrong(item, n) says if question n gets a wrong answer first; the answer
-// after a hint (tip) is always correct. `asked` has the ids in the order of the questions, `done` what evidence.complete got.
+// after a hint (tip) is always correct. `asked` has the ids in the order of the questions, `done` what sw.complete got.
+// settled() waits until the engine handled the answer of sw.complete.
 // pool(skill, ids) lets makeItem draw from these ids only. `steps` has the examples (voorbeelden) and the questions of the last
 // series, in their order: 'example vergelijken 1', 'v1-3-7'.
 const PLAY = `
   const saved = {}, progress = []; let done = null;
   sw.storage.get = async (k) => saved[k] ?? null; sw.storage.set = async (k, v) => { saved[k] = structuredClone(v); };
-  sw.evidence.complete = async (c) => { done = c; return {}; };
+  sw.complete = async (c) => { done = c; return {}; };
+  const settled = () => new Promise((ok) => setTimeout(ok, 50));
   sw.progress = (d, t) => { progress.push([d, t]); };
   const pools = {}, pool = (skill, ids) => { pools[skill] = ids; };
   const make = EXERCISE.makeItem;
@@ -18,7 +20,7 @@ const PLAY = `
   let steps = [];
   EXERCISE.example = (skill, level) => ({ html: \`<p id="test-example">example \${skill} \${level}</p>\` });
   const play = async (wrong = () => false) => {
-    const asked = []; steps = []; completed = false; done = null; progress.length = 0;
+    const asked = []; steps = []; done = null; progress.length = 0;
     await startSeries();
     for (let i = 0; i < 500 && !$('practice').hidden; i++) {
       if (state.phase === 'voorbeeld') steps.push($('test-example').textContent);
@@ -90,7 +92,7 @@ describe('a series in Chrome', { skip: HAS_CHROME ? false : `Chrome not found at
   });
 
   describe('the score', () => {
-    const end = "{ ...done, text: $('endScore').textContent, title: $('endTitle').textContent }";
+    const end = "{ score: done.score, max: done.max, text: $('endScore').textContent, title: $('endTitle').textContent }";
     const alone = { mode: 'standalone' }; // Schoolwijs shows the score itself
 
     test('each question is one point, also a retry: one mistake in 10 gives 9 of 10', async () => {
@@ -111,45 +113,96 @@ describe('a series in Chrome', { skip: HAS_CHROME ? false : `Chrome not found at
     });
   });
 
-  // The result card (resultaatkaart) of Schoolwijs has the score. It covers the app, so the learner reads the end screen first.
-  describe('the end screen', () => {
-    const end = `{ done, exits, title: $('endTitle').textContent, score: $('endScore').textContent, text: $('endText').textContent, pills: $('endLevels').children.length,
-      eyebrow: document.querySelector('#end .sw-eyebrow').checkVisibility(), button: $('swDone')?.checkVisibility() ? $('swDone').textContent : null, focus: document.activeElement.id, described: $('swDone')?.getAttribute('aria-describedby') }`;
-    const COUNT_EXITS = "let exits = 0; sw.exit = () => { exits++; }; EXERCISE.endText = () => '<p>Onthoud dit.</p>';";
-    const LATER = { title: 'Reeks klaar!', score: '', text: 'Onthoud dit.', pills: 1, eyebrow: false, button: 'Klaar', focus: 'swDone', described: 'endText' };
+  // The result card (resultaatkaart) of Schoolwijs is the only end screen. The app gives what comes on it.
+  describe('the end of a series', () => {
+    const FREE = { assignment: null };
+    const TEXT = "EXERCISE.endText = () => '<p>Onthoud dit.</p>';";
+    const screen = `{ start: !$('start').hidden, end: $('end').hidden ? null : { title: $('endTitle').textContent, score: $('endScore').textContent, text: $('endText').textContent,
+      pills: $('endLevels').children.length, button: $('swDone')?.textContent ?? null }, focus: document.activeElement.id }`;
+    const skill = { label: 'Vergelijken', level: 3, levels: 3, mastered: true };
+    const card = { text: ['Onthoud dit.'], skills: [skill], color: '#4836b0' };
+    const NEXT = { start: true, end: null, focus: '' };
+    const WAITING = { title: 'Reeks klaar!', score: '', text: '', pills: 0, button: null };
 
     for (const mode of ['learner', 'guest', 'preview']) {
-      test(`in the mode ${mode} stays until the button Klaar, and leaves the score to the card`, async () => {
-        const r = await run(`${COUNT_EXITS} await play(); const end = ${end}; $('swDone').click(); return { end, exits };`, {}, { mode });
-        assert.deepEqual(r, { end: { ...LATER, done: { score: 10, max: 10, card: 'later' }, exits: 0 }, exits: 1 });
+      test(`in the mode ${mode} gives the card the score, the text and the levels, and puts the start screen under it`, async () => {
+        const r = await run(`${TEXT} await play(); await settled(); return { done, screen: ${screen} };`, {}, { mode, ...FREE });
+        assert.deepEqual(r, { done: { score: 10, max: 10, ...card }, screen: NEXT });
       });
     }
 
     test('on the classroom (digibord) does the same, without a score', async () => {
-      const r = await run(`${COUNT_EXITS} await play(); return ${end};`, {}, { mode: 'classroom' });
-      assert.deepEqual(r, { ...LATER, done: { card: 'later' }, exits: 0 });
+      const r = await run(`${TEXT} await play(); await settled(); return { done, screen: ${screen} };`, {}, { mode: 'classroom', ...FREE });
+      assert.deepEqual(r, { done: card, screen: NEXT });
     });
 
-    test('has no button in a live session (live sessie), because the class goes on together', async () => {
-      const r = await run(`${COUNT_EXITS} sw.live = {}; await play(); return ${end};`);
-      assert.equal(r.button, null);
-      assert.deepEqual(r.done, { score: 10, max: 10 });
+    test('in a task (taak) has no new series under the card, because a learner makes a task once', async () => {
+      const r = await run(`${TEXT} await play(); await settled(); return ${screen};`);
+      assert.deepEqual([r.start, r.end], [false, WAITING]);
     });
 
-    test('has no button without Schoolwijs, and then it shows the score', async () => {
-      const r = await run(`${COUNT_EXITS} await play(); return ${end};`, {}, { mode: 'standalone' });
-      assert.deepEqual([r.button, r.title, r.score, r.eyebrow], [null, 'Alles in één keer juist!', '10 van de 10 juist', true]);
-      assert.deepEqual(r.done, { score: 10, max: 10 });
+    test('shows no score or text of its own while Schoolwijs saves the series', async () => {
+      const r = await run(`${TEXT} sw.complete = (c) => { done = c; return new Promise(() => {}); }; await play(); return ${screen};`, {}, FREE);
+      assert.deepEqual([r.start, r.end], [false, WAITING]);
     });
 
-    test('without a text or levels (niveaus) has nothing to read, so the card comes by itself', async () => {
-      const r = await run(`EXERCISE.endText = undefined; await play(); return ${end};`.replace('exits,', ''), {}, {}, (text) => text.replace(/^const N = .*$/m, 'const N = 1;'));
-      assert.deepEqual([r.button, r.score, r.done], [null, '10 van de 10 juist', { score: 10, max: 10 }]);
+    test('shows the score, the text and a button when Schoolwijs could not save the series, because then no card comes', async () => {
+      const r = await run(`${TEXT} let exits = 0; sw.exit = () => { exits++; }; sw.complete = async (c) => { done = c; throw new Error('geen verbinding'); };
+        await play(); await settled(); const seen = ${screen}; $('swDone').click(); return { seen, exits };`, {}, FREE);
+      assert.deepEqual(r, { seen: { start: false, end: { title: 'Alles in één keer juist!', score: '10 van de 10 juist', text: 'Onthoud dit.', pills: 1, button: 'Klaar' }, focus: 'swDone' }, exits: 1 });
     });
 
-    test('has one button after a second series', async () => {
-      const r = await run(`${COUNT_EXITS} await play(); await play(); return document.querySelectorAll('#end button').length;`);
+    for (const [name, code, changes] of [['in a live session (live sessie)', 'sw.live = {};', {}], ['without Schoolwijs', '', { mode: 'standalone', ...FREE }]]) {
+      test(`${name} has no card, so the app shows everything itself, without a button`, async () => {
+        const r = await run(`${TEXT} ${code} await play(); await settled(); return { max: done.max, screen: ${screen} };`, {}, changes);
+        assert.deepEqual([r.max, r.screen.start, r.screen.end], [10, false, { title: 'Alles in één keer juist!', score: '10 van de 10 juist', text: 'Onthoud dit.', pills: 1, button: null }]);
+      });
+    }
+
+    test('comes once, also after two taps on Afronden', async () => {
+      const r = await run(`let calls = 0; sw.complete = async (c) => { calls++; done = c; }; await play(); finish(); await settled(); return calls;`, {}, FREE);
       assert.equal(r, 1);
+    });
+
+    // The learner closes the card with "Verder spelen".
+    test('comes again after a second series, which starts with the choice and the levels of the first one', async () => {
+      const r = await run(`await play(); await settled(); const all = [done]; $('start').querySelector('[data-setting="skills"][aria-pressed="false"]').click(); const chosen = settings().skills;
+        await play(); await settled(); all.push(done); const pressed = [...document.querySelectorAll('[data-setting="skills"][aria-pressed="true"]')].length;
+        return { cards: all.length, chosen, kept: settings().skills, pressed, skills: all[1].skills.map((s) => s.label), first: levels[0], screen: ${screen} };`.replace("const all = [done];", "const all = [done], levels = [];").replace('await play(); await settled(); all.push(done);', 'levels.push(...(await play()).map((id) => Number(id[1]))); await settled(); all.push(done);'), {}, FREE);
+      assert.equal(r.chosen.length, 2);
+      assert.deepEqual([r.kept, r.pressed, r.skills.length], [r.chosen, 2, 2]);
+      assert.deepEqual(r.screen, NEXT);
+    });
+
+    test('of an app without levels (niveaus) or a text gives only the score and the color', async () => {
+      const r = await run(`EXERCISE.endText = undefined; await play(); return done;`, {}, {}, (text) => text.replace(/^const N = .*$/m, 'const N = 1;'));
+      assert.deepEqual(r, { score: 10, max: 10, text: [], skills: [], color: '#4836b0' });
+    });
+  });
+
+  // The card shows plain text.
+  describe('the text for the card', () => {
+    const cases = [
+      ['a paragraph', '<p>Let op de <b>tijd</b> &amp; de vorm.</p>', ['Let op de tijd & de vorm.']],
+      ['a list', '<p>Hier let je nog op:</p><ul class="tips"><li>de tijd (2×)</li>\n<li>tu of <strong>vous</strong></li></ul><p>Succes!</p>', ['Hier let je nog op:', ['de tijd (2×)', 'tu of vous'], 'Succes!']],
+      ['italics and another language, as an example between quotation marks', '<p>Bij <i>ik</i>: alleen de stam. <span lang="en">Well <em>done!</em></span></p>', ['Bij ‘ik’: alleen de stam. ‘Well done!’']],
+      ['paragraphs in a block', '<div><p>Eerst</p><p>dan</p></div>', ['Eerst', 'dan']],
+      ['loose text', 'Goed <b>zo</b>', ['Goed zo']],
+      ['nothing', '', []],
+    ];
+    test('keeps paragraphs and lists, without markup', async () => {
+      const r = await run(`return ${JSON.stringify(cases.map(([, html]) => html))}.map(swCardText);`);
+      cases.forEach(([name, , text], i) => assert.deepEqual(r[i], text, name));
+    });
+  });
+
+  describe('the color for the card', () => {
+    const color = async (accent) => run(`document.documentElement.style.setProperty('--app-accent', ${JSON.stringify(accent)}); return swCardColor() ?? null;`);
+    test('is the accent of the app as #rrggbb', async () => {
+      assert.deepEqual(await Promise.all(['var(--sw-green)', 'rgb(138, 47, 27)', 'teal'].map(color)), ['#366b52', '#8a2f1b', '#008080']);
+    });
+    test('stays away when it has no such form, because a wrong color must not stop the end of a series', async () => {
+      assert.equal(await color('rgb(0 0 0 / 50%)'), null);
     });
   });
 

@@ -74,20 +74,27 @@ Begin een eigen naam in deel 3 niet met `sw`. Gebruik ook geen `$`, `html`, `ui`
 | `afterHint(item, response, verdict, { stage, panel, ui, classroom, hint, previous })` | Niet verplicht: na de eerste fout, op de tweede kans. De vraag staat er dan opnieuw, met de tip en het vorige antwoord. Duid bv. het foute stuk aan in het beeld. Het beeld blijft bruikbaar: vergrendel het niet. |
 | `correctAnswer(item)`, `wrongAnswer(item)` | Voor de automatische test. Het foute antwoord is de fout die leerlingen het vaakst maken. |
 | `milestones` | `[{ id, check(stats) }]`, 2 tot 5. Elke leerling kan de eerste halen. |
-| `endText(stats)`, `chooseSkill(…)` | Niet verplicht: tekst op het eindscherm (zie [Het eindscherm](#het-eindscherm)), en een eigen keuze van de volgende vaardigheid. Zeg in `endText` wat de leerling nu kan oefenen, en niet de score. |
+| `endText(stats)`, `chooseSkill(…)` | Niet verplicht: tekst op de resultaatkaart (zie [Het einde van een reeks](#het-einde-van-een-reeks)), en een eigen keuze van de volgende vaardigheid. Zeg in `endText` wat de leerling nu kan oefenen, en niet de score. |
 | `variants` | Niet verplicht: per `id` van een variant in `schoolwijs.json` de velden van `EXERCISE` die de variant vervangt (zie [Varianten](#varianten)) |
 
-### Het eindscherm
+### Het einde van een reeks
 
-Na de laatste vraag toont de motor "Reeks klaar!", de tekst van `endText`, het niveau van elke vaardigheid en de knop "Klaar". Schoolwijs bewaart de reeks meteen. De resultaatkaart van Schoolwijs, met de titel en de score, komt pas na een tik op "Klaar" of "Stoppen". Zo kan de leerling eerst lezen wat er staat.
+Na de laatste vraag toont Schoolwijs de resultaatkaart. De motor maakt geen eigen eindscherm, maar geeft aan `sw.complete()` wat op de kaart komt:
 
-Er is geen knop:
+- de score. Op het digibord is er geen score;
+- de tekst van `endText`. De kaart toont gewone tekst: een `<p>` wordt een alinea en een `<ul>` een opsomming. Schuine tekst (`<i>`, `<em>`) en woorden in een andere taal (`lang`) komen tussen ‘ ’. Een tekening valt weg, dus zeg in woorden wat de leerling moet weten;
+- het niveau van elke vaardigheid, met bolletjes en een ster;
+- de kleur `--app-accent`, voor de lijn en de bolletjes op de kaart.
 
-- in een live sessie: daar komt geen kaart, want de klas gaat samen verder;
+Onder de kaart staat het startscherm klaar, met de keuze en de niveaus van daarnet. Kiest de leerling "Verder spelen", dan sluit de kaart en start daar een nieuwe reeks. Je app begint dan niet opnieuw. Telt je app zelf iets per reeks, zoals de soorten fouten voor `endText`? Zet dat in `endText` weer op nul: de motor roept die functie één keer op per reeks. In een taak staat er geen startscherm klaar, want een leerling maakt een taak één keer.
+
+Soms komt er geen kaart. De motor toont de score, de tekst en de niveaus dan zelf:
+
+- in een live sessie, want de klas gaat samen verder;
 - zonder Schoolwijs, zoals in de testmodi;
-- in een app zonder `endText` en zonder niveaus: er is dan niets te lezen, en de kaart komt vanzelf.
+- als Schoolwijs de reeks niet kon bewaren. Er staat dan ook een knop "Klaar", die de app sluit.
 
-Dan staan de titel en de score op het eindscherm zelf. Op het digibord staat er nooit een score. De motor kiest de titel eerlijk naar de score: lof pas vanaf 8 op 10. Bij 0 juist staat er "Dit lukte nog niet".
+De motor kiest de titel eerlijk naar de score: lof pas vanaf 8 op 10. Bij 0 juist staat er "Dit lukte nog niet".
 
 ### Varianten
 
@@ -317,7 +324,7 @@ Zet deze variabelen op `:root` in blok 2b. Wat je weglaat, blijft de stijl van S
 ## Wat de motor doet
 
 - Na 3 juiste antwoorden op rij gaat het niveau van een vaardigheid omhoog, na 2 fouten op rij omlaag. Na 3 juiste antwoorden op het hoogste niveau beheerst de leerling de vaardigheid.
-- Tijdens de reeks ziet de leerling het niveau niet. Elke vaardigheid heeft een eigen niveau, dus het zou op en neer springen. Het eindscherm toont het met bolletjes (op niveau 2 van 3 zijn er twee vol), met een ★ als de leerling de vaardigheid beheerst.
+- Tijdens de reeks ziet de leerling het niveau niet. Elke vaardigheid heeft een eigen niveau, dus het zou op en neer springen. De resultaatkaart toont het met bolletjes (op niveau 2 van 3 zijn er twee vol), met een ★ als de leerling de vaardigheid beheerst.
 - Bij een nieuwe vaardigheid toont de motor eerst het uitgewerkte voorbeeld. Op een hoger niveau toont hij het voorbeeld van dat niveau enkel na een fout op dat niveau. Het komt net voor een vraag van die vaardigheid en dat niveau, en elk voorbeeld komt één keer.
 - Juist bij de eerste poging: de motor toont kort ✓ Juist!, en gaat na 1 s zelf naar de volgende vraag. Beheerst de leerling de vaardigheid nu, dan staat dat erbij, en wacht de motor 2,2 s. Een klik, tik of toets gaat meteen verder, en komt niet bij de volgende vraag terecht. De uitleg van een juist antwoord toont hij dan niet, tenzij de app dat vraagt (`afterCorrect`, `verdict.read`): altijd (`'read'`), of de eerste 2 keer per vaardigheid en niveau (`'first'`). Die keren telt de motor in het leerlingmodel, zodat het ook in een volgende sessie geldt; in preview telt hij niet, dus daar ziet de leerkracht de uitleg telkens. In de klas gaat hij nooit zelf verder: de leerkracht kiest het tempo. Juist pas na de tip: de uitleg en Volgende, want de leerling had hulp nodig. Een schermlezer hoort "Juist!".
 - Bij een eerste fout blijft de vraag staan: de tip komt onder de vraag, en het vorige antwoord blijft liggen (`previous`, als `start` van de component). De leerling antwoordt meteen opnieuw, zonder klik op Probeer opnieuw: een andere tegel, of de kaarten verleggen en opnieuw Controleer. Een gekozen tegel krijgt een ✗ en is niet meer te kiezen. Pas na de tweede poging toont de motor de uitleg. Het tweede antwoord gaat naar Schoolwijs met `hints: 1`.
@@ -403,7 +410,7 @@ node tools/check_app.mjs app
 - het meldt een groot leeg vlak in `#practice`, waar niets te zien is: een wand van minstens een kwart van de breedte en de helft van de hoogte, zoals een lege wand boven de kaart in `podium`, of een rechthoek van minstens 40 % van `#practice`. Te zien is tekst, een bediening, een afbeelding of canvas, een svg-tekening, en elk vlak met een achtergrond, rand of schaduw. De plaats die de motor vrijhoudt voor de tip en de feedback (`.feedback-slot`) telt ook als gevuld. De lege onderkant van een witte kaart telt niet, en buiten `podium` ook niets in een `#practice` met een eigen achtergrond (een venster). De ruimte boven en onder een kaart in het midden telt niet, een lage band boven en onder inhoud in het midden ook niet, en de korte bevestiging na een juist antwoord ook niet;
 - het doet dat voor elke vaardigheid, elk niveau, het voorbeeld, de vraag, het scherm na een juist antwoord, de feedback en de uitleg. Heeft de vraag een tip, dan is de feedback na een eerste fout de tweede kans: de vraag opnieuw, met de tip en het vorige antwoord. De meldingen noemen dat scherm "tweede kans";
 - het beantwoordt de vraag bij feedback en uitleg zoals een leerling: de component toont het antwoord als `start`, en de test tikt op Controleer, of op de tegel. Zo test ook de omzetting naar tekst mee. Zonder `start` of Controleer gaat het antwoord rechtstreeks naar de motor;
-- het speelt een hele reeks en controleert dat de app `evidence.complete` één keer oproept. Die reeks antwoordt rechtstreeks, zonder de bediening;
+- het speelt een hele reeks en controleert dat de app `sw.complete` één keer oproept. Die reeks antwoordt rechtstreeks, zonder de bediening;
 - het vergelijkt de vaardigheden die de app toont met die in het manifest. Een vaardigheid die niet in het manifest staat, is een fout: Schoolwijs weigert haar antwoorden. Een vaardigheid in het manifest die de app nooit toont, is een waarschuwing;
 - het controleert of elke tekst in `spokenTexts()` een mp3 heeft. Laat de app op een van de schermen een tekst horen die niet in die lijst staat, dan is dat ook een fout;
 - het zet schermafdrukken in `.check/` en een nieuwe `screenshot.png` in de hoofdmap.
