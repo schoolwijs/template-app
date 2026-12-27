@@ -38,7 +38,7 @@ Wil je eerst een afgewerkte app zien? Kijk dan naar de Tafeltrainer in [`app-rek
 
 `app/index.html` heeft vier delen:
 
-1. De terugval voor de stijl van Schoolwijs. Niet aanpassen.
+1. De fallback voor de stijl van Schoolwijs. Niet aanpassen.
 2. De lay-out, met het blok `TEMPLATE-COMPONENTS`. Zet je eigen CSS in blok 2b, met een eigen prefix voor je klassen, zoals `.bl-strook`. Daar geef je de app ook een eigen gezicht (zie [Lay-out en eigen gezicht](#lay-out-en-eigen-gezicht)). De demo heeft er een: laat het weg voor de stijl van Schoolwijs.
 3. `EXERCISE`: de leerstof en de vragen. Dit blok vervang je.
 4. De motor. Niet aanpassen. Is iets een verbetering voor elke app, stel het dan voor in deze repository.
