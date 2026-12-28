@@ -26,6 +26,17 @@ describe('the start screen', { skip: HAS_CHROME ? false : `Chrome not found at $
       assert.deepEqual(r, { before: ['Vergelijken', 'Ordenen', 'Koppelen'], after: ['Ordenen'], skills: ['ordenen'] });
     });
 
+    test('the first tap also chooses only that part when the app turned on some parts', async () => {
+      const settings = { skills: ['vergelijken', 'ordenen'] };
+      const tapped = (label) => onStart(`tile('${label}').click(); return on();`, { settings });
+      assert.deepEqual([await tapped('Vergelijken'), await tapped('Koppelen')], [['Vergelijken'], ['Koppelen']]);
+    });
+
+    test('the choice of the learner (leerling) for the previous series stays, and a tap changes one part', async () => {
+      const r = await onStart(`tile('Koppelen').click(); tile('Vergelijken').click(); showStart(); const before = on(); tile('Koppelen').click(); return { before, after: on() };`);
+      assert.deepEqual(r, { before: ['Vergelijken', 'Koppelen'], after: ['Vergelijken'] });
+    });
+
     test('a next tap adds a part, or takes it away, but the last one stays', async () => {
       const r = await onStart(`tile('Koppelen').click(); tile('Vergelijken').click(); const two = [on(), settings().skills]; tile('Koppelen').click(); const one = on(); tile('Vergelijken').click(); return { two, one, last: on() };`);
       assert.deepEqual(r, { two: [['Vergelijken', 'Koppelen'], ['vergelijken', 'koppelen']], one: ['Vergelijken'], last: ['Vergelijken'] });

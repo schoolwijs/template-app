@@ -82,7 +82,7 @@ Begin een eigen naam in deel 3 niet met `sw`. Gebruik ook geen `$`, `html`, `ui`
 
 ### Het startscherm
 
-- Bij een keuze met `multiple` staat vaak alles aan. De eerste tik kiest dan enkel dat onderdeel: een leerling tikt op wat hij wil oefenen. Een volgende tik zet een onderdeel aan of uit, en het laatste blijft aan. Een ✓ toont wat aan staat. "Alles" zet alles weer aan.
+- Bij een keuze met `multiple` staan bij het begin vaak meer onderdelen aan. De eerste tik kiest dan enkel dat onderdeel: een leerling tikt op wat hij wil oefenen. Een volgende tik zet een onderdeel aan of uit, en het laatste blijft aan. Een ✓ toont wat aan staat. "Alles" zet alles weer aan.
 - Met de instelling `voorlezen` staat er een luidspreker bij de tekst en bij elke keuze. Heeft de leerling zelf de voorkeur voor voorlezen, dan leest één luidspreker de tekst en de keuzes voor.
 - In een taak en op het digibord is er geen startscherm: de reeks begint meteen.
 

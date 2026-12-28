@@ -2529,7 +2529,8 @@ const swSpeaker = (text, label) => {
   b.addEventListener('click', () => swSpeak(text, SW_START_LANGUAGE));
   return b;
 };
-function swChoiceGroup(k) {
+// untouched: the app chose the parts, so the first tap of the learner (leerling) says what they want to practise.
+function swChoiceGroup(k, untouched) {
   const group = document.createElement('div'); group.className = 'choice-group'; group.setAttribute('role', 'group');
   const values = k.options.map((o) => o.value), tiles = new Map();
   const isOn = (value) => (k.multiple ? state.choice[k.setting].includes(value) : state.choice[k.setting] === value);
@@ -2542,7 +2543,8 @@ function swChoiceGroup(k) {
   };
   const tap = (value) => {
     if (!k.multiple) return choose(value);
-    if (isAll()) return choose([value]);
+    if (isAll() || (untouched && state.choice[k.setting].length > 1)) { untouched = false; return choose([value]); }
+    untouched = false;
     const list = values.filter((v) => (v === value ? !isOn(v) : isOn(v)));
     if (list.length) choose(list);
   };
@@ -2573,9 +2575,9 @@ function showStart() {
   $('startTitle').textContent = EXERCISE.title;
   $('startText').innerHTML = EXERCISE.intro;
   $('startPicture').innerHTML = EXERCISE.startPicture?.() ?? '';
-  const current = settings(); // with the choice of the previous series, if there was one
+  const current = settings(), untouched = !state.choice; // current has the choice of the previous series, if there was one
   state.choice = Object.fromEntries((EXERCISE.choices ?? []).map((k) => [k.setting, structuredClone(current[k.setting] ?? (k.multiple ? [] : null))]));
-  const wrap = $('startChoices'); wrap.replaceChildren(...(EXERCISE.choices ?? []).map(swChoiceGroup));
+  const wrap = $('startChoices'); wrap.replaceChildren(...(EXERCISE.choices ?? []).map((k) => swChoiceGroup(k, untouched)));
   // The speaker of the text. Only the setting 'voorlezen' gives each choice its own speaker, so otherwise this one reads the choices too.
   const choices = settings().voorlezen === true ? [] : (EXERCISE.choices ?? []).map((k) => `${k.label ?? 'Kies'} ${k.options.map((o) => o.label).join(', ')}.`);
   const spoken = [`${EXERCISE.title}.`, swPlain(EXERCISE.intro), ...choices].join(' ');
