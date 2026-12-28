@@ -617,7 +617,7 @@ async function fullTest(chrome, basis, outDir, itemIds) {
   const [w0, h0, name0] = BASE_DEVICE;
   const jobs = [{ shot: 'automatisch', w: w0, h: h0, name: name0 }];
   for (const [w, h, name] of DEVICES) for (const shot of SHOTS) jobs.push({ shot, w, h, name });
-  let info = null, spoken = null;
+  let info = null, spoken = null, sameQuestions = null;
   const done = await pool(chrome, jobs, async ({ shot, w, h, name }, fresh) => {
     const query = withExtra(`scherm=${shot}`);
     try {
@@ -628,6 +628,7 @@ async function fullTest(chrome, basis, outDir, itemIds) {
       else if (shot === 'feedback' || shot === 'uitleg' || name === name0) path = join(outDir, `${shot}-${name}-${w}x${h}.png`);
       if (path) await p.screenshot(path);
       if (!info) { try { info = JSON.parse((await p.evaluate('document.documentElement.dataset.swMatrix || null')) || 'null'); } catch {} }
+      if (shot === 'automatisch') sameQuestions = JSON.parse((await p.evaluate('document.documentElement.dataset.swSameQuestions || null')) || 'null');
       spoken ??= await p.evaluate('window.__swSpoken ?? null');
       return { r, path };
     } catch (e) {
@@ -678,7 +679,7 @@ async function fullTest(chrome, basis, outDir, itemIds) {
     if (r.aborted) target.aborted = true;
   });
   const layout = results.find((r) => r.shot === 'vraag' && r.device === name0)?.layout || null;
-  return { results, devices: DEVICES.length, autoplay: auto, screenshots, matrix, ...(items ? { items } : {}), layout, layouts: info?.layouts || null, spoken, skills: info?.skills || null, parallel: PARALLEL, duration: Math.round((Date.now() - START) / 1000) };
+  return { results: results.map(addMessages), devices: DEVICES.length, autoplay: auto, screenshots, matrix, ...(items ? { items } : {}), layout, layouts: info?.layouts || null, spoken, sameQuestions, skills: info?.skills || null, parallel: PARALLEL, duration: Math.round((Date.now() - START) / 1000) };
 }
 
 // ------------------------------------------------------------------ main

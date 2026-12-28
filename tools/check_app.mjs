@@ -350,6 +350,9 @@ function checkDynamic(app, m, r, options, variant = null, first = true) {
     for (const g of [...(t.clipped ?? []), ...(t.covered ?? []), ...(t.layoutErrors ?? [])]) r.error(`${where}: ${g}${q}`);
   }
   checkSpeech(app, data.spoken, r);
+  for (const { skill, level, ids } of data.sameQuestions ?? []) {
+    r.warn(`${skill} niveau ${level}: ${ids.join(' en ')} vragen hetzelfde in een andere volgorde. Geef ze dezelfde key, anders komt de vraag twee keer in een reeks`);
+  }
   const a = data.autoplay || {};
   let auto;
   try {

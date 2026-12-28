@@ -811,10 +811,11 @@ const EXERCISE = {
     const [prefix, ...rest] = id.split('-'); const kind = prefix[0], level = Number(prefix.slice(1)); const g = rest.map(Number);
     if (!level || g.some(isNaN)) return null;
     if (kind === 'v' && g.length === 2) return { id, key: `v-${Math.min(...g)}-${Math.max(...g)}`, skill: 'vergelijken', level, a: g[0], b: g[1], correct: String(Math.max(...g)) };
-    if (kind === 'o') return { id, skill: 'ordenen', level, numbers: g, correct: [...g].sort((x, y) => x - y).join(' ') };
-    if (kind === 'k') return { id, skill: 'koppelen', level, numbers: g, correct: asText(Object.fromEntries(g.map((x) => [x, WORDS[x]]))) };
-    if (kind === 's') return { id, skill: 'sorteren', level, numbers: g, correct: asText(Object.fromEntries(g.map((x) => [x, x % 2 ? 'oneven' : 'even']))) };
-    if (kind === 'a') { const [limit, ...numbers] = g; return { id, skill: 'aantikken', level, limit, numbers, correct: numbers.filter((x) => x > limit).sort((x, y) => x - y).join(' ') }; }
+    const key = `${kind}-${[...g].sort((x, y) => x - y).join('-')}`; // the same cards in another order ask the same
+    if (kind === 'o') return { id, key, skill: 'ordenen', level, numbers: g, correct: [...g].sort((x, y) => x - y).join(' ') };
+    if (kind === 'k') return { id, key, skill: 'koppelen', level, numbers: g, correct: asText(Object.fromEntries(g.map((x) => [x, WORDS[x]]))) };
+    if (kind === 's') return { id, key, skill: 'sorteren', level, numbers: g, correct: asText(Object.fromEntries(g.map((x) => [x, x % 2 ? 'oneven' : 'even']))) };
+    if (kind === 'a') { const [limit, ...numbers] = g; return { id, key, skill: 'aantikken', level, limit, numbers, correct: numbers.filter((x) => x > limit).sort((x, y) => x - y).join(' ') }; }
     return null;
   },
   // Show the question. The question (what) goes in the panel; with controls on the stage, also a task (how) on the stage.
@@ -3018,6 +3019,25 @@ async function swAnswer(item, r) {
   if (state.answers === n && state.awaiting && state.current === item) await handleAnswer(item, r, [...practice.querySelectorAll('[data-value]')].find(value));
   else if (state.previousAnswer !== r) console.warn(`swAnswer: via de bediening werd ${JSON.stringify(r)} ${JSON.stringify(state.previousAnswer)}`);
 }
+// For the checker: two items with the same parts in another order ask the same. Without a key that says so, one series can ask both.
+// Per skill and level, the first two ids. A few draws are enough: in a big pool, the same question seldom comes twice.
+function swSameQuestions() {
+  const sorted = (v) => (Array.isArray(v) ? v.map(sorted).sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1)) : v);
+  const found = [];
+  for (const skill of EXERCISE.skills) for (let level = 1; level <= N; level++) {
+    const seen = new Map();
+    for (let i = 0; i < 30; i++) {
+      const item = EXERCISE.makeItem(skill, level, rnd, settings());
+      if (!item) break;
+      const parts = Object.entries(item).filter(([k]) => !['id', 'key', 'skill', 'level'].includes(k)).map(([k, v]) => [k, sorted(v)]);
+      if (!parts.length) break; // the parts are only in the id
+      const same = JSON.stringify(parts), other = seen.get(same);
+      if (other && swKey(other) !== swKey(item)) { found.push({ skill, level, ids: [other.id, item.id] }); break; }
+      seen.set(same, item);
+    }
+  }
+  return found;
+}
 async function playAuto() {
   // Plays the whole series: wrong at the first attempt of every fifth item, otherwise correct. So a level (niveau) also goes up.
   let steps = 0;
@@ -3128,7 +3148,7 @@ else if (SHOT === 'juist') {
   await swAnswer(item, EXERCISE.wrongAnswer(item));
   if (state.phase === 'tip') await swAnswer(item, EXERCISE.wrongAnswer(item));
 }
-else if (SHOT === 'einde' || SHOT === 'automatisch') { await startSeries(); await playAuto(); }
+else if (SHOT === 'einde' || SHOT === 'automatisch') { await startSeries(); await playAuto(); html.dataset.swSameQuestions = JSON.stringify(swSameQuestions()); }
 else if (isAssignment || classroom) await startSeries();
 else showStart();
 // What the app has, for the checker and (later) the bar of the teacher: skills with their name, levels, the levels
