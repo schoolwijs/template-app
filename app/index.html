@@ -2902,7 +2902,7 @@ async function finish() {
   // Without Schoolwijs, and in a live session (live sessie), no result card comes. The learner then reads everything here.
   const hasCard = ctx.mode !== 'standalone' && !sw.live;
   if (hasCard) swShowEnd(); else swShowEnd({ score, max, endText, skills });
-  const isSaved = await reportDone({ ...(classroom ? {} : { score, max }), text: swCardText(endText), skills: skills.map(swCardSkill), color: swCardColor() });
+  const isSaved = await reportDone({ score, max, text: swCardText(endText), skills: skills.map(swCardSkill), color: swCardColor() });
   if (!hasCard) return;
   if (!isSaved) {
     swShowEnd({ score, max, endText, skills });

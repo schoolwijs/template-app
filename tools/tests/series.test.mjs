@@ -131,9 +131,9 @@ describe('a series in Chrome', { skip: HAS_CHROME ? false : `Chrome not found at
       });
     }
 
-    test('on the classroom (digibord) does the same, without a score', async () => {
+    test('on the classroom (digibord) does the same', async () => {
       const r = await run(`${TEXT} await play(); await settled(); return { done, screen: ${screen} };`, {}, { mode: 'classroom', ...FREE });
-      assert.deepEqual(r, { done: card, screen: { start: false, end: WAITING, focus: '' } });
+      assert.deepEqual(r, { done: { score: 10, max: 10, ...card }, screen: { start: false, end: WAITING, focus: '' } });
     });
 
     test('in a task (taak) has no new series under the card, because a learner makes a task once', async () => {
