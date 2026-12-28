@@ -2597,10 +2597,18 @@ function swSetPill(el, visible, full) {
   const b = document.createElement('span'); b.className = 'sr-only'; b.textContent = full;
   el.replaceChildren(a, b); el.title = full;
 }
-function setPills(skill) {
+// again: the question went wrong before, in this series or in the previous session, and comes again.
+function setPills(skill, again = false) {
   const label = SW_HEADER.skill === false ? '' : (EXERCISE.skillLabel?.(skill) ?? '');
   $('levelPill').hidden = N <= 1 || !label;
   $('levelPill').textContent = $('levelPill').title = label;
+  $('againPill')?.remove();
+  if (again) {
+    const pill = document.createElement('p'); pill.className = 'sw-pill'; pill.id = 'againPill';
+    const text = 'Deze vraag krijg je nog eens';
+    swSetPill(pill, innerWidth < 800 ? 'Nog eens' : text, text);
+    $('levelPill').before(pill);
+  }
   const num = Math.min(state.shown, questionCount());
   $('progress').hidden = SW_HEADER.progress === false || swHasBar;
   swSetPill($('progress'), typeof SW_HEADER.progress === 'function' ? SW_HEADER.progress(num, questionCount()) : `${num} / ${questionCount()}`, `Vraag ${num} van ${questionCount()}`);
@@ -2616,7 +2624,7 @@ function showQuestion(item, hint = null, previous = hint ? state.previousRespons
   swPhase(hint ? 'tip' : 'vraag');
   stage.classList.remove('is-locked');
   stage.replaceChildren(); panel.replaceChildren();
-  setPills(item.skill);
+  setPills(item.skill, !hint && !state.explore && (state.attempts.has(item.id) || state.repeated === item.id));
   EXERCISE.show(item, { stage, panel, ui, answer: (r, el) => handleAnswer(item, r, el), settings: settings(), classroom, cleanup: (f) => cleanups.push(f), hint, previous, shot: SHOT, calm: swCalm() });
   if (hint) swHintBox(hint);
   swReserveSpace(item, hint);

@@ -80,6 +80,28 @@ describe('a series in Chrome', { skip: HAS_CHROME ? false : `Chrome not found at
     });
   });
 
+  describe('a question that comes again', () => {
+    const note = "[...document.querySelectorAll('.header .sw-pill:not([hidden])')].map((x) => x.title).filter((x) => /nog eens/.test(x))";
+
+    test('says so in the header, and only then', async () => {
+      const r = await run(`await startSeries(); const seen = [];
+        for (let i = 0; i < 60 && !$('practice').hidden; i++) {
+          if (!state.awaiting) { nextStep(); continue; }
+          const item = state.current; seen.push([item.id, ${note}.length]);
+          await handleAnswer(item, seen.length <= 2 ? EXERCISE.wrongAnswer(item) : EXERCISE.correctAnswer(item)); await settled();
+        } return seen;`);
+      const again = r.filter(([, n]) => n);
+      assert.equal(again.length, 1);
+      assert.equal(again[0][0], r[0][0]);
+      assert.equal(r[1][0], r[0][0], 'the second chance shows no note');
+    });
+
+    test('says so too when it comes from the previous session', async () => {
+      const r = await run(`saved.repeat = ['v1-3-7']; await startSeries(); if (state.phase === 'voorbeeld') nextStep(); return ${note};`);
+      assert.deepEqual(r, ['Deze vraag krijg je nog eens']);
+    });
+  });
+
   // The player (speler) of Schoolwijs has a bar with the finished questions. A second count in the app is one ahead during a question.
   describe('the count of the questions', () => {
     const header = "return { hidden: $('progress').hidden, text: $('progress').textContent, progress };";
