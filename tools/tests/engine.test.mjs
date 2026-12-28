@@ -321,6 +321,26 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
       assert.match(r.errors, /EXERCISE\.defaults\.stroom moet een echte waarde zijn/);
     });
   });
+  describe('the start of the app', () => {
+    test('gives no error when a font or the size of the window changes before Schoolwijs answers', async () => {
+      const errors = await inEngine("return html.dataset.swErrorList ?? '';", { edit: (t) => t.replace('const sw = await connectToSchoolwijs();', `$('start').hidden = false; dispatchEvent(new Event('resize'));
+        document.fonts.dispatchEvent(new Event('loadingdone')); await new Promise((ok) => setTimeout(ok, 50)); $('start').hidden = true; const sw = await connectToSchoolwijs();`) });
+      assert.equal(errors, '');
+    });
+  });
+  describe('the focus ring', () => {
+    /** Does the page count as used with the keyboard after these keys? */
+    const after = (...keys) => inEngine(`for (const key of ${JSON.stringify(keys)}) document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })); return 'swKeyboard' in html.dataset;`);
+
+    test('comes after Tab or an arrow key, because the learner (leerling) then walks through the page', async () => {
+      assert.equal(await after('Tab'), true);
+      assert.equal(await after('ArrowDown'), true);
+    });
+
+    test('does not come after a key that gives an answer or goes on, because the learner uses the mouse too', async () => {
+      assert.equal(await after('Enter', ' ', '2', 'a', 'Shift'), false);
+    });
+  });
   describe('the task on the stage', () => {
     test('stretches only the element right after the task, not one deeper in the stage', async () => {
       const r = await inEngine(`

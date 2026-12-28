@@ -960,8 +960,9 @@ function swSetLayout(skill = null, item = null) {
   (practice.closest('main') ?? document.querySelector('main'))?.setAttribute('data-layout', l);
   if (EXERCISE.questionOnTop) practice.dataset.questionOnTop = ''; else delete practice.dataset.questionOnTop;
 }
-// The focus ring only with the keyboard: a key sets data-sw-keyboard on <html>, a click or tap removes it.
-addEventListener('keydown', (e) => { if (!['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) html.dataset.swKeyboard = ''; }, true);
+// The focus ring only for who walks through the page with the keyboard: Tab or an arrow key sets data-sw-keyboard on <html>, a click or tap
+// removes it. Another key does not: a learner with a mouse also presses Enter for Volgende, and then a choice looked chosen.
+addEventListener('keydown', (e) => { if (e.key === 'Tab' || e.key.startsWith('Arrow')) html.dataset.swKeyboard = ''; }, true);
 addEventListener('pointerdown', () => { delete html.dataset.swKeyboard; }, true);
 
 // Reading preference large (1.25×), dyslexia or the classroom screen (digibord, 1.5×): if a screen does not fit, the letters get
