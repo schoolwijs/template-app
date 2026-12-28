@@ -2550,7 +2550,7 @@ function swNextItem() {
   const id = SHOT && SHOT_ITEM && state.shown === 0 ? SHOT_ITEM : state.repeat.shift();
   const repeated = (id && EXERCISE.itemFromId(id)) || null;
   if (SHOT && SHOT_ITEM && state.shown === 0 && !repeated) registerError(`itemFromId gaf niets voor ${SHOT_ITEM}`);
-  if (repeated && !state.asked.has(swKey(repeated))) return repeated;
+  if (repeated && !state.asked.has(swKey(repeated))) { if (!SHOT) state.repeated = repeated.id; return repeated; }
   // the chosen skill, or another chosen skill when everything of that one was asked
   const first = chooseSkill();
   for (const skill of [first, ...chosenSkills().filter((s) => s !== first)]) { const item = swNewItem(skill); if (item) return item; }
