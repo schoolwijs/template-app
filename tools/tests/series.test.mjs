@@ -65,6 +65,15 @@ describe('a series in Chrome', { skip: HAS_CHROME ? false : `Chrome not found at
     });
   });
 
+  describe('the questions that went wrong in the previous session', () => {
+    test('come only when the learner (leerling) chose their skill (vaardigheid), and stay for later', async () => {
+      const r = await run(`saved.repeat = ['o1-5-3-8', 'v1-3-7']; const asked = await play(); return { asked, repeat: saved.repeat };`);
+      assert.equal(r.asked[0], 'v1-3-7');
+      assert.ok(r.asked.every((id) => id.startsWith('v')));
+      assert.deepEqual(r.repeat, ['o1-5-3-8']);
+    });
+  });
+
   describe('the chosen skills (vaardigheden)', () => {
     test('keep the order of the learning path, also when the learner taps them in another order', async () => {
       assert.deepEqual(await run('return chosenSkills();', { skills: ['koppelen', 'vergelijken'] }), ['vergelijken', 'koppelen']);

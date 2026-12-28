@@ -1238,7 +1238,16 @@ async function swStore(key, value) {
   try { await sw.storage.set(key, value); } catch (e) { console.warn('storage', e); }
 }
 const saveModel = () => swStore('model', model);
-async function save() { await saveModel(); await swStore('repeat', [...new Set(state.wrongIds)].slice(-20)); }
+// The items that went wrong in the previous session: the last SW_REPEAT of the chosen skills come now, those of the other skills later.
+const SW_REPEAT = 3;
+async function loadRepeat() {
+  const ids = persist ? (await sw.storage.get('repeat').catch(() => null)) ?? [] : [];
+  state.repeated = null;
+  const skills = chosenSkills(), skillOf = new Map(ids.map((id) => [id, EXERCISE.itemFromId(id)?.skill]));
+  state.repeat = ids.filter((id) => skills.includes(skillOf.get(id))).slice(-SW_REPEAT);
+  state.repeatLater = ids.filter((id) => skillOf.get(id) && !skills.includes(skillOf.get(id)));
+}
+async function save() { await saveModel(); await swStore('repeat', [...new Set([...state.repeatLater, ...state.wrongIds])].slice(-20)); }
 // The message of the next answer, if it is correct and gives mastery (beheersing) of the skill (vaardigheid).
 function swMasteryMessages(skill) {
   const m = skillModel(skill);
@@ -2283,7 +2292,7 @@ async function swBuildWorksheetPdf(PDFLib, { title, subtitle = '', presetId = '2
 /* <<< PRINT-PDF */
 
 // ---------- Series ----------
-const state = { step: 0, shown: 0, retry: [], asked: new Map(), attempts: new Map(), firstTryCorrect: 0, points: 0, correctStreak: 0, wrongIds: [], history: [], afterExample: null, current: null, shownAt: 0, awaiting: false, choice: null, repeat: [], hintFor: null, hint: null, phase: null, answers: 0 };
+const state = { step: 0, shown: 0, retry: [], asked: new Map(), attempts: new Map(), firstTryCorrect: 0, points: 0, correctStreak: 0, wrongIds: [], history: [], afterExample: null, current: null, shownAt: 0, awaiting: false, choice: null, repeat: [], repeatLater: [], repeated: null, hintFor: null, hint: null, phase: null, answers: 0 };
 // Stream (stroom) and finality (finaliteit): the settings 'stroom' ('a' or 'b') and 'finaliteit' ('doorstroom', 'dubbel' or 'arbeidsmarkt') have
 // the option 'klas' ("Zoals de klas") in the manifest, as the first option and as the default. The engine turns that value into the value of the
 // class (sw.context.class), as llms.txt advises. The app never sees 'klas'. Without a value in the class (a guest, standalone, a mixed group, a
@@ -2500,7 +2509,7 @@ let completed = false;
 async function startSeries() {
   completed = false;
   model = await loadModel();
-  state.repeat = persist ? ((await sw.storage.get('repeat').catch(() => null)) ?? []).slice(-3) : [];
+  await loadRepeat();
   Object.assign(state, { step: 0, shown: 0, retry: [], asked: new Map(), attempts: new Map(), firstTryCorrect: 0, points: 0, correctStreak: 0, wrongIds: [], history: [], afterExample: null });
   if (SHOT && SHOT !== 'voorbeeld') for (const s of EXERCISE.skills) for (let n = 1; n <= N; n++) skillModel(s).seen.push(n); // test modes: no examples
   if (SHOT && SHOT_LEVEL) for (const s of EXERCISE.skills) skillModel(s).level = Math.min(N, SHOT_LEVEL);
