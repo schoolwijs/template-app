@@ -43,6 +43,11 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
       assert.deepEqual(r, [[], [], [], [], [], [], ['Je beheerst Vergelijken!'], true]);
     });
 
+    test('an app can write the message of mastery (beheersing) itself', async () => {
+      const r = await inEngine(`EXERCISE.masteredText = (skill) => 'Je kan ' + skill + '!'; const item = state.current; skillModel(item.skill).level = 3; return [1, 2, 3].map(() => updateModel(item, true, true))[2];`);
+      assert.deepEqual(r, ['Je kan vergelijken!']);
+    });
+
     test('a correct answer with help does not count for the level and for mastery (beheersing)', async () => {
       const r = await inEngine(`const item = state.current, m = skillModel(item.skill); m.level = 3; m.streak = 2;
         const messages = updateModel(item, true, true, true);

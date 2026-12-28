@@ -168,6 +168,16 @@ describe('a series in Chrome', { skip: HAS_CHROME ? false : `Chrome not found at
       });
     }
 
+    test('an answer that the teacher (leerkracht) shows is no answer of the class (klas)', async () => {
+      const r = await run(`const sent = []; sw.evidence.answer = async (a) => { sent.push(a); return {}; }; sw.evidence.milestone = async (id) => { sent.push(id); return {}; };
+        const assess = EXERCISE.assess; EXERCISE.assess = (...x) => ({ ...assess.apply(EXERCISE, x), shown: true }); EXERCISE.endText = (s) => s.answered + ' ' + s.wrongIds.length;
+        await play(); await settled(); return { sent, done: { ...done, color: undefined }, mastered: Object.values(model).some((m) => m.correct) };`, {}, { mode: 'classroom', ...FREE });
+      assert.deepEqual(r.sent, []);
+      assert.equal(r.mastered, false);
+      assert.equal('score' in r.done, false, 'the card (resultaatkaart) shows no numbers');
+      assert.deepEqual(r.done.text, ['0 0'], 'no answer, and no mistake');
+    });
+
     test('on the classroom (digibord) does the same', async () => {
       const r = await run(`${TEXT} await play(); await settled(); return { done, screen: ${screen} };`, {}, { mode: 'classroom', ...FREE });
       assert.deepEqual(r, { done: { score: 10, max: 10, ...card }, screen: { start: false, end: WAITING, focus: '' } });
