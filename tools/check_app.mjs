@@ -176,10 +176,28 @@ function scripts(html) {
   return { moduleSrc, keys };
 }
 
+// A brace too many or too few: the browser then skips the next rule, or all rules after it, without an error.
+function checkStyles(html, r) {
+  const blank = (x) => x.replace(/[^\n]/g, ' ');
+  for (const m of html.matchAll(/(<style\b[^>]*>)([\s\S]*?)<\/style>/gi)) {
+    const css = m[2].replace(/\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/g, blank);
+    const first = html.slice(0, m.index + m[1].length).split('\n').length;
+    const open = [];
+    let line = first;
+    for (const c of css) {
+      if (c === '\n') line++;
+      else if (c === '{') open.push(line);
+      else if (c === '}' && !open.pop()) { r.error(`CSS: een } te veel op regel ${line}. De browser slaat de regel erna over`); return; }
+    }
+    if (open.length) r.error(`CSS: de { op regel ${open[0]} heeft geen }`);
+  }
+}
+
 function checkHtml(app, m, r) {
   const entry = join(app, m?.entry || 'index.html');
   if (!existsSync(entry)) return;
   const html = readFileSync(entry, 'utf8');
+  checkStyles(html, r);
   const p = scripts(html);
   for (const u of p.moduleSrc) {
     if (!u.startsWith('/_sdk/')) r.error(`<script type=module src=${u}>: houd JS inline in index.html (modules laden niet vanaf file://)`);

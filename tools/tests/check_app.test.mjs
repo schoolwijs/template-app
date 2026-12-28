@@ -147,6 +147,16 @@ describe('check_app.mjs without Chrome', () => {
     assert.doesNotMatch(out, /src=\/_sdk/);
   });
 
+  test('reports a brace too many or too few in the CSS, with its line', () => {
+    const line = (text, part) => text.slice(0, text.indexOf(part)).split('\n').length;
+    const css = (rule) => copyApp({ 'index.html': (t) => t.replace('</style>\n</head>', `/* } */ .a::before { content: '}'; }\n${rule}\n</style>\n</head>`) });
+    const many = css('.b { color: red; } }'), few = css('.c { color: red;');
+    const at = (app, part) => line(readFileSync(join(app, 'index.html'), 'utf8'), part);
+    assert.match(staticOnly(many).out, new RegExp(`✗ CSS: een } te veel op regel ${at(many, '.b { color')}\\.`));
+    assert.match(staticOnly(few).out, new RegExp(`✗ CSS: de \\{ op regel ${at(few, '.c { color')} heeft geen }`));
+    assert.doesNotMatch(staticOnly(css('.d { color: red; }')).out, /CSS:/);
+  });
+
   test('checks the size of the cover and looks for text in it', () => {
     const app = copyApp({ 'cover.svg': (t) => t.replace('viewBox="0 0 960 540"', 'viewBox="0 0 100 100"').replace('</svg>', '<text>Titel</text></svg>') });
     const { code, out } = staticOnly(app);
