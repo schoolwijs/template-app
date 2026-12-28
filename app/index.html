@@ -1290,17 +1290,23 @@ async function loadRepeat() {
 }
 async function save() { await saveModel(); await swStore('repeat', [...new Set([...state.repeatLater, ...state.wrongIds])].slice(-20)); }
 // The message of the next answer, if it is correct and gives mastery (beheersing) of the skill (vaardigheid).
-function swMasteryMessages(skill) {
-  const m = skillModel(skill);
-  return m.level === N && m.streak + 1 >= MASTERED && !m.mastered ? [`Je beheerst ${EXERCISE.skillLabel?.(skill) ?? skill}!`] : [];
+function swMasteryMessages(item) {
+  const { skill } = item, m = skillModel(skill), ready = EXERCISE.masteredItems ? new Set([...(m.right ?? []), swKey(item)]).size >= EXERCISE.masteredItems : m.streak + 1 >= MASTERED;
+  return m.level === N && ready && !m.mastered ? [`Je beheerst ${EXERCISE.skillLabel?.(skill) ?? skill}!`] : [];
 }
-function updateModel(item, correct, firstAttempt) {
+function updateModel(item, correct, firstAttempt, helped) {
   if (!firstAttempt) return []; // retries do not steer the level
-  const m = skillModel(item.skill), messages = correct ? swMasteryMessages(item.skill) : [];
-  if (correct) {
+  const m = skillModel(item.skill), messages = correct && !helped ? swMasteryMessages(item) : [];
+  // masteredItems: the questions that the learner can do. A mistake takes the question away.
+  if (EXERCISE.masteredItems && !m.mastered) {
+    const key = swKey(item), right = (m.right ?? []).filter((k) => k !== key);
+    m.right = correct && !helped ? [...right, key] : right;
+  }
+  if (correct && helped) m.correct++;
+  else if (correct) {
     m.correct++; m.streak++; m.wrongStreak = 0;
     if (m.streak >= LEVEL_UP && m.level < N) { m.level++; m.streak = 0; }
-    if (messages.length) m.mastered = true;
+    if (messages.length) { m.mastered = true; delete m.right; }
   } else {
     m.wrong++; m.streak = 0; m.wrongStreak++; m.missed = [...new Set([...(m.missed ?? []), swLevelOf(item)])];
     if (m.wrongStreak >= LEVEL_DOWN && m.level > 1) { m.level--; m.wrongStreak = 0; }
@@ -2750,7 +2756,7 @@ function swReserveSpace(item, hint) {
   if (hint || tip) swHintBox(hint || tip, true, slot);
   // The second chance keeps the message from when the question showed. The first mistake changed the model, but the space stays that of
   // the question.
-  if (!hint || state.reserved?.item !== item) state.reserved = { item, messages: swMasteryMessages(item.skill) };
+  if (!hint || state.reserved?.item !== item) state.reserved = { item, messages: swMasteryMessages(item) };
   slot.append(swFeedbackBox(assessment, false, [], false, true));
   // A correct answer with an explanation (EXERCISE.afterCorrect, verdict.read, or the classroom) can be heavier than the feedback for a mistake.
   try {
@@ -2799,7 +2805,7 @@ async function handleAnswer(item, response, el) {
       state.correctStreak = 0; state.wrongIds.push(item.id);
       if (attempt <= retryMax()) state.retry.push({ item, dueAt: state.step + RETRY_AFTER });
     }
-    messages = updateModel(item, correct, attempt === 1);
+    messages = updateModel(item, correct, attempt === 1, assessment.helped);
   }
   // First alone, then a hint, then the explanation: at a first wrong attempt, the app shows a hint (if it has one).
   let hint = null;
@@ -2821,7 +2827,7 @@ async function handleAnswer(item, response, el) {
     if (advance) swAdvance(messages.length ? SW_WAIT_MESSAGE : SW_WAIT_CORRECT);
   }
   if (exploring) return;
-  reportAnswer({ item: item.id, skills: [item.skill], correct: correct, score: assessment.score, response: response, expected: EXERCISE.correctAnswer(item), errorType: correct ? undefined : (assessment.errorType ?? 'andere'), hints: withHint ? 1 : undefined, ms: time });
+  reportAnswer({ item: item.id, skills: [item.skill], correct: correct, score: assessment.score, response: response, expected: EXERCISE.correctAnswer(item), errorType: correct ? undefined : (assessment.errorType ?? 'andere'), hints: withHint || assessment.helped ? 1 : undefined, ms: time });
   sw.progress(state.step - (state.hintFor ? 1 : 0), questionCount()); // at the hint, the question is not finished
   for (const m of EXERCISE.milestones ?? []) if (m.check(stats())) reportMilestone(m.id);
   save();

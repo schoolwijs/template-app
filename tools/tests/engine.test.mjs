@@ -35,6 +35,20 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
       const r = await inEngine(`const item = state.current; skillModel(item.skill).level = 3; return [1, 2, 3].map(() => updateModel(item, true, true));`);
       assert.deepEqual(r, [[], [], ['Je beheerst Vergelijken!']]);
     });
+
+    test('an app can ask for more questions before the learner masters the skill, and a mistake takes a question away', async () => {
+      const r = await inEngine(`EXERCISE.masteredItems = 3; const skill = state.current.skill, give = (id, correct = true) => updateModel({ id, skill }, correct, true);
+        skillModel(skill).level = 3;
+        return [give('a'), give('a'), give('a'), give('b'), give('b', false), give('c'), give('b'), skillModel(skill).mastered];`);
+      assert.deepEqual(r, [[], [], [], [], [], [], ['Je beheerst Vergelijken!'], true]);
+    });
+
+    test('a correct answer with help does not count for the level and for mastery (beheersing)', async () => {
+      const r = await inEngine(`const item = state.current, m = skillModel(item.skill); m.level = 3; m.streak = 2;
+        const messages = updateModel(item, true, true, true);
+        return { messages, mastered: m.mastered, streak: m.streak, correct: m.correct };`);
+      assert.deepEqual(r, { messages: [], mastered: false, streak: 2, correct: 1 });
+    });
   });
 
   test('the automatic series of the checker also reaches a higher level (niveau)', async () => {
