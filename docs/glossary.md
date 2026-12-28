@@ -24,7 +24,7 @@ Voeg een rij toe voor elke nieuwe term. Een app die van dit sjabloon start, kan 
 | leerbewijs | `evidence` | Wat een app meldt over de antwoorden van een leerling |
 | mijlpaal | `milestone` | Een prestatie die een app één keer beloont. Van een app zonder vaardigheden toont Resultaten de mijlpalen. |
 | voorkeuren | `preferences` | Hoe een leerling graag oefent, zoals met grotere letters |
-| taak | `assignment` | Een app met instellingen en een einddatum, voor een klas of een deel van de leerlingen. Een leerkracht geeft een taak, en kan er een naam aan geven die alleen leerkrachten zien. Elke leerling maakt de taak één keer. |
+| taak | `assignment` | Iets dat een leerkracht aan leerlingen geeft om te doen, met of zonder app. Een taak is voor een klas of een deel van de leerlingen, en kan een einddatum hebben. Elke leerling maakt de taak één keer. De naam van een taak met een app zien alleen leerkrachten. De naam van een taak zonder app ziet ook de leerling. |
 | keuze | `choice` | Wat een leerkracht in de app zelf koos bij het geven van een taak |
 | speler | `Player` | De pagina van het portaal rond een app die draait |
 | verkennen | `explore` | In "Probeer zelf" springt een leerkracht naar een deel van een app, zoals een vaardigheid, een niveau of een uitleg. De app biedt de keuzes aan. Verkennen geeft geen leerbewijs en geen XP. |
