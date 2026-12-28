@@ -663,6 +663,7 @@ html[data-sw-reading='large'] .sw-print-actions .sw-button { min-height: 2.15rem
 .dm-text { fill: var(--app-accent); font-weight: 800; }
 .dm-soft { fill: var(--app-muted); font-weight: 800; }
 .dm-line { stroke: var(--app-border); fill: none; }
+.dm-block { fill: var(--app-accent); }
 .dm-arrow { stroke: var(--app-accent); fill: none; }
 .dm-french { min-height: 3.6rem; } /* the height of ui.listen, so the engine keeps room for it */
 </style>
@@ -730,6 +731,15 @@ html[data-sw-reading='large'] .sw-print-actions .sw-button { min-height: 2.15rem
    For your own CSS classes, use an app prefix (for example .bl-…) to avoid clashes.
    ============================================================================ */
 const SKILL_LABELS = { vergelijken: 'Vergelijken', ordenen: 'Ordenen', koppelen: 'Koppelen', sorteren: 'Sorteren', aantikken: 'Aantikken' };
+// A small picture for each choice on the start screen, for a learner (leerling) who cannot read well yet.
+const skillPicture = (parts) => `<svg viewBox="0 0 32 32">${parts}</svg>`;
+const SKILL_PICTURES = {
+  vergelijken: skillPicture('<rect class="dm-face" x="2" y="14" width="12" height="16" rx="3"/><rect class="dm-block" x="18" y="2" width="12" height="28" rx="3"/>'),
+  ordenen: skillPicture('<rect class="dm-block" x="2" y="22" width="7" height="8" rx="2"/><rect class="dm-block" x="12.5" y="13" width="7" height="17" rx="2"/><rect class="dm-block" x="23" y="3" width="7" height="27" rx="2"/>'),
+  koppelen: skillPicture('<path class="dm-arrow" d="M7 7 L25 25 M7 25 L25 7" stroke-width="2.5"/><g class="dm-block"><circle cx="6" cy="7" r="4"/><circle cx="6" cy="25" r="4"/><circle cx="26" cy="7" r="4"/><circle cx="26" cy="25" r="4"/></g>'),
+  sorteren: skillPicture('<rect class="dm-face" x="2" y="14" width="13" height="16" rx="3"/><rect class="dm-face" x="17" y="14" width="13" height="16" rx="3"/><g class="dm-block"><circle cx="8.5" cy="22" r="3.5"/><circle cx="23.5" cy="22" r="3.5"/><circle cx="16" cy="6" r="3.5"/></g>'),
+  aantikken: skillPicture('<rect class="dm-face" x="2" y="2" width="12" height="12" rx="3"/><rect class="dm-block" x="18" y="2" width="12" height="12" rx="3"/><rect class="dm-block" x="2" y="18" width="12" height="12" rx="3"/><rect class="dm-face" x="18" y="18" width="12" height="12" rx="3"/>'),
+};
 const number = (rnd, n) => 1 + Math.floor(rnd() * (EXERCISE.range[n] - 1));
 const WORDS = ['nul', 'een', 'twee', 'drie', 'vier', 'vijf', 'zes', 'zeven', 'acht', 'negen', 'tien', 'elf', 'twaalf', 'dertien', 'veertien', 'vijftien', 'zestien', 'zeventien', 'achttien', 'negentien', 'twintig'];
 const FRENCH = ['zéro', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix', 'onze', 'douze', 'treize', 'quatorze', 'quinze', 'seize', 'dix-sept', 'dix-huit', 'dix-neuf', 'vingt'];
@@ -743,7 +753,7 @@ const variant = (skills, range, what, start) => ({
   title: `Sjabloon: getallen tot ${range[3]}`,
   intro: `<p>${what} met getallen tot ${range[3]}. Fout? Dan krijg je eerst een tip.</p>`,
   startPicture: () => cardSvg(...start),
-  choices: [{ setting: 'skills', label: 'Wat oefen je?', multiple: true, options: skills.map((value) => ({ value, label: SKILL_LABELS[value] })) }],
+  choices: [{ setting: 'skills', label: 'Wat oefen je?', multiple: true, options: skills.map((value) => ({ value, label: SKILL_LABELS[value], picture: SKILL_PICTURES[value] })) }],
   defaults: { skills, aantal: 10 },
   skills,
   range,

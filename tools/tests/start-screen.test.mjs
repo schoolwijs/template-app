@@ -50,7 +50,7 @@ describe('the start screen', { skip: HAS_CHROME ? false : `Chrome not found at $
   });
 
   test('a choice can have a picture, next to its name', async () => {
-    const r = await onStart(`EXERCISE.choices[0].options[1].picture = '<svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg>'; showStart();
+    const r = await onStart(`for (const o of EXERCISE.choices[0].options) delete o.picture; EXERCISE.choices[0].options[1].picture = '<svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg>'; showStart();
       const box = tile('Ordenen').querySelector('.choice-picture svg').getBoundingClientRect(); return { drawn: box.width > 20 && box.height > 20, others: document.querySelectorAll('.choice-picture').length };`);
     assert.deepEqual(r, { drawn: true, others: 1 });
   });
