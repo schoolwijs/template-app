@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { after, describe, test } from 'node:test';
+import { after, before, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -354,6 +354,40 @@ describe('check_app.mjs in Chrome', { skip: existsSync(CHROME) ? false : `Chrome
     assert.match(out, /✗ variant sjabloon-demo-tot-100: de app toont vaardigheden die niet in het manifest staan: sorteren\. Schoolwijs weigert hun antwoorden\./);
     assert.match(out, /! variant sjabloon-demo-tot-100: vaardigheden in het manifest die de app nooit toont: koppelen/);
     assert.doesNotMatch(out, /variant sjabloon-demo-tot-1000: (de app toont|vaardigheden in het manifest)/);
+  });
+
+  describe('the drawings and the questions', () => {
+    // One check of an app with four mistakes: a text outside the drawing, small letters, an id that the hidden start screen also has,
+    // and questions without a key.
+    let out;
+    before(() => {
+      const gradient = '<linearGradient id="dm-verloop"><stop stop-color="red"/></linearGradient>';
+      const app = copyApp({
+        'schoolwijs.json': singleApp,
+        'index.html': (t) => t.replace('aria-label="${a} en ${b}">', () => `aria-label="\${a} en \${b}">${gradient}<text x="196" y="60" font-size="12">buiten beeld</text><text x="100" y="10" font-size="2">mini</text>`)
+          .replace("return { id, key, skill: 'koppelen'", "return { id, skill: 'koppelen'"),
+      });
+      out = check([app, '--geen-schermafdruk', '--alle']).out;
+    }, { timeout: 1200000 });
+
+    test('a text outside the drawing is an error', () => {
+      assert.match(out, /✗ matrix: vraag vergelijken niveau 1 @ gsm: text "buiten beeld": valt buiten de tekening/);
+      assert.doesNotMatch(out, /"mini": valt buiten/);
+    });
+
+    test('letters under 8 px in a drawing are a warning', () => {
+      assert.match(out, /! matrix: vraag vergelijken niveau 1 @ gsm: letters van [\d.]+ px in de tekening \("mini"\): minstens 8 px/);
+    });
+
+    test('a color that a hidden drawing also has is an error, after a tap on Start', () => {
+      assert.match(out, /✗ na Start @ gsm 390×670: de id "dm-verloop" staat twee keer in de pagina, en de eerste is verborgen.*\[scherm=start&klik=%23startButton\]/);
+      assert.doesNotMatch(out, /✗ matrix: .*dm-verloop/);
+    });
+
+    test('the same cards in another order without a key are a warning', () => {
+      assert.match(out, /! koppelen niveau 1: k1-[\d-]+ en k1-[\d-]+ vragen hetzelfde in een andere volgorde\. Geef ze dezelfde key/);
+      assert.doesNotMatch(out, /! (ordenen|vergelijken|sorteren|aantikken) niveau \d: .*vragen hetzelfde/);
+    });
   });
 
   // The stage must keep its place, its size and the letters during one question (vraag, juist, tweede kans, uitleg).

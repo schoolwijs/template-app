@@ -348,6 +348,7 @@ function checkDynamic(app, m, r, options, variant = null, first = true) {
     if ((t.width || 0) > t.w + 1) r.error(`${where}: inhoud te breed, de pagina wordt ${t.width} px i.p.v. ${t.w} px (gsm zoomt uit)${q}`);
     if ((t.overflowY || 0) > 2 || (t.overflowX || 0) > 2) r.error(`${where}: past niet zonder scrollen (overloop ${text(t.overflowX)}×${text(t.overflowY)} px)${q}`);
     for (const g of [...(t.clipped ?? []), ...(t.covered ?? []), ...(t.layoutErrors ?? [])]) r.error(`${where}: ${g}${q}`);
+    for (const w of t.warnings ?? []) r.warn(`${where}: ${w}${q}`);
   }
   checkSpeech(app, data.spoken, r);
   for (const { skill, level, ids } of data.sameQuestions ?? []) {
