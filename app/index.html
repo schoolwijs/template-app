@@ -1740,7 +1740,8 @@ const ui = {
   },
   // Tap: tap words, numbers or pieces (tap again = remove). done(ids) gets the chosen ids.
   // The status counts neutrally and does not suggest an answer: "2 aangetikt", or "1 van 2 aangetikt" if the app gives count (how many there
-  // are to find). unit is the word after the number ('woorden': "1 van 2 woorden aangetikt"). Before min, it says "Nog 1 aan te tikken".
+  // are to find). unit is the word after the number ('woorden': "1 van 2 woorden aangetikt"). "Nog 1 aan te tikken" comes only when min is
+  // count: otherwise the learner thinks that min is the number to find.
   // min is how many pieces Check needs. Without min, it is count if the app gives it, otherwise 1.
   tap(el, { pieces, done, min = null, count = null, unit = '', multiple = true, buttonIn = el, buttonText = 'Controleer', start = [], readOnly = false }) {
     const minimum = min ?? count ?? 1;
@@ -1754,7 +1755,9 @@ const ui = {
       if (!button) return;
       const n = chosen().length;
       button.disabled = locked || n < minimum;
-      status(locked ? '' : n < minimum ? `Nog ${minimum - n} aan te tikken` : `${n}${count != null ? ` van ${count}` : ''}${unit ? ` ${unit}` : ''} aangetikt`);
+      status(locked ? '' : n < minimum && minimum === count ? `Nog ${minimum - n} aan te tikken`
+        : n < minimum && count == null ? `Tik er ${multiple ? 'minstens ' : ''}${minimum === 1 ? 'één' : minimum} aan`
+        : `${n}${count != null ? ` van ${count}` : ''}${unit ? ` ${unit}` : ''} aangetikt`);
     };
     w.addEventListener('click', (e) => {
       const b = e.target.closest('.piece'); if (!b || locked) return;

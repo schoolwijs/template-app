@@ -996,14 +996,14 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
       return out;`);
 
     test('counts neutrally, without count or unit', async () => {
-      assert.deepEqual(await steps({}), [['Nog 1 aan te tikken', true], ['1 aangetikt', false], ['2 aangetikt', false], ['3 aangetikt', false]]);
+      assert.deepEqual(await steps({}), [['Tik er minstens één aan', true], ['1 aangetikt', false], ['2 aangetikt', false], ['3 aangetikt', false]]);
     });
 
     test('counts "1 van 2" with count, and uses the unit of the app', async () => {
       assert.deepEqual(await steps({ count: 2, min: 1, unit: 'woorden' }, 3), [
-        ['Nog 1 aan te tikken', true], ['1 van 2 woorden aangetikt', false], ['2 van 2 woorden aangetikt', false], ['3 van 2 woorden aangetikt', false],
+        ['0 van 2 woorden aangetikt', true], ['1 van 2 woorden aangetikt', false], ['2 van 2 woorden aangetikt', false], ['3 van 2 woorden aangetikt', false],
       ]);
-      assert.deepEqual((await steps({ unit: 'woorden' }, 2)).map((x) => x[0]), ['Nog 1 aan te tikken', '1 woorden aangetikt', '2 woorden aangetikt']);
+      assert.deepEqual((await steps({ unit: 'woorden' }, 2)).map((x) => x[0]), ['Tik er minstens één aan', '1 woorden aangetikt', '2 woorden aangetikt']);
     });
 
     test('takes count as the minimum if the app gives no min', async () => {
@@ -1023,8 +1023,13 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
       assert.equal(r.after, r.before, 'the row changes height when the button comes');
     });
 
+    test('gives the minimum when it is not one, and asks for one when only one can be chosen', async () => {
+      assert.deepEqual((await steps({ min: 2 }, 2)).map((x) => x[0]), ['Tik er minstens 2 aan', 'Tik er minstens 2 aan', '2 aangetikt']);
+      assert.deepEqual((await steps({ multiple: false }, 1)).map((x) => x[0]), ['Tik er één aan', '1 aangetikt']);
+    });
+
     test('keeps the min of the app, also with count', async () => {
-      assert.deepEqual(await steps({ count: 3, min: 2 }, 3), [['Nog 2 aan te tikken', true], ['Nog 1 aan te tikken', true], ['2 van 3 aangetikt', false], ['3 van 3 aangetikt', false]]);
+      assert.deepEqual(await steps({ count: 3, min: 2 }, 3), [['0 van 3 aangetikt', true], ['1 van 3 aangetikt', true], ['2 van 3 aangetikt', false], ['3 van 3 aangetikt', false]]);
     });
   });
 });
