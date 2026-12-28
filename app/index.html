@@ -1036,6 +1036,7 @@ const SW_LETTERS = { large: [125, 100], dyslexia: [100, 90] }, SW_CLASSROOM = [1
 // The fitIn calls of the stage. At each letter size, they fit again first (and at once): so the result does not depend on the
 // size that came before it, and the letter size is the same for each screen of one question.
 const swFitters = new Set();
+const swRooms = new Map(); // the component → the function that measures and sets its room
 const swFitAgain = () => { for (const fit of swFitters) fit(); };
 function swSettledTooBig(settingLetters = false) { swFitAgain(); return swTooBig(settingLetters); }
 const swLetterRange = () => (matchMedia('(min-width: 1600px) and (min-height: 800px)').matches ? SW_CLASSROOM : SW_LETTERS[html.dataset.swReading] ?? []);
@@ -1430,7 +1431,6 @@ const swNoButton = { button: null, status: () => {} };
 // targets: the elements that hold the cards. pairs(answer) gives [card id, index of the target]. width: keep the width too.
 // The engine sets the room again at each letter size, and each ui.fitIn on or around the component does so before it measures.
 // data-room on #practice is 'on' while the engine keeps this room, and 'off' after it gave the room up (see measureOverflow).
-const swRooms = new Map(); // the component → the function that measures and sets its room
 const swAnswered = () => ['juist', 'feedback'].includes($('practice').dataset.phase) && !('try' in $('practice').dataset); // data-try: see swTryAnswer
 function swKeepRoom(w, answers, { cards: all, targets, tray, pairs, width = false }) {
   const order = all.map((k) => String(k.id)); // the order in the tray, also when an app builds the question again with cards in the bins
