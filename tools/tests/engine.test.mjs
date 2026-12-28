@@ -329,6 +329,13 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
         return { direct: grow('direct'), deep: grow('deep') };`);
       assert.deepEqual(r, { direct: '1', deep: '0' });
     });
+
+    test('does not show in a worked example (voorbeeld), because the learner (leerling) does nothing there', async () => {
+      const r = await inEngine(`ui.task($('stage'), 'Sleep de kaart'); const height = () => $('stage').querySelector('.task').getBoundingClientRect().height;
+        const question = height(); swPhase('voorbeeld'); return { question, example: height() };`);
+      assert.ok(r.question > 0);
+      assert.equal(r.example, 0);
+    });
   });
   describe('the color of what is chosen', () => {
     // A tapped piece, a chosen card and a chosen item of ui.connect.
