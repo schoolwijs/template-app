@@ -364,6 +364,12 @@ describe('a series in Chrome', { skip: HAS_CHROME ? false : `Chrome not found at
       assert.deepEqual(examples(r), []);
     });
 
+    test('gives its item, and then this series does not ask that item', async () => {
+      const r = await run(`pool('vergelijken', ['v1-3-7', 'v1-2-9', 'v1-4-6']); EXERCISE.example = () => ({ item: 'v1-7-3', html: '<p id="test-example">x</p>' });
+        return play();`, { aantal: 2 });
+      assert.deepEqual([...r].sort(), ['v1-2-9', 'v1-4-6']);
+    });
+
     test('comes with a question of the same skill after it', async () => {
       const both = skillModel({ level: 2, seen: [1], missed: [2] });
       const r = await run(`const all = [];

@@ -768,7 +768,7 @@ const EXERCISE = {
   // Worked example for new material. Also show HOW the controls work. A higher level has its own example, or none (null) when it asks
   // nothing new.
   example(skill, level) {
-    const compare = (a, b, steps) => ({ stage: cardSvg(a, b, Math.max(a, b)), html: `<div class="example"><strong>Zo vergelijk je: ${a} of ${b}?</strong><ol>${steps.map((step) => `<li>${step}</li>`).join('')}</ol></div>` });
+    const compare = (a, b, steps) => ({ item: `v${level}-${a}-${b}`, stage: cardSvg(a, b, Math.max(a, b)), html: `<div class="example"><strong>Zo vergelijk je: ${a} of ${b}?</strong><ol>${steps.map((step) => `<li>${step}</li>`).join('')}</ol></div>` });
     if (skill === 'vergelijken' && level === 2) return compare(46, 42, ['De tientallen zijn gelijk: 4 T en 4 T. Kijk dan naar de eenheden.', '6 E is meer dan 2 E, dus <strong>46 is groter</strong>.']);
     if (skill === 'vergelijken' && level === 3) return compare(69, 71, ['De 9 is het grootste cijfer, maar dat zijn eenheden. Kijk eerst naar de tientallen.', '7 T is meer dan 6 T, dus <strong>71 is groter</strong>.']);
     if (level > 1) return null;
@@ -2558,9 +2558,12 @@ function nextStep() {
   const item = state.afterExample ?? swNextItem();
   state.afterExample = null;
   if (!item) return finish();
-  if (swNeedsExample(item)) {
-    const level = swLevelOf(item);
-    skillModel(item.skill).seen.push(level); state.afterExample = item;
+  const example = swNeedsExample(item);
+  if (example) {
+    const level = swLevelOf(item), shown = example.item ? EXERCISE.itemFromId(example.item) : null;
+    if (shown) state.asked.set(swKey(shown), shown); // the learner sees its answer now
+    skillModel(item.skill).seen.push(level);
+    state.afterExample = shown && swKey(shown) === swKey(item) ? swNewItem(item.skill) ?? item : item;
     saveModel(); // a learner who stops at the example does not get it again
     return showExample(item.skill, level);
   }
