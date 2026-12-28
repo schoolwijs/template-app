@@ -1266,7 +1266,7 @@ function swNeedsExample(item) {
 }
 function chosenSkills() {
   const s = settings().skills;
-  const list = (Array.isArray(s) && s.length ? s : EXERCISE.skills).filter((k) => EXERCISE.skills.includes(k));
+  const list = Array.isArray(s) ? EXERCISE.skills.filter((k) => s.includes(k)) : []; // in the order of the learning path
   return list.length ? list : EXERCISE.skills;
 }
 // In an app without levels (niveaus), this many correct answers show that the learner can do a skill apart.

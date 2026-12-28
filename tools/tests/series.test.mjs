@@ -65,6 +65,12 @@ describe('a series in Chrome', { skip: HAS_CHROME ? false : `Chrome not found at
     });
   });
 
+  describe('the chosen skills (vaardigheden)', () => {
+    test('keep the order of the learning path, also when the learner taps them in another order', async () => {
+      assert.deepEqual(await run('return chosenSkills();', { skills: ['koppelen', 'vergelijken'] }), ['vergelijken', 'koppelen']);
+    });
+  });
+
   // The player (speler) of Schoolwijs has a bar with the finished questions. A second count in the app is one ahead during a question.
   describe('the count of the questions', () => {
     const header = "return { hidden: $('progress').hidden, text: $('progress').textContent, progress };";
