@@ -460,6 +460,45 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
       assert.equal(r, 'function');
     });
   });
+  // Under 800 px, the stage is above the panel. The space that the engine keeps for a long explanation then takes the height of the drawing.
+  describe('a drawing on a narrow screen', () => {
+    const SMALL = [390, 670];
+    /** The question with a drawing and a feedback of this height. */
+    const draw = (feedback, { drawing = '<svg viewBox="0 0 300 200"><rect width="300" height="200"/></svg>', size = SMALL, layout = 'naast' } = {}) => inEngine(`
+      const look = () => ({ reserve: $('practice').dataset.reserve ?? 'on', height: Math.round($('stage').getBoundingClientRect().height), fits: !swSettledTooBig() });
+      const question = look(), item = state.current; await swAnswer(item, EXERCISE.wrongAnswer(item)); await swAnswer(item, EXERCISE.wrongAnswer(item));
+      return { question, feedback: { ...look(), shown: $('panel').querySelector('.feedback .next').getBoundingClientRect().bottom <= innerHeight } };`, {
+      size, query: `scherm=vraag&vaardigheid=vergelijken&indeling=${layout}`,
+      edit: (t) => t.replace('</style>\n</head>', `.feedback.is-final, .feedback-reserve { min-height: ${feedback}px; }\n</style>\n</head>`)
+        .replace('stage.innerHTML = cardSvg(item.a, item.b);', () => `stage.innerHTML = ${JSON.stringify(drawing)};`),
+    });
+
+    for (const [layout, feedback] of [['naast', 200], ['gestapeld', 240], ['podium', 160]]) {
+      test(`gets the space of the explanation until the answer, when it is small without that space (${layout})`, async () => {
+        const r = await draw(feedback, { layout, drawing: '<svg viewBox="0 0 200 200"><rect width="200" height="200"/></svg>' });
+        assert.equal(r.question.reserve, 'off');
+        assert.ok(r.question.height > 250, `the stage is ${r.question.height} px high`);
+        assert.deepEqual([r.question.fits, r.feedback.fits, r.feedback.shown], [true, true, true]);
+      });
+    }
+
+    test('keeps its place and size when it is large enough', async () => {
+      const r = await draw(110);
+      assert.equal(r.question.reserve, 'on');
+      assert.equal(r.question.height, r.feedback.height);
+    });
+
+    test('keeps its place and size when more space makes it no larger', async () => {
+      const r = await draw(200, { drawing: '<svg viewBox="0 0 300 20"><rect width="300" height="20"/></svg>' });
+      assert.equal(r.question.reserve, 'on');
+    });
+
+    test('keeps its place and size from 800 px', async () => {
+      const r = await draw(200, { size: [1024, 610] });
+      assert.equal(r.question.reserve, 'on');
+      assert.equal(r.question.height, r.feedback.height);
+    });
+  });
   // A question with a note that disappears after the answer. With the note, the space for the feedback does not fit: the engine gives it up.
   describe('the letters of a question without the space for the feedback', () => {
     const LOOK = `

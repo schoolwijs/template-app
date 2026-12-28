@@ -1104,6 +1104,20 @@ function swKeepStage() {
   if (swSettledTooBig()) { swFreeStage(); swFitAgain(); }
 }
 const swFreeStage = () => Object.assign($('stage').style, { marginTop: '', marginBottom: '' });
+// Under 800 px, the stage is above the panel, so the reserved space takes height from a drawing (or from cards that ui.fitIn made smaller).
+// A stage that is small because of that, gets the space until the answer: the learner must see the drawing well to answer. After the answer,
+// the drawing is as large as with the reserve. The stage then changes, which costs less than a drawing that nobody can read.
+const SW_STAGE_SMALL = 0.45, SW_DRAWING_GAIN = 1.35; // part of the height of the screen; how much larger the drawing must become
+const swDrawingSizes = () => [...$('stage').querySelectorAll('svg, canvas, img, [style*="zoom"]')]
+  .filter((el) => !el.ownerSVGElement && !el.closest('.task, .read-aloud, .piece, .node'))
+  .map((el) => (el.localName === 'svg' ? el.getScreenCTM()?.a ?? 0 : el.style.zoom ? Number(el.style.zoom) : el.getBoundingClientRect().height));
+function swGiveDrawingRoom() {
+  const practice = $('practice'), isSmall = $('stage').getBoundingClientRect().height < SW_STAGE_SMALL * innerHeight;
+  if (innerWidth >= 800 || !isSmall || !practice.querySelector('.feedback-slot')) return;
+  const before = swDrawingSizes();
+  practice.dataset.reserve = 'off'; swFitAgain();
+  if (!swDrawingSizes().some((size, i) => size > SW_DRAWING_GAIN * (before[i] ?? size))) { delete practice.dataset.reserve; swFitAgain(); }
+}
 // restart: false keeps the letter size of the question and only makes it smaller if needed (after the answer).
 // The reserved space (data-reserve) is part of the fit. If the question does not fit with it, even with the smallest letters
 // that the reading preference allows, the engine gives the reserve up for this question (data-reserve="off"). On a narrow screen, the
@@ -1117,6 +1131,7 @@ function measureOverflow(restart = true) {
   swFitSize = `${innerWidth}×${innerHeight}`;
   if (restart) { swFreeStage(); delete practice.dataset.reserve; delete practice.dataset.room; if (swRooms.size) practice.dataset.room = 'on'; }
   swFitLetters(restart);
+  if (restart && !practice.hidden) { swGiveDrawingRoom(); if (practice.dataset.reserve === 'off') swFitLetters(); }
   let fits = true;
   if (!practice.hidden && practice.dataset.reserve !== 'off' && practice.querySelector('.feedback-slot') && swSettledTooBig()) {
     practice.dataset.reserve = 'off';
