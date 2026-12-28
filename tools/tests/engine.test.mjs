@@ -321,6 +321,29 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
       assert.match(r.errors, /EXERCISE\.defaults\.stroom moet een echte waarde zijn/);
     });
   });
+  describe('the choices for the grade (leerjaar) of the class (klas)', () => {
+    const forGrade2 = (text) => text.replace('defaults: { skills, aantal: 10 },', "defaults: { skills, aantal: 10 }, gradeDefaults: { 2: { skills: ['vergelijken'] } },");
+    const skillsFor = (ctx) => inEngine('return settings().skills;', { ctx: context({ assignment: null, class: { grade: '2', stream: null, finality: null }, settings: { skills: ALL, aantal: 10 }, ...ctx }), edit: forGrade2 });
+    const ALL = ['vergelijken', 'ordenen', 'getallenas'];
+
+    test('a class of that grade starts with the skills (onderdelen) of that grade', async () => {
+      assert.deepEqual(await skillsFor({}), ['vergelijken']);
+    });
+
+    test('another grade and a guest keep all skills', async () => {
+      assert.deepEqual(await skillsFor({ class: { grade: '3', stream: null, finality: null } }), ALL);
+      assert.deepEqual(await skillsFor({ mode: 'guest', class: null }), ALL);
+    });
+
+    test('an assignment (taak) keeps what the teacher (leerkracht) chose', async () => {
+      assert.deepEqual(await skillsFor({ assignment: { id: 'a1', goals: [], dueAt: null } }), ALL);
+    });
+
+    test('the learner (leerling) can still turn on another skill', async () => {
+      const ctx = context({ assignment: null, class: { grade: '2', stream: null, finality: null }, settings: { skills: ALL, aantal: 10 } });
+      assert.deepEqual(await inEngine("state.choice = { skills: ['vergelijken', 'ordenen'] }; return settings().skills;", { ctx, edit: forGrade2 }), ['vergelijken', 'ordenen']);
+    });
+  });
   describe('the start of the app', () => {
     test('gives no error when a font or the size of the window changes before Schoolwijs answers', async () => {
       const errors = await inEngine("return html.dataset.swErrorList ?? '';", { edit: (t) => t.replace('const sw = await connectToSchoolwijs();', `$('start').hidden = false; dispatchEvent(new Event('resize'));

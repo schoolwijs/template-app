@@ -2351,7 +2351,9 @@ function swResolveClassSettings(values) {
   }
   return values;
 }
-const settings = () => swResolveClassSettings({ ...EXERCISE.defaults, ...(ctx.settings ?? {}), ...(state.choice ?? {}), ...SHOT_SET });
+// The choices for the grade (leerjaar) of the class (klas). In an assignment (taak), the teacher (leerkracht) chose.
+const swGradeDefaults = () => (ctx.assignment ? {} : EXERCISE.gradeDefaults?.[ctx.class?.grade] ?? {});
+const settings = () => swResolveClassSettings({ ...EXERCISE.defaults, ...(ctx.settings ?? {}), ...swGradeDefaults(), ...(state.choice ?? {}), ...SHOT_SET });
 const questionCount = () => Math.max(1, Number(settings().aantal) || 8);
 
 // The phase is in data-phase on #practice and main.app, so an app can show something different per phase without :has() chains:
