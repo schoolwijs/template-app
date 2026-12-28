@@ -913,7 +913,7 @@ const EXERCISE = {
      the skills that had too few get their turn, in the order of the learning path
    ============================================================================ */
 // The version of part 4 and TEMPLATE-COMPONENTS. An app takes it over with tools/upgrade_motor.mjs. Raise it when you change them.
-const SW_ENGINE_VERSION = 14;
+const SW_ENGINE_VERSION = 15;
 const LEVEL_UP = 3, LEVEL_DOWN = 2, MASTERED = 3, RETRY_AFTER = 3, MAX_RETRY = 2;
 // EXERCISE.retry = { max }: how often a wrong item comes back in the series (default 2).
 const retryMax = () => EXERCISE.retry?.max ?? MAX_RETRY;
@@ -2461,7 +2461,7 @@ async function swDownloadPrintPdf() {
   }
 }
 
-function showStart({ focus = true } = {}) {
+function showStart() {
   $('startTitle').textContent = EXERCISE.title;
   $('startText').innerHTML = EXERCISE.intro;
   $('startPicture').innerHTML = EXERCISE.startPicture?.() ?? '';
@@ -2493,7 +2493,7 @@ function showStart({ focus = true } = {}) {
   swEnsurePrintUi();
   swPhase('start');
   showScreen('start');
-  if (focus) $('startButton').focus({ preventScroll: true });
+  $('startButton').focus({ preventScroll: true });
 }
 
 let completed = false;
@@ -2908,10 +2908,11 @@ async function finish() {
     swShowEnd({ score, max, endText, skills });
     $('endLevels').after(swDoneButton());
     $('swDone').focus({ preventScroll: true });
-  } else if (!isAssignment) {
-    showStart({ focus: false }); // for "Verder spelen" on the card, and the card has the focus
   }
 }
+// "Verder spelen" on the result card (resultaatkaart). After a whole series, the next one starts at once, with the same choice. After
+// Stoppen, the learner (leerling) goes on where they were. A learner makes a task (taak) once.
+sw.on?.('continue', () => { if (completed && !isAssignment) startSeries(); });
 
 // Keyboard: 1–9 chooses a tile. Enter or space = Next (the focus is already on the button).
 addEventListener('keydown', (e) => {

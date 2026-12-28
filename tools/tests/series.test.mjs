@@ -19,9 +19,10 @@ const PLAY = `
   EXERCISE.makeItem = function (skill, level, rnd, inst) { const ids = pools[skill]; return ids ? this.itemFromId(ids[Math.floor(rnd() * ids.length)]) : make.call(this, skill, level, rnd, inst); };
   let steps = [];
   EXERCISE.example = (skill, level) => ({ html: \`<p id="test-example">example \${skill} \${level}</p>\` });
-  const play = async (wrong = () => false) => {
-    const asked = []; steps = []; done = null; progress.length = 0;
-    await startSeries();
+  const play = async (wrong) => { progress.length = 0; await startSeries(); return playOn(wrong); };
+  // plays on from the question or the example that shows now
+  const playOn = async (wrong = () => false) => {
+    const asked = []; steps = []; done = null;
     for (let i = 0; i < 500 && !$('practice').hidden; i++) {
       if (state.phase === 'voorbeeld') steps.push($('test-example').textContent);
       if (!state.awaiting) { nextStep(); continue; }
@@ -121,19 +122,18 @@ describe('a series in Chrome', { skip: HAS_CHROME ? false : `Chrome not found at
       pills: $('endLevels').children.length, button: $('swDone')?.textContent ?? null }, focus: document.activeElement.id }`;
     const skill = { label: 'Vergelijken', level: 3, levels: 3, mastered: true };
     const card = { text: ['Onthoud dit.'], skills: [skill], color: '#4836b0' };
-    const NEXT = { start: true, end: null, focus: '' };
     const WAITING = { title: 'Reeks klaar!', score: '', text: '', pills: 0, button: null };
 
     for (const mode of ['learner', 'guest', 'preview']) {
-      test(`in the mode ${mode} gives the card the score, the text and the levels, and puts the start screen under it`, async () => {
+      test(`in the mode ${mode} gives the card the score, the text and the levels`, async () => {
         const r = await run(`${TEXT} await play(); await settled(); return { done, screen: ${screen} };`, {}, { mode, ...FREE });
-        assert.deepEqual(r, { done: { score: 10, max: 10, ...card }, screen: NEXT });
+        assert.deepEqual(r, { done: { score: 10, max: 10, ...card }, screen: { start: false, end: WAITING, focus: '' } });
       });
     }
 
     test('on the classroom (digibord) does the same, without a score', async () => {
       const r = await run(`${TEXT} await play(); await settled(); return { done, screen: ${screen} };`, {}, { mode: 'classroom', ...FREE });
-      assert.deepEqual(r, { done: card, screen: NEXT });
+      assert.deepEqual(r, { done: card, screen: { start: false, end: WAITING, focus: '' } });
     });
 
     test('in a task (taak) has no new series under the card, because a learner makes a task once', async () => {
@@ -164,14 +164,35 @@ describe('a series in Chrome', { skip: HAS_CHROME ? false : `Chrome not found at
       assert.equal(r, 1);
     });
 
-    // The learner closes the card with "Verder spelen".
-    test('comes again after a second series, which starts with the choice and the levels of the first one', async () => {
-      const r = await run(`await play(); await settled(); const all = [done]; $('start').querySelector('[data-setting="skills"][aria-pressed="false"]').click(); const chosen = settings().skills;
-        await play(); await settled(); all.push(done); const pressed = [...document.querySelectorAll('[data-setting="skills"][aria-pressed="true"]')].length;
-        return { cards: all.length, chosen, kept: settings().skills, pressed, skills: all[1].skills.map((s) => s.label), first: levels[0], screen: ${screen} };`.replace("const all = [done];", "const all = [done], levels = [];").replace('await play(); await settled(); all.push(done);', 'levels.push(...(await play()).map((id) => Number(id[1]))); await settled(); all.push(done);'), {}, FREE);
-      assert.equal(r.chosen.length, 2);
-      assert.deepEqual([r.kept, r.pressed, r.skills.length], [r.chosen, 2, 2]);
-      assert.deepEqual(r.screen, NEXT);
+    // The learner closes the card with "Verder spelen": Schoolwijs sends the event continue.
+    describe('"Verder spelen"', () => {
+      const goOn = "testListeners.continue?.(); await settled();";
+      const now = "{ practice: !$('practice').hidden, start: !$('start').hidden, shown: state.shown, last: progress.at(-1) }";
+
+      test('starts the next series at once, with the choice and the levels of the first one', async () => {
+        const r = await run(`showStart(); $('start').querySelector('[data-setting="skills"][aria-pressed="false"]').click(); const chosen = settings().skills;
+          await play(); await settled(); const before = progress.length; ${goOn} return { before, now: ${now}, chosen, kept: settings().skills, level: skillModel('vergelijken').level };`, {}, FREE);
+        assert.deepEqual(r.now, { practice: true, start: false, shown: 1, last: [0, 10] });
+        assert.equal(r.chosen.length, 2);
+        assert.deepEqual(r.kept, r.chosen);
+        assert.ok(r.level > 1, 'the level stays');
+      });
+
+      test('gives a card again after the next series', async () => {
+        const r = await run(`let calls = 0; const complete = sw.complete; sw.complete = async (c) => { calls++; return complete(c); };
+          await play(); await settled(); ${goOn} await playOn(); await settled(); return calls;`, {}, FREE);
+        assert.equal(r, 2);
+      });
+
+      test('changes nothing during a series, for example after Stoppen', async () => {
+        const r = await run(`await startSeries(); nextStep(); const item = state.current; ${goOn} return { same: state.current === item, now: ${now} };`, {}, FREE);
+        assert.deepEqual(r, { same: true, now: { practice: true, start: false, shown: 1, last: [0, 10] } });
+      });
+
+      test('changes nothing in a task (taak), because a learner makes a task once', async () => {
+        const r = await run(`await play(); await settled(); ${goOn} return ${now}.practice;`);
+        assert.equal(r, false);
+      });
     });
 
     test('of an app without levels (niveaus) or a text gives only the score and the color', async () => {
