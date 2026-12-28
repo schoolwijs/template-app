@@ -567,6 +567,18 @@ html[data-sw-reading='dyslexia'] :is(.question, .feedback, .feedback-reserve, .e
   .sort.is-rows .bin-title { flex: 0 0 auto; min-width: 4.5rem; max-width: 40%; text-align: left; }
   .sort.is-rows .bin-content { justify-content: flex-start; align-content: center; }
 }
+/* The choices of the start screen. The ✓ sits on the corner, so a tile keeps its size when it goes on or off. "Alles" is next to the
+   label, and its tap area reaches over the space around it. */
+#start .choice-head { flex-basis: 100%; display: flex; align-items: center; gap: .6rem; }
+#start .choice-head .choice-label { flex: 0 1 auto; }
+#start .choice-all { flex: none; margin: -.6rem 0; padding: .6rem .5rem; border: 0; background: none; color: var(--app-accent); font: 800 .95rem/1.2 var(--app-font-header); text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
+#start .sw-tile { position: relative; }
+#start .sw-tile[data-multiple][aria-pressed='true']::after { content: '✓'; position: absolute; top: -.4rem; right: -.4rem; display: grid; place-items: center; width: 1.25rem; height: 1.25rem; border-radius: 50%; background: var(--app-accent); color: var(--app-accent-ink); font: 900 .75rem/1 var(--app-font-header); }
+#start .sw-tile:has(> .choice-picture) { display: inline-flex; align-items: center; gap: .5rem; }
+.choice-picture { flex: none; display: inline-grid; place-items: center; width: 2rem; height: 2rem; }
+.choice-picture svg { width: 100%; height: 100%; }
+.choice-spoken { display: inline-flex; align-items: center; gap: .3rem; }
+.choice-spoken .read-aloud { margin: 0; }
 /* Print trigger on the start screen and the print screen (#printSheet, created by the engine when EXERCISE.print exists) */
 #start .actions .sw-print-trigger { min-height: 2.55rem; padding: .5rem 1rem; font-size: .95rem; }
 #printSheet { display: grid; place-items: center; min-height: 0; }
@@ -2475,35 +2487,65 @@ async function swDownloadPrintPdf() {
   }
 }
 
+// One group of choices on the start screen. With multiple, all parts are often on: the first tap then chooses only that part, because a
+// learner (leerling) taps what they want to practise. A next tap adds a part or takes it away, and "Alles" puts everything on again.
+const SW_START_LANGUAGE = 'nl-BE'; // also in an app that practises another language
+const swSpeaker = (text, label) => {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'read-aloud'; b.setAttribute('aria-label', label); b.innerHTML = SW_SPEAKER;
+  b.addEventListener('click', () => swSpeak(text, SW_START_LANGUAGE));
+  return b;
+};
+function swChoiceGroup(k) {
+  const group = document.createElement('div'); group.className = 'choice-group'; group.setAttribute('role', 'group');
+  const values = k.options.map((o) => o.value), tiles = new Map();
+  const isOn = (value) => (k.multiple ? state.choice[k.setting].includes(value) : state.choice[k.setting] === value);
+  const isAll = () => values.every(isOn);
+  let all = null;
+  const choose = (value) => {
+    state.choice[k.setting] = value;
+    for (const [v, tile] of tiles) tile.setAttribute('aria-pressed', String(isOn(v)));
+    if (all) all.style.visibility = isAll() ? 'hidden' : '';
+  };
+  const tap = (value) => {
+    if (!k.multiple) return choose(value);
+    if (isAll()) return choose([value]);
+    const list = values.filter((v) => (v === value ? !isOn(v) : isOn(v)));
+    if (list.length) choose(list);
+  };
+  const head = document.createElement('div'); head.className = 'choice-head'; group.append(head);
+  if (k.label) { const l = document.createElement('p'); l.className = 'choice-label'; l.textContent = k.label; head.append(l); group.setAttribute('aria-label', k.label); }
+  if (k.multiple && values.length > 1) {
+    all = document.createElement('button'); all.type = 'button'; all.className = 'choice-all'; all.textContent = 'Alles';
+    all.addEventListener('click', () => choose([...values]));
+    head.append(all);
+  }
+  if (!head.firstChild) head.remove();
+  for (const o of k.options) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'sw-tile'; b.textContent = o.label;
+    if (o.picture) { const p = document.createElement('span'); p.className = 'choice-picture'; p.setAttribute('aria-hidden', 'true'); p.innerHTML = o.picture; b.prepend(p); }
+    b.dataset.setting = k.setting;
+    if (k.multiple) b.dataset.multiple = '';
+    b.addEventListener('click', () => tap(o.value));
+    tiles.set(o.value, b);
+    if (settings().voorlezen === true && swCanSpeak(SW_START_LANGUAGE, o.label)) {
+      const pair = document.createElement('span'); pair.className = 'choice-spoken'; pair.append(b, swSpeaker(o.label, `Lees voor: ${o.label}`));
+      group.append(pair);
+    } else group.append(b);
+  }
+  choose(state.choice[k.setting]);
+  return group;
+}
 function showStart() {
   $('startTitle').textContent = EXERCISE.title;
   $('startText').innerHTML = EXERCISE.intro;
   $('startPicture').innerHTML = EXERCISE.startPicture?.() ?? '';
   const current = settings(); // with the choice of the previous series, if there was one
   state.choice = Object.fromEntries((EXERCISE.choices ?? []).map((k) => [k.setting, structuredClone(current[k.setting] ?? (k.multiple ? [] : null))]));
-  const wrap = $('startChoices'); wrap.replaceChildren();
-  for (const k of EXERCISE.choices ?? []) {
-    const group = document.createElement('div'); group.className = 'choice-group'; group.setAttribute('role', 'group');
-    if (k.label) { const l = document.createElement('p'); l.className = 'choice-label'; l.textContent = k.label; group.append(l); group.setAttribute('aria-label', k.label); }
-    wrap.append(group);
-    for (const o of k.options) {
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'sw-tile'; b.textContent = o.label;
-      const isOn = () => (k.multiple ? state.choice[k.setting].includes(o.value) : state.choice[k.setting] === o.value);
-      b.setAttribute('aria-pressed', String(isOn()));
-      b.addEventListener('click', () => {
-        if (k.multiple) {
-          const list = state.choice[k.setting];
-          state.choice[k.setting] = isOn() ? (list.length > 1 ? list.filter((x) => x !== o.value) : list) : [...list, o.value];
-          b.setAttribute('aria-pressed', String(isOn()));
-        } else {
-          state.choice[k.setting] = o.value;
-          wrap.querySelectorAll(`[data-setting="${k.setting}"]`).forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-        }
-      });
-      b.dataset.setting = k.setting;
-      group.append(b);
-    }
-  }
+  const wrap = $('startChoices'); wrap.replaceChildren(...(EXERCISE.choices ?? []).map(swChoiceGroup));
+  // The speaker of the text. Only the setting 'voorlezen' gives each choice its own speaker, so otherwise this one reads the choices too.
+  const choices = settings().voorlezen === true ? [] : (EXERCISE.choices ?? []).map((k) => `${k.label ?? 'Kies'} ${k.options.map((o) => o.label).join(', ')}.`);
+  const spoken = [`${EXERCISE.title}.`, swPlain(EXERCISE.intro), ...choices].join(' ');
+  if (swReadAloud(SW_START_LANGUAGE, spoken)) ($('startText').querySelector('p') ?? $('startText')).prepend(swSpeaker(spoken, 'Lees dit voor'));
   swEnsurePrintUi();
   swPhase('start');
   showScreen('start');
