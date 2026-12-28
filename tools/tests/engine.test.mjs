@@ -35,6 +35,25 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
       const r = await inEngine(`const item = state.current; skillModel(item.skill).level = 3; return [1, 2, 3].map(() => updateModel(item, true, true));`);
       assert.deepEqual(r, [[], [], ['Je beheerst Vergelijken!']]);
     });
+
+    test('an app can ask for more questions before the learner masters the skill, and a mistake takes a question away', async () => {
+      const r = await inEngine(`EXERCISE.masteredItems = 3; const skill = state.current.skill, give = (id, correct = true) => updateModel({ id, skill }, correct, true);
+        skillModel(skill).level = 3;
+        return [give('a'), give('a'), give('a'), give('b'), give('b', false), give('c'), give('b'), skillModel(skill).mastered];`);
+      assert.deepEqual(r, [[], [], [], [], [], [], ['Je beheerst Vergelijken!'], true]);
+    });
+
+    test('an app can write the message of mastery (beheersing) itself', async () => {
+      const r = await inEngine(`EXERCISE.masteredText = (skill) => 'Je kan ' + skill + '!'; const item = state.current; skillModel(item.skill).level = 3; return [1, 2, 3].map(() => updateModel(item, true, true))[2];`);
+      assert.deepEqual(r, ['Je kan vergelijken!']);
+    });
+
+    test('a correct answer with help does not count for the level and for mastery (beheersing)', async () => {
+      const r = await inEngine(`const item = state.current, m = skillModel(item.skill); m.level = 3; m.streak = 2;
+        const messages = updateModel(item, true, true, true);
+        return { messages, mastered: m.mastered, streak: m.streak, correct: m.correct };`);
+      assert.deepEqual(r, { messages: [], mastered: false, streak: 2, correct: 1 });
+    });
   });
 
   test('the automatic series of the checker also reaches a higher level (niveau)', async () => {
@@ -321,6 +340,49 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
       assert.match(r.errors, /EXERCISE\.defaults\.stroom moet een echte waarde zijn/);
     });
   });
+  describe('the choices for the grade (leerjaar) of the class (klas)', () => {
+    const forGrade2 = (text) => text.replace('defaults: { skills, aantal: 10 },', "defaults: { skills, aantal: 10 }, gradeDefaults: { 2: { skills: ['vergelijken'] } },");
+    const skillsFor = (ctx) => inEngine('return settings().skills;', { ctx: context({ assignment: null, class: { grade: '2', stream: null, finality: null }, settings: { skills: ALL, aantal: 10 }, ...ctx }), edit: forGrade2 });
+    const ALL = ['vergelijken', 'ordenen', 'getallenas'];
+
+    test('a class of that grade starts with the skills (onderdelen) of that grade', async () => {
+      assert.deepEqual(await skillsFor({}), ['vergelijken']);
+    });
+
+    test('another grade and a guest keep all skills', async () => {
+      assert.deepEqual(await skillsFor({ class: { grade: '3', stream: null, finality: null } }), ALL);
+      assert.deepEqual(await skillsFor({ mode: 'guest', class: null }), ALL);
+    });
+
+    test('an assignment (taak) keeps what the teacher (leerkracht) chose', async () => {
+      assert.deepEqual(await skillsFor({ assignment: { id: 'a1', goals: [], dueAt: null } }), ALL);
+    });
+
+    test('the learner (leerling) can still turn on another skill', async () => {
+      const ctx = context({ assignment: null, class: { grade: '2', stream: null, finality: null }, settings: { skills: ALL, aantal: 10 } });
+      assert.deepEqual(await inEngine("state.choice = { skills: ['vergelijken', 'ordenen'] }; return settings().skills;", { ctx, edit: forGrade2 }), ['vergelijken', 'ordenen']);
+    });
+  });
+  describe('the start of the app', () => {
+    test('gives no error when a font or the size of the window changes before Schoolwijs answers', async () => {
+      const errors = await inEngine("return html.dataset.swErrorList ?? '';", { edit: (t) => t.replace('const sw = await connectToSchoolwijs();', `$('start').hidden = false; dispatchEvent(new Event('resize'));
+        document.fonts.dispatchEvent(new Event('loadingdone')); await new Promise((ok) => setTimeout(ok, 50)); $('start').hidden = true; const sw = await connectToSchoolwijs();`) });
+      assert.equal(errors, '');
+    });
+  });
+  describe('the focus ring', () => {
+    /** Does the page count as used with the keyboard after these keys? */
+    const after = (...keys) => inEngine(`for (const key of ${JSON.stringify(keys)}) document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })); return 'swKeyboard' in html.dataset;`);
+
+    test('comes after Tab or an arrow key, because the learner (leerling) then walks through the page', async () => {
+      assert.equal(await after('Tab'), true);
+      assert.equal(await after('ArrowDown'), true);
+    });
+
+    test('does not come after a key that gives an answer or goes on, because the learner uses the mouse too', async () => {
+      assert.equal(await after('Enter', ' ', '2', 'a', 'Shift'), false);
+    });
+  });
   describe('the task on the stage', () => {
     test('stretches only the element right after the task, not one deeper in the stage', async () => {
       const r = await inEngine(`
@@ -328,6 +390,13 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
         const grow = (id) => getComputedStyle(document.getElementById(id)).flexGrow;
         return { direct: grow('direct'), deep: grow('deep') };`);
       assert.deepEqual(r, { direct: '1', deep: '0' });
+    });
+
+    test('does not show in a worked example (voorbeeld), because the learner (leerling) does nothing there', async () => {
+      const r = await inEngine(`ui.task($('stage'), 'Sleep de kaart'); const height = () => $('stage').querySelector('.task').getBoundingClientRect().height;
+        const question = height(); swPhase('voorbeeld'); return { question, example: height() };`);
+      assert.ok(r.question > 0);
+      assert.equal(r.example, 0);
     });
   });
   describe('the color of what is chosen', () => {
@@ -431,6 +500,45 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
         const sort = ui.sort(stage, { cards: [{ id: 'c', html: 'K' }], bins: [{ id: 'a', html: 'A' }], done() {}, fit: false });
         sort.fit(); return typeof sort.fit;`);
       assert.equal(r, 'function');
+    });
+  });
+  // Under 800 px, the stage is above the panel. The space that the engine keeps for a long explanation then takes the height of the drawing.
+  describe('a drawing on a narrow screen', () => {
+    const SMALL = [390, 670];
+    /** The question with a drawing and a feedback of this height. */
+    const draw = (feedback, { drawing = '<svg viewBox="0 0 300 200"><rect width="300" height="200"/></svg>', size = SMALL, layout = 'naast' } = {}) => inEngine(`
+      const look = () => ({ reserve: $('practice').dataset.reserve ?? 'on', height: Math.round($('stage').getBoundingClientRect().height), fits: !swSettledTooBig() });
+      const question = look(), item = state.current; await swAnswer(item, EXERCISE.wrongAnswer(item)); await swAnswer(item, EXERCISE.wrongAnswer(item));
+      return { question, feedback: { ...look(), shown: $('panel').querySelector('.feedback .next').getBoundingClientRect().bottom <= innerHeight } };`, {
+      size, query: `scherm=vraag&vaardigheid=vergelijken&indeling=${layout}`,
+      edit: (t) => t.replace('</style>\n</head>', `.feedback.is-final, .feedback-reserve { min-height: ${feedback}px; }\n</style>\n</head>`)
+        .replace('stage.innerHTML = cardSvg(item.a, item.b);', () => `stage.innerHTML = ${JSON.stringify(drawing)};`),
+    });
+
+    for (const [layout, feedback] of [['naast', 200], ['gestapeld', 240], ['podium', 160]]) {
+      test(`gets the space of the explanation until the answer, when it is small without that space (${layout})`, async () => {
+        const r = await draw(feedback, { layout, drawing: '<svg viewBox="0 0 200 200"><rect width="200" height="200"/></svg>' });
+        assert.equal(r.question.reserve, 'off');
+        assert.ok(r.question.height > 250, `the stage is ${r.question.height} px high`);
+        assert.deepEqual([r.question.fits, r.feedback.fits, r.feedback.shown], [true, true, true]);
+      });
+    }
+
+    test('keeps its place and size when it is large enough', async () => {
+      const r = await draw(110);
+      assert.equal(r.question.reserve, 'on');
+      assert.equal(r.question.height, r.feedback.height);
+    });
+
+    test('keeps its place and size when more space makes it no larger', async () => {
+      const r = await draw(200, { drawing: '<svg viewBox="0 0 300 20"><rect width="300" height="20"/></svg>' });
+      assert.equal(r.question.reserve, 'on');
+    });
+
+    test('keeps its place and size from 800 px', async () => {
+      const r = await draw(200, { size: [1024, 610] });
+      assert.equal(r.question.reserve, 'on');
+      assert.equal(r.question.height, r.feedback.height);
     });
   });
   // A question with a note that disappears after the answer. With the note, the space for the feedback does not fit: the engine gives it up.
@@ -969,14 +1077,14 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
       return out;`);
 
     test('counts neutrally, without count or unit', async () => {
-      assert.deepEqual(await steps({}), [['Nog 1 aan te tikken', true], ['1 aangetikt', false], ['2 aangetikt', false], ['3 aangetikt', false]]);
+      assert.deepEqual(await steps({}), [['Tik er minstens één aan', true], ['1 aangetikt', false], ['2 aangetikt', false], ['3 aangetikt', false]]);
     });
 
     test('counts "1 van 2" with count, and uses the unit of the app', async () => {
       assert.deepEqual(await steps({ count: 2, min: 1, unit: 'woorden' }, 3), [
-        ['Nog 1 aan te tikken', true], ['1 van 2 woorden aangetikt', false], ['2 van 2 woorden aangetikt', false], ['3 van 2 woorden aangetikt', false],
+        ['0 van 2 woorden aangetikt', true], ['1 van 2 woorden aangetikt', false], ['2 van 2 woorden aangetikt', false], ['3 van 2 woorden aangetikt', false],
       ]);
-      assert.deepEqual((await steps({ unit: 'woorden' }, 2)).map((x) => x[0]), ['Nog 1 aan te tikken', '1 woorden aangetikt', '2 woorden aangetikt']);
+      assert.deepEqual((await steps({ unit: 'woorden' }, 2)).map((x) => x[0]), ['Tik er minstens één aan', '1 woorden aangetikt', '2 woorden aangetikt']);
     });
 
     test('takes count as the minimum if the app gives no min', async () => {
@@ -996,8 +1104,13 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
       assert.equal(r.after, r.before, 'the row changes height when the button comes');
     });
 
+    test('gives the minimum when it is not one, and asks for one when only one can be chosen', async () => {
+      assert.deepEqual((await steps({ min: 2 }, 2)).map((x) => x[0]), ['Tik er minstens 2 aan', 'Tik er minstens 2 aan', '2 aangetikt']);
+      assert.deepEqual((await steps({ multiple: false }, 1)).map((x) => x[0]), ['Tik er één aan', '1 aangetikt']);
+    });
+
     test('keeps the min of the app, also with count', async () => {
-      assert.deepEqual(await steps({ count: 3, min: 2 }, 3), [['Nog 2 aan te tikken', true], ['Nog 1 aan te tikken', true], ['2 van 3 aangetikt', false], ['3 van 3 aangetikt', false]]);
+      assert.deepEqual(await steps({ count: 3, min: 2 }, 3), [['0 van 3 aangetikt', true], ['1 van 3 aangetikt', true], ['2 van 3 aangetikt', false], ['3 van 3 aangetikt', false]]);
     });
   });
 });

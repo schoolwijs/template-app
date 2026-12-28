@@ -27,9 +27,11 @@
 //   - clipped: visible text, buttons, cards and bins that fall outside the screen or outside a
 //     parent with overflow:hidden (that gives no scroll bar, but you cannot see it)
 //   - covered: a tappable element (button, card, bin …) that falls outside its container or covers another tappable element
+//   - clipped also has the text of a drawing (svg) that falls outside it, and smallText the letters under 8 px in a drawing
+//   - hiddenIds: an id that is twice in the page, with the first one hidden: a color or pattern that uses it (url(#id)) then disappears
 //   - layoutErrors: rules of the layout (data-layout): gestapeld = stage ≥ 28 % of the height, podium = stage and panel
 //     do not overlap; naast and other layouts: no extra rules
-// Then ?scherm=automatisch (the whole series) and screenshots.
+// Then a tap on Start, because the other screens open without the start screen, ?scherm=automatisch (the whole series) and screenshots.
 // Matrix: every skill (vaardigheid) × level × voorbeeld|vraag|juist|feedback (second chance)|uitleg (from data-sw-matrix of the engine),
 // each screen loaded on each of the 5 devices (the engine fits the letters when the question shows, as a learner sees it).
 // Items (--items): each item as vraag, juist, feedback and uitleg, in the same way.
@@ -126,6 +128,25 @@ const MEASURE = `(() => {
     }
     if (problem) clipped.push(name(el) + ': ' + problem);
     if (clipped.length >= 6) break;
+  }
+  // The text of a drawing. The box of a text is higher than its letters, so a quarter above and below does not count.
+  const LEGIBLE = 8;
+  let smallText = null;
+  for (const el of document.querySelectorAll('#practice svg text')) {
+    if (!el.textContent.trim() || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || !visible(el)) continue;
+    const r = el.getBoundingClientRect(), box = { left: r.left, right: r.right, top: r.top + r.height / 4, bottom: r.bottom - r.height / 4 };
+    let a = el.parentElement;
+    while (a && a !== d && (a.ownerSVGElement || !clips(getComputedStyle(a)) || !outside(box, a.getBoundingClientRect()))) a = a.parentElement;
+    if (a && a !== d && clipped.length < 6) clipped.push(name(el) + ': valt buiten ' + (a.tagName === 'svg' ? 'de tekening' : name(a).split(' ')[0]));
+    const m = el.getScreenCTM(), size = m ? parseFloat(getComputedStyle(el).fontSize) * Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)) : LEGIBLE;
+    if (size < LEGIBLE - 0.05 && !(smallText?.size <= size)) smallText = { size: Math.round(size * 10) / 10, text: el.textContent.trim().slice(0, 40) };
+  }
+  // An id that is twice in the page: a reference takes the first one. If that one is not shown, the color or pattern is not there.
+  const hiddenIds = [];
+  const twice = new Map();
+  for (const el of document.querySelectorAll('svg [id]')) twice.set(el.id, [...(twice.get(el.id) ?? []), el]);
+  for (const [id, [first, ...others]] of twice) {
+    if (others.length && !first.ownerSVGElement.checkVisibility() && others.some((el) => el.ownerSVGElement.checkVisibility())) hiddenIds.push(id);
   }
   // Tappable elements: a card that slides out of its bin, or a button over another button.
   // (a locked stage, after the answer, sets pointer-events: none: those cards still count)
@@ -286,7 +307,7 @@ const MEASURE = `(() => {
     errors: Number(d.dataset.swErrors || 0),
     errorList: d.dataset.swErrorList || '',
     overflowY: d.scrollHeight - H, overflowX: d.scrollWidth - W,
-    clipped, covered, autoplay: d.dataset.swAutoplay || null, width: W, height: H, hint: practicePhase() === 'tip' || Boolean(document.querySelector('.feedback.is-tip')),
+    clipped, covered, smallText, hiddenIds, autoplay: d.dataset.swAutoplay || null, width: W, height: H, hint: practicePhase() === 'tip' || Boolean(document.querySelector('.feedback.is-tip')),
     item: answer && answer.p && answer.p.item ? String(answer.p.item) : null,
     layout, layoutErrors, emptyArea,
   };
@@ -560,6 +581,9 @@ function compareStage(reference, m, width) {
   return { problems, warnings };
 }
 
+const smallLetters = (m) => `letters van ${m.smallText.size} px in de tekening ("${m.smallText.text}"): minstens 8 px`;
+const hiddenId = (id) => `de id "${id}" staat twee keer in de pagina, en de eerste is verborgen. Een kleur of patroon met url(#${id}) valt dan weg`;
+
 // One skill × level (or one item): the screens one after the other, each freshly loaded, measured on the 5 devices.
 async function measureGroup(fresh, basis, { label, params, shots }) {
   const out = { combinations: 0, measurements: 0, problems: [], warnings: [], aborted: false };
@@ -591,6 +615,8 @@ async function measureGroup(fresh, basis, { label, params, shots }) {
         if (m.width > w + 1) problems.push(`${where} @ ${name}: inhoud te breed, de pagina wordt ${m.width} px i.p.v. ${w} px (gsm zoomt uit)`);
         for (const g of m.clipped) problems.push(`${where} @ ${name}: ${g}`);
         for (const g of [...(m.covered || []), ...(m.layoutErrors || [])]) problems.push(`${where} @ ${name}: ${g}`);
+        if (m.smallText) warnings.push(`${where} @ ${name}: ${smallLetters(m)}`);
+        for (const id of m.hiddenIds || []) problems.push(`${where} @ ${name}: ${hiddenId(id)}`);
         if (shot === 'vraag') questions.set(name, m);
         else if (shot !== 'voorbeeld') {
           const c = compareStage(questions.get(name), m, w);
@@ -611,13 +637,16 @@ async function measureGroup(fresh, basis, { label, params, shots }) {
   return out;
 }
 
+// The same messages for a screen outside the matrix.
+const addMessages = (r) => ({ ...r, layoutErrors: [...(r.layoutErrors ?? []), ...(r.hiddenIds ?? []).map(hiddenId)], warnings: r.smallText ? [smallLetters(r)] : [] });
+
 async function fullTest(chrome, basis, outDir, itemIds) {
   mkdirSync(outDir, { recursive: true });
   // 1. Every screen on every device, and the whole series (automatisch takes the longest: first).
   const [w0, h0, name0] = BASE_DEVICE;
   const jobs = [{ shot: 'automatisch', w: w0, h: h0, name: name0 }];
   for (const [w, h, name] of DEVICES) for (const shot of SHOTS) jobs.push({ shot, w, h, name });
-  let info = null, spoken = null;
+  let info = null, spoken = null, sameQuestions = null;
   const done = await pool(chrome, jobs, async ({ shot, w, h, name }, fresh) => {
     const query = withExtra(`scherm=${shot}`);
     try {
@@ -628,14 +657,27 @@ async function fullTest(chrome, basis, outDir, itemIds) {
       else if (shot === 'feedback' || shot === 'uitleg' || name === name0) path = join(outDir, `${shot}-${name}-${w}x${h}.png`);
       if (path) await p.screenshot(path);
       if (!info) { try { info = JSON.parse((await p.evaluate('document.documentElement.dataset.swMatrix || null')) || 'null'); } catch {} }
+      if (shot === 'automatisch') sameQuestions = JSON.parse((await p.evaluate('document.documentElement.dataset.swSameQuestions || null')) || 'null');
       spoken ??= await p.evaluate('window.__swSpoken ?? null');
       return { r, path };
     } catch (e) {
       return { r: { shot, w, h, ready: false, device: name, query, consoleErrors: [`meting mislukt: ${String(e?.message || e)}`] }, path: null };
     }
   });
+  const starts = await pool(chrome, DEVICES, async ([w, h, name], fresh) => {
+    const query = withExtra('scherm=start');
+    const r = { shot: 'na Start', w, h, device: name, query: `${query}&klik=%23startButton` };
+    try {
+      const p = await fresh();
+      await visit(p, basis, query, w, h);
+      if (await p.evaluate("document.getElementById('start')?.hidden !== false")) return null; // the series starts by itself
+      const { error } = await p.click('#startButton');
+      const measurement = await p.measure();
+      return { ...r, ...measurement, ready: Boolean(measurement) && !error, consoleErrors: [...new Set(p.consoleErrors)] };
+    } catch (e) { return { ...r, ready: false, consoleErrors: [`meting mislukt: ${String(e?.message || e)}`] }; }
+  });
   const auto = done[0].r;
-  const results = done.slice(1).map((x) => x.r);
+  const results = [...done.slice(1).map((x) => x.r), ...starts.filter(Boolean)];
   const screenshots = [...done.slice(1), done[0]].map((x) => x.path).filter(Boolean); // per device the screens, then the end
 
   if (info?.print) {
@@ -678,7 +720,7 @@ async function fullTest(chrome, basis, outDir, itemIds) {
     if (r.aborted) target.aborted = true;
   });
   const layout = results.find((r) => r.shot === 'vraag' && r.device === name0)?.layout || null;
-  return { results, devices: DEVICES.length, autoplay: auto, screenshots, matrix, ...(items ? { items } : {}), layout, layouts: info?.layouts || null, spoken, skills: info?.skills || null, parallel: PARALLEL, duration: Math.round((Date.now() - START) / 1000) };
+  return { results: results.map(addMessages), devices: DEVICES.length, autoplay: auto, screenshots, matrix, ...(items ? { items } : {}), layout, layouts: info?.layouts || null, spoken, sameQuestions, skills: info?.skills || null, parallel: PARALLEL, duration: Math.round((Date.now() - START) / 1000) };
 }
 
 // ------------------------------------------------------------------ main

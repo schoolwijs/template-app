@@ -400,6 +400,7 @@ main.app:where([data-layout='podium']) #start .picture { background: var(--app-s
 .task { margin: 0; display: flex; align-items: center; gap: .4rem; align-self: center; text-align: center; padding: .1rem .2rem; color: var(--app-ink); font: 700 1rem/1.25 var(--app-font-header); }
 .task svg { flex: none; width: 1.2em; height: 1.2em; color: var(--app-accent); }
 .stage > .task + * { flex: 1 1 auto; min-height: 0; }
+#practice[data-phase='voorbeeld'] .stage > .task { display: none; } /* the controls of an example do not react */
 
 /* The Check row has a fixed height, so the feedback can take its place after the answer (see "Check and feedback" in the layouts). */
 :root { --check-height: 3rem; }
@@ -566,6 +567,18 @@ html[data-sw-reading='dyslexia'] :is(.question, .feedback, .feedback-reserve, .e
   .sort.is-rows .bin-title { flex: 0 0 auto; min-width: 4.5rem; max-width: 40%; text-align: left; }
   .sort.is-rows .bin-content { justify-content: flex-start; align-content: center; }
 }
+/* The choices of the start screen. The ✓ sits on the corner, so a tile keeps its size when it goes on or off. "Alles" is next to the
+   label, and its tap area reaches over the space around it. */
+#start .choice-head { flex-basis: 100%; display: flex; align-items: center; gap: .6rem; }
+#start .choice-head .choice-label { flex: 0 1 auto; }
+#start .choice-all { flex: none; margin: -.6rem 0; padding: .6rem .5rem; border: 0; background: none; color: var(--app-accent); font: 800 .95rem/1.2 var(--app-font-header); text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
+#start .sw-tile { position: relative; }
+#start .sw-tile[data-multiple][aria-pressed='true']::after { content: '✓'; position: absolute; top: -.4rem; right: -.4rem; display: grid; place-items: center; width: 1.25rem; height: 1.25rem; border-radius: 50%; background: var(--app-accent); color: var(--app-accent-ink); font: 900 .75rem/1 var(--app-font-header); }
+#start .sw-tile:has(> .choice-picture) { display: inline-flex; align-items: center; gap: .5rem; }
+.choice-picture { flex: none; display: inline-grid; place-items: center; width: 2rem; height: 2rem; }
+.choice-picture svg { width: 100%; height: 100%; }
+.choice-spoken { display: inline-flex; align-items: center; gap: .3rem; }
+.choice-spoken .read-aloud { margin: 0; }
 /* Print trigger on the start screen and the print screen (#printSheet, created by the engine when EXERCISE.print exists) */
 #start .actions .sw-print-trigger { min-height: 2.55rem; padding: .5rem 1rem; font-size: .95rem; }
 #printSheet { display: grid; place-items: center; min-height: 0; }
@@ -650,6 +663,7 @@ html[data-sw-reading='large'] .sw-print-actions .sw-button { min-height: 2.15rem
 .dm-text { fill: var(--app-accent); font-weight: 800; }
 .dm-soft { fill: var(--app-muted); font-weight: 800; }
 .dm-line { stroke: var(--app-border); fill: none; }
+.dm-block { fill: var(--app-accent); }
 .dm-arrow { stroke: var(--app-accent); fill: none; }
 .dm-french { min-height: 3.6rem; } /* the height of ui.listen, so the engine keeps room for it */
 </style>
@@ -717,6 +731,15 @@ html[data-sw-reading='large'] .sw-print-actions .sw-button { min-height: 2.15rem
    For your own CSS classes, use an app prefix (for example .bl-…) to avoid clashes.
    ============================================================================ */
 const SKILL_LABELS = { vergelijken: 'Vergelijken', ordenen: 'Ordenen', koppelen: 'Koppelen', sorteren: 'Sorteren', aantikken: 'Aantikken' };
+// A small picture for each choice on the start screen, for a learner (leerling) who cannot read well yet.
+const skillPicture = (parts) => `<svg viewBox="0 0 32 32">${parts}</svg>`;
+const SKILL_PICTURES = {
+  vergelijken: skillPicture('<rect class="dm-face" x="2" y="14" width="12" height="16" rx="3"/><rect class="dm-block" x="18" y="2" width="12" height="28" rx="3"/>'),
+  ordenen: skillPicture('<rect class="dm-block" x="2" y="22" width="7" height="8" rx="2"/><rect class="dm-block" x="12.5" y="13" width="7" height="17" rx="2"/><rect class="dm-block" x="23" y="3" width="7" height="27" rx="2"/>'),
+  koppelen: skillPicture('<path class="dm-arrow" d="M7 7 L25 25 M7 25 L25 7" stroke-width="2.5"/><g class="dm-block"><circle cx="6" cy="7" r="4"/><circle cx="6" cy="25" r="4"/><circle cx="26" cy="7" r="4"/><circle cx="26" cy="25" r="4"/></g>'),
+  sorteren: skillPicture('<rect class="dm-face" x="2" y="14" width="13" height="16" rx="3"/><rect class="dm-face" x="17" y="14" width="13" height="16" rx="3"/><g class="dm-block"><circle cx="8.5" cy="22" r="3.5"/><circle cx="23.5" cy="22" r="3.5"/><circle cx="16" cy="6" r="3.5"/></g>'),
+  aantikken: skillPicture('<rect class="dm-face" x="2" y="2" width="12" height="12" rx="3"/><rect class="dm-block" x="18" y="2" width="12" height="12" rx="3"/><rect class="dm-block" x="2" y="18" width="12" height="12" rx="3"/><rect class="dm-face" x="18" y="18" width="12" height="12" rx="3"/>'),
+};
 const number = (rnd, n) => 1 + Math.floor(rnd() * (EXERCISE.range[n] - 1));
 const WORDS = ['nul', 'een', 'twee', 'drie', 'vier', 'vijf', 'zes', 'zeven', 'acht', 'negen', 'tien', 'elf', 'twaalf', 'dertien', 'veertien', 'vijftien', 'zestien', 'zeventien', 'achttien', 'negentien', 'twintig'];
 const FRENCH = ['zéro', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix', 'onze', 'douze', 'treize', 'quatorze', 'quinze', 'seize', 'dix-sept', 'dix-huit', 'dix-neuf', 'vingt'];
@@ -730,7 +753,7 @@ const variant = (skills, range, what, start) => ({
   title: `Sjabloon: getallen tot ${range[3]}`,
   intro: `<p>${what} met getallen tot ${range[3]}. Fout? Dan krijg je eerst een tip.</p>`,
   startPicture: () => cardSvg(...start),
-  choices: [{ setting: 'skills', label: 'Wat oefen je?', multiple: true, options: skills.map((value) => ({ value, label: SKILL_LABELS[value] })) }],
+  choices: [{ setting: 'skills', label: 'Wat oefen je?', multiple: true, options: skills.map((value) => ({ value, label: SKILL_LABELS[value], picture: SKILL_PICTURES[value] })) }],
   defaults: { skills, aantal: 10 },
   skills,
   range,
@@ -768,7 +791,7 @@ const EXERCISE = {
   // Worked example for new material. Also show HOW the controls work. A higher level has its own example, or none (null) when it asks
   // nothing new.
   example(skill, level) {
-    const compare = (a, b, steps) => ({ stage: cardSvg(a, b, Math.max(a, b)), html: `<div class="example"><strong>Zo vergelijk je: ${a} of ${b}?</strong><ol>${steps.map((step) => `<li>${step}</li>`).join('')}</ol></div>` });
+    const compare = (a, b, steps) => ({ item: `v${level}-${a}-${b}`, stage: cardSvg(a, b, Math.max(a, b)), html: `<div class="example"><strong>Zo vergelijk je: ${a} of ${b}?</strong><ol>${steps.map((step) => `<li>${step}</li>`).join('')}</ol></div>` });
     if (skill === 'vergelijken' && level === 2) return compare(46, 42, ['De tientallen zijn gelijk: 4 T en 4 T. Kijk dan naar de eenheden.', '6 E is meer dan 2 E, dus <strong>46 is groter</strong>.']);
     if (skill === 'vergelijken' && level === 3) return compare(69, 71, ['De 9 is het grootste cijfer, maar dat zijn eenheden. Kijk eerst naar de tientallen.', '7 T is meer dan 6 T, dus <strong>71 is groter</strong>.']);
     if (level > 1) return null;
@@ -798,10 +821,11 @@ const EXERCISE = {
     const [prefix, ...rest] = id.split('-'); const kind = prefix[0], level = Number(prefix.slice(1)); const g = rest.map(Number);
     if (!level || g.some(isNaN)) return null;
     if (kind === 'v' && g.length === 2) return { id, key: `v-${Math.min(...g)}-${Math.max(...g)}`, skill: 'vergelijken', level, a: g[0], b: g[1], correct: String(Math.max(...g)) };
-    if (kind === 'o') return { id, skill: 'ordenen', level, numbers: g, correct: [...g].sort((x, y) => x - y).join(' ') };
-    if (kind === 'k') return { id, skill: 'koppelen', level, numbers: g, correct: asText(Object.fromEntries(g.map((x) => [x, WORDS[x]]))) };
-    if (kind === 's') return { id, skill: 'sorteren', level, numbers: g, correct: asText(Object.fromEntries(g.map((x) => [x, x % 2 ? 'oneven' : 'even']))) };
-    if (kind === 'a') { const [limit, ...numbers] = g; return { id, skill: 'aantikken', level, limit, numbers, correct: numbers.filter((x) => x > limit).sort((x, y) => x - y).join(' ') }; }
+    const key = `${kind}-${[...g].sort((x, y) => x - y).join('-')}`; // the same cards in another order ask the same
+    if (kind === 'o') return { id, key, skill: 'ordenen', level, numbers: g, correct: [...g].sort((x, y) => x - y).join(' ') };
+    if (kind === 'k') return { id, key, skill: 'koppelen', level, numbers: g, correct: asText(Object.fromEntries(g.map((x) => [x, WORDS[x]]))) };
+    if (kind === 's') return { id, key, skill: 'sorteren', level, numbers: g, correct: asText(Object.fromEntries(g.map((x) => [x, x % 2 ? 'oneven' : 'even']))) };
+    if (kind === 'a') { const [limit, ...numbers] = g; return { id, key, skill: 'aantikken', level, limit, numbers, correct: numbers.filter((x) => x > limit).sort((x, y) => x - y).join(' ') }; }
     return null;
   },
   // Show the question. The question (what) goes in the panel; with controls on the stage, also a task (how) on the stage.
@@ -913,7 +937,7 @@ const EXERCISE = {
      the skills that had too few get their turn, in the order of the learning path
    ============================================================================ */
 // The version of part 4 and TEMPLATE-COMPONENTS. An app takes it over with tools/upgrade_motor.mjs. Raise it when you change them.
-const SW_ENGINE_VERSION = 14;
+const SW_ENGINE_VERSION = 15;
 const LEVEL_UP = 3, LEVEL_DOWN = 2, MASTERED = 3, RETRY_AFTER = 3, MAX_RETRY = 2;
 // EXERCISE.retry = { max }: how often a wrong item comes back in the series (default 2).
 const retryMax = () => EXERCISE.retry?.max ?? MAX_RETRY;
@@ -959,8 +983,9 @@ function swSetLayout(skill = null, item = null) {
   (practice.closest('main') ?? document.querySelector('main'))?.setAttribute('data-layout', l);
   if (EXERCISE.questionOnTop) practice.dataset.questionOnTop = ''; else delete practice.dataset.questionOnTop;
 }
-// The focus ring only with the keyboard: a key sets data-sw-keyboard on <html>, a click or tap removes it.
-addEventListener('keydown', (e) => { if (!['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) html.dataset.swKeyboard = ''; }, true);
+// The focus ring only for who walks through the page with the keyboard: Tab or an arrow key sets data-sw-keyboard on <html>, a click or tap
+// removes it. Another key does not: a learner with a mouse also presses Enter for Volgende, and then a choice looked chosen.
+addEventListener('keydown', (e) => { if (e.key === 'Tab' || e.key.startsWith('Arrow')) html.dataset.swKeyboard = ''; }, true);
 addEventListener('pointerdown', () => { delete html.dataset.swKeyboard; }, true);
 
 // Reading preference large (1.25×), dyslexia or the classroom screen (digibord, 1.5×): if a screen does not fit, the letters get
@@ -1034,6 +1059,7 @@ const SW_LETTERS = { large: [125, 100], dyslexia: [100, 90] }, SW_CLASSROOM = [1
 // The fitIn calls of the stage. At each letter size, they fit again first (and at once): so the result does not depend on the
 // size that came before it, and the letter size is the same for each screen of one question.
 const swFitters = new Set();
+const swRooms = new Map(); // the component → the function that measures and sets its room
 const swFitAgain = () => { for (const fit of swFitters) fit(); };
 function swSettledTooBig(settingLetters = false) { swFitAgain(); return swTooBig(settingLetters); }
 const swLetterRange = () => (matchMedia('(min-width: 1600px) and (min-height: 800px)').matches ? SW_CLASSROOM : SW_LETTERS[html.dataset.swReading] ?? []);
@@ -1089,6 +1115,20 @@ function swKeepStage() {
   if (swSettledTooBig()) { swFreeStage(); swFitAgain(); }
 }
 const swFreeStage = () => Object.assign($('stage').style, { marginTop: '', marginBottom: '' });
+// Under 800 px, the stage is above the panel, so the reserved space takes height from a drawing (or from cards that ui.fitIn made smaller).
+// A stage that is small because of that, gets the space until the answer: the learner must see the drawing well to answer. After the answer,
+// the drawing is as large as with the reserve. The stage then changes, which costs less than a drawing that nobody can read.
+const SW_STAGE_SMALL = 0.45, SW_DRAWING_GAIN = 1.35; // part of the height of the screen; how much larger the drawing must become
+const swDrawingSizes = () => [...$('stage').querySelectorAll('svg, canvas, img, [style*="zoom"]')]
+  .filter((el) => !el.ownerSVGElement && !el.closest('.task, .read-aloud, .piece, .node'))
+  .map((el) => (el.localName === 'svg' ? el.getScreenCTM()?.a ?? 0 : el.style.zoom ? Number(el.style.zoom) : el.getBoundingClientRect().height));
+function swGiveDrawingRoom() {
+  const practice = $('practice'), isSmall = $('stage').getBoundingClientRect().height < SW_STAGE_SMALL * innerHeight;
+  if (innerWidth >= 800 || !isSmall || !practice.querySelector('.feedback-slot')) return;
+  const before = swDrawingSizes();
+  practice.dataset.reserve = 'off'; swFitAgain();
+  if (!swDrawingSizes().some((size, i) => size > SW_DRAWING_GAIN * (before[i] ?? size))) { delete practice.dataset.reserve; swFitAgain(); }
+}
 // restart: false keeps the letter size of the question and only makes it smaller if needed (after the answer).
 // The reserved space (data-reserve) is part of the fit. If the question does not fit with it, even with the smallest letters
 // that the reading preference allows, the engine gives the reserve up for this question (data-reserve="off"). On a narrow screen, the
@@ -1102,6 +1142,7 @@ function measureOverflow(restart = true) {
   swFitSize = `${innerWidth}×${innerHeight}`;
   if (restart) { swFreeStage(); delete practice.dataset.reserve; delete practice.dataset.room; if (swRooms.size) practice.dataset.room = 'on'; }
   swFitLetters(restart);
+  if (restart && !practice.hidden) { swGiveDrawingRoom(); if (practice.dataset.reserve === 'off') swFitLetters(); }
   let fits = true;
   if (!practice.hidden && practice.dataset.reserve !== 'off' && practice.querySelector('.feedback-slot') && swSettledTooBig()) {
     practice.dataset.reserve = 'off';
@@ -1238,19 +1279,34 @@ async function swStore(key, value) {
   try { await sw.storage.set(key, value); } catch (e) { console.warn('storage', e); }
 }
 const saveModel = () => swStore('model', model);
-async function save() { await saveModel(); await swStore('repeat', [...new Set(state.wrongIds)].slice(-20)); }
-// The message of the next answer, if it is correct and gives mastery (beheersing) of the skill (vaardigheid).
-function swMasteryMessages(skill) {
-  const m = skillModel(skill);
-  return m.level === N && m.streak + 1 >= MASTERED && !m.mastered ? [`Je beheerst ${EXERCISE.skillLabel?.(skill) ?? skill}!`] : [];
+// The items that went wrong in the previous session: the last SW_REPEAT of the chosen skills come now, those of the other skills later.
+const SW_REPEAT = 3;
+async function loadRepeat() {
+  const ids = persist ? (await sw.storage.get('repeat').catch(() => null)) ?? [] : [];
+  state.repeated = null;
+  const skills = chosenSkills(), skillOf = new Map(ids.map((id) => [id, EXERCISE.itemFromId(id)?.skill]));
+  state.repeat = ids.filter((id) => skills.includes(skillOf.get(id))).slice(-SW_REPEAT);
+  state.repeatLater = ids.filter((id) => skillOf.get(id) && !skills.includes(skillOf.get(id)));
 }
-function updateModel(item, correct, firstAttempt) {
+async function save() { await saveModel(); await swStore('repeat', [...new Set([...state.repeatLater, ...state.wrongIds])].slice(-20)); }
+// The message of the next answer, if it is correct and gives mastery (beheersing) of the skill (vaardigheid).
+function swMasteryMessages(item) {
+  const { skill } = item, m = skillModel(skill), ready = EXERCISE.masteredItems ? new Set([...(m.right ?? []), swKey(item)]).size >= EXERCISE.masteredItems : m.streak + 1 >= MASTERED;
+  return m.level === N && ready && !m.mastered ? [EXERCISE.masteredText?.(skill) ?? `Je beheerst ${EXERCISE.skillLabel?.(skill) ?? skill}!`] : [];
+}
+function updateModel(item, correct, firstAttempt, helped) {
   if (!firstAttempt) return []; // retries do not steer the level
-  const m = skillModel(item.skill), messages = correct ? swMasteryMessages(item.skill) : [];
-  if (correct) {
+  const m = skillModel(item.skill), messages = correct && !helped ? swMasteryMessages(item) : [];
+  // masteredItems: the questions that the learner can do. A mistake takes the question away.
+  if (EXERCISE.masteredItems && !m.mastered) {
+    const key = swKey(item), right = (m.right ?? []).filter((k) => k !== key);
+    m.right = correct && !helped ? [...right, key] : right;
+  }
+  if (correct && helped) m.correct++;
+  else if (correct) {
     m.correct++; m.streak++; m.wrongStreak = 0;
     if (m.streak >= LEVEL_UP && m.level < N) { m.level++; m.streak = 0; }
-    if (messages.length) m.mastered = true;
+    if (messages.length) { m.mastered = true; delete m.right; }
   } else {
     m.wrong++; m.streak = 0; m.wrongStreak++; m.missed = [...new Set([...(m.missed ?? []), swLevelOf(item)])];
     if (m.wrongStreak >= LEVEL_DOWN && m.level > 1) { m.level--; m.wrongStreak = 0; }
@@ -1266,7 +1322,7 @@ function swNeedsExample(item) {
 }
 function chosenSkills() {
   const s = settings().skills;
-  const list = (Array.isArray(s) && s.length ? s : EXERCISE.skills).filter((k) => EXERCISE.skills.includes(k));
+  const list = Array.isArray(s) ? EXERCISE.skills.filter((k) => s.includes(k)) : []; // in the order of the learning path
   return list.length ? list : EXERCISE.skills;
 }
 // In an app without levels (niveaus), this many correct answers show that the learner can do a skill apart.
@@ -1419,7 +1475,6 @@ const swNoButton = { button: null, status: () => {} };
 // targets: the elements that hold the cards. pairs(answer) gives [card id, index of the target]. width: keep the width too.
 // The engine sets the room again at each letter size, and each ui.fitIn on or around the component does so before it measures.
 // data-room on #practice is 'on' while the engine keeps this room, and 'off' after it gave the room up (see measureOverflow).
-const swRooms = new Map(); // the component → the function that measures and sets its room
 const swAnswered = () => ['juist', 'feedback'].includes($('practice').dataset.phase) && !('try' in $('practice').dataset); // data-try: see swTryAnswer
 function swKeepRoom(w, answers, { cards: all, targets, tray, pairs, width = false }) {
   const order = all.map((k) => String(k.id)); // the order in the tray, also when an app builds the question again with cards in the bins
@@ -1729,7 +1784,8 @@ const ui = {
   },
   // Tap: tap words, numbers or pieces (tap again = remove). done(ids) gets the chosen ids.
   // The status counts neutrally and does not suggest an answer: "2 aangetikt", or "1 van 2 aangetikt" if the app gives count (how many there
-  // are to find). unit is the word after the number ('woorden': "1 van 2 woorden aangetikt"). Before min, it says "Nog 1 aan te tikken".
+  // are to find). unit is the word after the number ('woorden': "1 van 2 woorden aangetikt"). "Nog 1 aan te tikken" comes only when min is
+  // count: otherwise the learner thinks that min is the number to find.
   // min is how many pieces Check needs. Without min, it is count if the app gives it, otherwise 1.
   tap(el, { pieces, done, min = null, count = null, unit = '', multiple = true, buttonIn = el, buttonText = 'Controleer', start = [], readOnly = false }) {
     const minimum = min ?? count ?? 1;
@@ -1743,7 +1799,9 @@ const ui = {
       if (!button) return;
       const n = chosen().length;
       button.disabled = locked || n < minimum;
-      status(locked ? '' : n < minimum ? `Nog ${minimum - n} aan te tikken` : `${n}${count != null ? ` van ${count}` : ''}${unit ? ` ${unit}` : ''} aangetikt`);
+      status(locked ? '' : n < minimum && minimum === count ? `Nog ${minimum - n} aan te tikken`
+        : n < minimum && count == null ? `Tik er ${multiple ? 'minstens ' : ''}${minimum === 1 ? 'één' : minimum} aan`
+        : `${n}${count != null ? ` van ${count}` : ''}${unit ? ` ${unit}` : ''} aangetikt`);
     };
     w.addEventListener('click', (e) => {
       const b = e.target.closest('.piece'); if (!b || locked) return;
@@ -2283,7 +2341,7 @@ async function swBuildWorksheetPdf(PDFLib, { title, subtitle = '', presetId = '2
 /* <<< PRINT-PDF */
 
 // ---------- Series ----------
-const state = { step: 0, shown: 0, retry: [], asked: new Map(), attempts: new Map(), firstTryCorrect: 0, points: 0, correctStreak: 0, wrongIds: [], history: [], afterExample: null, current: null, shownAt: 0, awaiting: false, choice: null, repeat: [], hintFor: null, hint: null, phase: null, answers: 0 };
+const state = { step: 0, shown: 0, retry: [], asked: new Map(), attempts: new Map(), firstTryCorrect: 0, points: 0, answered: 0, correctStreak: 0, wrongIds: [], history: [], afterExample: null, current: null, shownAt: 0, awaiting: false, choice: null, repeat: [], repeatLater: [], repeated: null, hintFor: null, hint: null, phase: null, answers: 0 };
 // Stream (stroom) and finality (finaliteit): the settings 'stroom' ('a' or 'b') and 'finaliteit' ('doorstroom', 'dubbel' or 'arbeidsmarkt') have
 // the option 'klas' ("Zoals de klas") in the manifest, as the first option and as the default. The engine turns that value into the value of the
 // class (sw.context.class), as llms.txt advises. The app never sees 'klas'. Without a value in the class (a guest, standalone, a mixed group, a
@@ -2299,7 +2357,9 @@ function swResolveClassSettings(values) {
   }
   return values;
 }
-const settings = () => swResolveClassSettings({ ...EXERCISE.defaults, ...(ctx.settings ?? {}), ...(state.choice ?? {}), ...SHOT_SET });
+// The choices for the grade (leerjaar) of the class (klas). In an assignment (taak), the teacher (leerkracht) chose.
+const swGradeDefaults = () => (ctx.assignment ? {} : EXERCISE.gradeDefaults?.[ctx.class?.grade] ?? {});
+const settings = () => swResolveClassSettings({ ...EXERCISE.defaults, ...(ctx.settings ?? {}), ...swGradeDefaults(), ...(state.choice ?? {}), ...SHOT_SET });
 const questionCount = () => Math.max(1, Number(settings().aantal) || 8);
 
 // The phase is in data-phase on #practice and main.app, so an app can show something different per phase without :has() chains:
@@ -2461,47 +2521,79 @@ async function swDownloadPrintPdf() {
   }
 }
 
-function showStart({ focus = true } = {}) {
+// One group of choices on the start screen. With multiple, all parts are often on: the first tap then chooses only that part, because a
+// learner (leerling) taps what they want to practise. A next tap adds a part or takes it away, and "Alles" puts everything on again.
+const SW_START_LANGUAGE = 'nl-BE'; // also in an app that practises another language
+const swSpeaker = (text, label) => {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'read-aloud'; b.setAttribute('aria-label', label); b.innerHTML = SW_SPEAKER;
+  b.addEventListener('click', () => swSpeak(text, SW_START_LANGUAGE));
+  return b;
+};
+// untouched: the app chose the parts, so the first tap of the learner (leerling) says what they want to practise.
+function swChoiceGroup(k, untouched) {
+  const group = document.createElement('div'); group.className = 'choice-group'; group.setAttribute('role', 'group');
+  const values = k.options.map((o) => o.value), tiles = new Map();
+  const isOn = (value) => (k.multiple ? state.choice[k.setting].includes(value) : state.choice[k.setting] === value);
+  const isAll = () => values.every(isOn);
+  let all = null;
+  const choose = (value) => {
+    state.choice[k.setting] = value;
+    for (const [v, tile] of tiles) tile.setAttribute('aria-pressed', String(isOn(v)));
+    if (all) all.style.visibility = isAll() ? 'hidden' : '';
+  };
+  const tap = (value) => {
+    if (!k.multiple) return choose(value);
+    if (isAll() || (untouched && state.choice[k.setting].length > 1)) { untouched = false; return choose([value]); }
+    untouched = false;
+    const list = values.filter((v) => (v === value ? !isOn(v) : isOn(v)));
+    if (list.length) choose(list);
+  };
+  const head = document.createElement('div'); head.className = 'choice-head'; group.append(head);
+  if (k.label) { const l = document.createElement('p'); l.className = 'choice-label'; l.textContent = k.label; head.append(l); group.setAttribute('aria-label', k.label); }
+  if (k.multiple && values.length > 1) {
+    all = document.createElement('button'); all.type = 'button'; all.className = 'choice-all'; all.textContent = 'Alles';
+    all.addEventListener('click', () => choose([...values]));
+    head.append(all);
+  }
+  if (!head.firstChild) head.remove();
+  for (const o of k.options) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'sw-tile'; b.textContent = o.label;
+    if (o.picture) { const p = document.createElement('span'); p.className = 'choice-picture'; p.setAttribute('aria-hidden', 'true'); p.innerHTML = o.picture; b.prepend(p); }
+    b.dataset.setting = k.setting;
+    if (k.multiple) b.dataset.multiple = '';
+    b.addEventListener('click', () => tap(o.value));
+    tiles.set(o.value, b);
+    if (settings().voorlezen === true && swCanSpeak(SW_START_LANGUAGE, o.label)) {
+      const pair = document.createElement('span'); pair.className = 'choice-spoken'; pair.append(b, swSpeaker(o.label, `Lees voor: ${o.label}`));
+      group.append(pair);
+    } else group.append(b);
+  }
+  choose(state.choice[k.setting]);
+  return group;
+}
+function showStart() {
   $('startTitle').textContent = EXERCISE.title;
   $('startText').innerHTML = EXERCISE.intro;
   $('startPicture').innerHTML = EXERCISE.startPicture?.() ?? '';
-  const current = settings(); // with the choice of the previous series, if there was one
+  const current = settings(), untouched = !state.choice; // current has the choice of the previous series, if there was one
   state.choice = Object.fromEntries((EXERCISE.choices ?? []).map((k) => [k.setting, structuredClone(current[k.setting] ?? (k.multiple ? [] : null))]));
-  const wrap = $('startChoices'); wrap.replaceChildren();
-  for (const k of EXERCISE.choices ?? []) {
-    const group = document.createElement('div'); group.className = 'choice-group'; group.setAttribute('role', 'group');
-    if (k.label) { const l = document.createElement('p'); l.className = 'choice-label'; l.textContent = k.label; group.append(l); group.setAttribute('aria-label', k.label); }
-    wrap.append(group);
-    for (const o of k.options) {
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'sw-tile'; b.textContent = o.label;
-      const isOn = () => (k.multiple ? state.choice[k.setting].includes(o.value) : state.choice[k.setting] === o.value);
-      b.setAttribute('aria-pressed', String(isOn()));
-      b.addEventListener('click', () => {
-        if (k.multiple) {
-          const list = state.choice[k.setting];
-          state.choice[k.setting] = isOn() ? (list.length > 1 ? list.filter((x) => x !== o.value) : list) : [...list, o.value];
-          b.setAttribute('aria-pressed', String(isOn()));
-        } else {
-          state.choice[k.setting] = o.value;
-          wrap.querySelectorAll(`[data-setting="${k.setting}"]`).forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-        }
-      });
-      b.dataset.setting = k.setting;
-      group.append(b);
-    }
-  }
+  const wrap = $('startChoices'); wrap.replaceChildren(...(EXERCISE.choices ?? []).map((k) => swChoiceGroup(k, untouched)));
+  // The speaker of the text. Only the setting 'voorlezen' gives each choice its own speaker, so otherwise this one reads the choices too.
+  const choices = settings().voorlezen === true ? [] : (EXERCISE.choices ?? []).map((k) => `${k.label ?? 'Kies'} ${k.options.map((o) => o.label).join(', ')}.`);
+  const spoken = [`${EXERCISE.title}.`, swPlain(EXERCISE.intro), ...choices].join(' ');
+  if (swReadAloud(SW_START_LANGUAGE, spoken)) ($('startText').querySelector('p') ?? $('startText')).prepend(swSpeaker(spoken, 'Lees dit voor'));
   swEnsurePrintUi();
   swPhase('start');
   showScreen('start');
-  if (focus) $('startButton').focus({ preventScroll: true });
+  $('startButton').focus({ preventScroll: true });
 }
 
 let completed = false;
 async function startSeries() {
   completed = false;
   model = await loadModel();
-  state.repeat = persist ? ((await sw.storage.get('repeat').catch(() => null)) ?? []).slice(-3) : [];
-  Object.assign(state, { step: 0, shown: 0, retry: [], asked: new Map(), attempts: new Map(), firstTryCorrect: 0, points: 0, correctStreak: 0, wrongIds: [], history: [], afterExample: null });
+  await loadRepeat();
+  Object.assign(state, { step: 0, shown: 0, retry: [], asked: new Map(), attempts: new Map(), firstTryCorrect: 0, points: 0, answered: 0, correctStreak: 0, wrongIds: [], history: [], afterExample: null });
   if (SHOT && SHOT !== 'voorbeeld') for (const s of EXERCISE.skills) for (let n = 1; n <= N; n++) skillModel(s).seen.push(n); // test modes: no examples
   if (SHOT && SHOT_LEVEL) for (const s of EXERCISE.skills) skillModel(s).level = Math.min(N, SHOT_LEVEL);
   showScreen('practice');
@@ -2536,7 +2628,7 @@ function swNextItem() {
   const id = SHOT && SHOT_ITEM && state.shown === 0 ? SHOT_ITEM : state.repeat.shift();
   const repeated = (id && EXERCISE.itemFromId(id)) || null;
   if (SHOT && SHOT_ITEM && state.shown === 0 && !repeated) registerError(`itemFromId gaf niets voor ${SHOT_ITEM}`);
-  if (repeated && !state.asked.has(swKey(repeated))) return repeated;
+  if (repeated && !state.asked.has(swKey(repeated))) { if (!SHOT) state.repeated = repeated.id; return repeated; }
   // the chosen skill, or another chosen skill when everything of that one was asked
   const first = chooseSkill();
   for (const skill of [first, ...chosenSkills().filter((s) => s !== first)]) { const item = swNewItem(skill); if (item) return item; }
@@ -2549,9 +2641,12 @@ function nextStep() {
   const item = state.afterExample ?? swNextItem();
   state.afterExample = null;
   if (!item) return finish();
-  if (swNeedsExample(item)) {
-    const level = swLevelOf(item);
-    skillModel(item.skill).seen.push(level); state.afterExample = item;
+  const example = swNeedsExample(item);
+  if (example) {
+    const level = swLevelOf(item), shown = example.item ? EXERCISE.itemFromId(example.item) : null;
+    if (shown) state.asked.set(swKey(shown), shown); // the learner sees its answer now
+    skillModel(item.skill).seen.push(level);
+    state.afterExample = shown && swKey(shown) === swKey(item) ? swNewItem(item.skill) ?? item : item;
     saveModel(); // a learner who stops at the example does not get it again
     return showExample(item.skill, level);
   }
@@ -2588,10 +2683,18 @@ function swSetPill(el, visible, full) {
   const b = document.createElement('span'); b.className = 'sr-only'; b.textContent = full;
   el.replaceChildren(a, b); el.title = full;
 }
-function setPills(skill) {
+// again: the question went wrong before, in this series or in the previous session, and comes again.
+function setPills(skill, again = false) {
   const label = SW_HEADER.skill === false ? '' : (EXERCISE.skillLabel?.(skill) ?? '');
   $('levelPill').hidden = N <= 1 || !label;
   $('levelPill').textContent = $('levelPill').title = label;
+  $('againPill')?.remove();
+  if (again) {
+    const pill = document.createElement('p'); pill.className = 'sw-pill'; pill.id = 'againPill';
+    const text = 'Deze vraag krijg je nog eens';
+    swSetPill(pill, innerWidth < 800 ? 'Nog eens' : text, text);
+    $('levelPill').before(pill);
+  }
   const num = Math.min(state.shown, questionCount());
   $('progress').hidden = SW_HEADER.progress === false || swHasBar;
   swSetPill($('progress'), typeof SW_HEADER.progress === 'function' ? SW_HEADER.progress(num, questionCount()) : `${num} / ${questionCount()}`, `Vraag ${num} van ${questionCount()}`);
@@ -2607,7 +2710,7 @@ function showQuestion(item, hint = null, previous = hint ? state.previousRespons
   swPhase(hint ? 'tip' : 'vraag');
   stage.classList.remove('is-locked');
   stage.replaceChildren(); panel.replaceChildren();
-  setPills(item.skill);
+  setPills(item.skill, !hint && !state.explore && (state.attempts.has(item.id) || state.repeated === item.id));
   EXERCISE.show(item, { stage, panel, ui, answer: (r, el) => handleAnswer(item, r, el), settings: settings(), classroom, cleanup: (f) => cleanups.push(f), hint, previous, shot: SHOT, calm: swCalm() });
   if (hint) swHintBox(hint);
   swReserveSpace(item, hint);
@@ -2655,7 +2758,7 @@ function swReserveSpace(item, hint) {
   if (hint || tip) swHintBox(hint || tip, true, slot);
   // The second chance keeps the message from when the question showed. The first mistake changed the model, but the space stays that of
   // the question.
-  if (!hint || state.reserved?.item !== item) state.reserved = { item, messages: swMasteryMessages(item.skill) };
+  if (!hint || state.reserved?.item !== item) state.reserved = { item, messages: swMasteryMessages(item) };
   slot.append(swFeedbackBox(assessment, false, [], false, true));
   // A correct answer with an explanation (EXERCISE.afterCorrect, verdict.read, or the classroom) can be heavier than the feedback for a mistake.
   try {
@@ -2696,15 +2799,16 @@ async function handleAnswer(item, response, el) {
   state.hintFor = null;
   const exploring = Boolean(state.explore); // the teacher explores: nothing to Schoolwijs, the model stays
   let attempt = exploring ? 1 : state.attempts.get(item.id) ?? 0, messages = [];
+  const shown = assessment.shown === true; // the teacher (leerkracht) showed the answer: nobody answered
   if (!withHint && !exploring) {
     attempt++; state.attempts.set(item.id, attempt);
     state.step++; state.history.push(item.skill);
-    if (correct) { state.points++; state.correctStreak++; if (attempt === 1) state.firstTryCorrect++; }
-    else {
+    if (correct && !shown) { state.points++; state.correctStreak++; if (attempt === 1) state.firstTryCorrect++; }
+    else if (!shown) {
       state.correctStreak = 0; state.wrongIds.push(item.id);
       if (attempt <= retryMax()) state.retry.push({ item, dueAt: state.step + RETRY_AFTER });
     }
-    messages = updateModel(item, correct, attempt === 1);
+    if (!shown) { state.answered++; messages = updateModel(item, correct, attempt === 1, assessment.helped); }
   }
   // First alone, then a hint, then the explanation: at a first wrong attempt, the app shows a hint (if it has one).
   let hint = null;
@@ -2726,7 +2830,7 @@ async function handleAnswer(item, response, el) {
     if (advance) swAdvance(messages.length ? SW_WAIT_MESSAGE : SW_WAIT_CORRECT);
   }
   if (exploring) return;
-  reportAnswer({ item: item.id, skills: [item.skill], correct: correct, score: assessment.score, response: response, expected: EXERCISE.correctAnswer(item), errorType: correct ? undefined : (assessment.errorType ?? 'andere'), hints: withHint ? 1 : undefined, ms: time });
+  if (!shown) reportAnswer({ item: item.id, skills: [item.skill], correct: correct, score: assessment.score, response: response, expected: EXERCISE.correctAnswer(item), errorType: correct ? undefined : (assessment.errorType ?? 'andere'), hints: withHint || assessment.helped ? 1 : undefined, ms: time });
   sw.progress(state.step - (state.hintFor ? 1 : 0), questionCount()); // at the hint, the question is not finished
   for (const m of EXERCISE.milestones ?? []) if (m.check(stats())) reportMilestone(m.id);
   save();
@@ -2747,7 +2851,7 @@ function swReadExplanation(item, assessment) {
 }
 
 function stats() {
-  return { done: state.shown >= questionCount(), model, correctStreak: state.correctStreak, firstTryCorrect: state.firstTryCorrect, count: questionCount(), wrongIds: state.wrongIds, settings: settings() };
+  return { done: state.shown >= questionCount(), answered: state.answered, model, correctStreak: state.correctStreak, firstTryCorrect: state.firstTryCorrect, count: questionCount(), wrongIds: state.wrongIds, settings: settings() };
 }
 
 // After the last answer, the stage no longer reacts, until the next question (not at the hint: the second chance still comes).
@@ -2902,16 +3006,17 @@ async function finish() {
   // Without Schoolwijs, and in a live session (live sessie), no result card comes. The learner then reads everything here.
   const hasCard = ctx.mode !== 'standalone' && !sw.live;
   if (hasCard) swShowEnd(); else swShowEnd({ score, max, endText, skills });
-  const isSaved = await reportDone({ ...(classroom ? {} : { score, max }), text: swCardText(endText), skills: skills.map(swCardSkill), color: swCardColor() });
+  const isSaved = await reportDone({ ...(state.answered ? { score, max } : {}), text: swCardText(endText), skills: skills.map(swCardSkill), color: swCardColor() });
   if (!hasCard) return;
   if (!isSaved) {
     swShowEnd({ score, max, endText, skills });
     $('endLevels').after(swDoneButton());
     $('swDone').focus({ preventScroll: true });
-  } else if (!isAssignment) {
-    showStart({ focus: false }); // for "Verder spelen" on the card, and the card has the focus
   }
 }
+// "Verder spelen" on the result card (resultaatkaart). After a whole series, the next one starts at once, with the same choice. After
+// Stoppen, the learner (leerling) goes on where they were. A learner makes a task (taak) once.
+sw.on?.('continue', () => { if (completed && !isAssignment) startSeries(); });
 
 // Keyboard: 1–9 chooses a tile. Enter or space = Next (the focus is already on the button).
 addEventListener('keydown', (e) => {
@@ -2934,6 +3039,25 @@ async function swAnswer(item, r) {
   (tile ?? button)?.click();
   if (state.answers === n && state.awaiting && state.current === item) await handleAnswer(item, r, [...practice.querySelectorAll('[data-value]')].find(value));
   else if (state.previousAnswer !== r) console.warn(`swAnswer: via de bediening werd ${JSON.stringify(r)} ${JSON.stringify(state.previousAnswer)}`);
+}
+// For the checker: two items with the same parts in another order ask the same. Without a key that says so, one series can ask both.
+// Per skill and level, the first two ids. A few draws are enough: in a big pool, the same question seldom comes twice.
+function swSameQuestions() {
+  const sorted = (v) => (Array.isArray(v) ? v.map(sorted).sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1)) : v);
+  const found = [];
+  for (const skill of EXERCISE.skills) for (let level = 1; level <= N; level++) {
+    const seen = new Map();
+    for (let i = 0; i < 30; i++) {
+      const item = EXERCISE.makeItem(skill, level, rnd, settings());
+      if (!item) break;
+      const parts = Object.entries(item).filter(([k]) => !['id', 'key', 'skill', 'level'].includes(k)).map(([k, v]) => [k, sorted(v)]);
+      if (!parts.length) break; // the parts are only in the id
+      const same = JSON.stringify(parts), other = seen.get(same);
+      if (other && swKey(other) !== swKey(item)) { found.push({ skill, level, ids: [other.id, item.id] }); break; }
+      seen.set(same, item);
+    }
+  }
+  return found;
 }
 async function playAuto() {
   // Plays the whole series: wrong at the first attempt of every fifth item, otherwise correct. So a level (niveau) also goes up.
@@ -3045,7 +3169,7 @@ else if (SHOT === 'juist') {
   await swAnswer(item, EXERCISE.wrongAnswer(item));
   if (state.phase === 'tip') await swAnswer(item, EXERCISE.wrongAnswer(item));
 }
-else if (SHOT === 'einde' || SHOT === 'automatisch') { await startSeries(); await playAuto(); }
+else if (SHOT === 'einde' || SHOT === 'automatisch') { await startSeries(); await playAuto(); html.dataset.swSameQuestions = JSON.stringify(swSameQuestions()); }
 else if (isAssignment || classroom) await startSeries();
 else showStart();
 // What the app has, for the checker and (later) the bar of the teacher: skills with their name, levels, the levels
