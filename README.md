@@ -95,7 +95,7 @@ Na de laatste vraag toont Schoolwijs de resultaatkaart. De motor maakt geen eige
 - het niveau van elke vaardigheid, met bolletjes en een ster;
 - de kleur `--app-accent`, voor de lijn en de bolletjes op de kaart.
 
-Kiest de leerling "Verder spelen", dan sluit de kaart en begint meteen een nieuwe reeks, met dezelfde keuze en de niveaus van daarnet. Je app start dan niet opnieuw. Schoolwijs meldt dat met `sw.on('continue', …)`, en de motor luistert daarnaar. Telt je app zelf iets per reeks, zoals de soorten fouten voor `endText`? Zet dat in `endText` weer op nul: de motor roept die functie één keer op per reeks. In een taak komt er geen nieuwe reeks, want een leerling maakt een taak één keer.
+Kiest de leerling "Verder spelen", dan sluit de kaart en begint meteen een nieuwe reeks, met dezelfde keuze en de niveaus van daarnet. Je app start dan niet opnieuw. Schoolwijs meldt dat met `sw.on('continue', …)`, en de motor luistert daarnaar. Onder de kaart staat ook een knop "Nog een reeks", voor een speler die dat niet meldt. Telt je app zelf iets per reeks, zoals de soorten fouten voor `endText`? Zet dat in `endText` weer op nul: de motor roept die functie één keer op per reeks. In een taak komt er geen nieuwe reeks, want een leerling maakt een taak één keer.
 
 Soms komt er geen kaart. De motor toont de score, de tekst en de niveaus dan zelf:
 

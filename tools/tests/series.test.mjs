@@ -231,6 +231,18 @@ describe('a series in Chrome', { skip: HAS_CHROME ? false : `Chrome not found at
         assert.equal(r, 2);
       });
 
+      // A tab from before a deploy, or a device with an old player (speler), gives no event.
+      test('is also a button on the end screen, under the card, for a player that sends no event', async () => {
+        const r = await run(`await play(); await settled(); const button = $('swAgain'), text = button?.textContent; button?.click(); await settled(); return { text, now: ${now} };`, {}, FREE);
+        assert.deepEqual(r, { text: 'Nog een reeks', now: { practice: true, start: false, shown: 1, last: [0, 10] } });
+      });
+
+      test('has no such button in a task (taak)', async () => {
+        assert.equal(await run(`await play(); await settled(); return $('swAgain');`), null);
+      });
+
+      });
+
       test('changes nothing during a series, for example after Stoppen', async () => {
         const r = await run(`await startSeries(); nextStep(); const item = state.current; ${goOn} return { same: state.current === item, now: ${now} };`, {}, FREE);
         assert.deepEqual(r, { same: true, now: { practice: true, start: false, shown: 1, last: [0, 10] } });

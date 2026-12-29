@@ -2975,6 +2975,12 @@ function swLevelPill(skill) {
   pill.firstChild.append(dots, mastered ? ' ★' : '');
   return pill;
 }
+// Under the result card (resultaatkaart), for a player (speler) that closes the card without the event continue.
+function swAgainButton() {
+  const b = document.createElement('button'); b.className = 'sw-button'; b.id = 'swAgain'; b.type = 'button'; b.textContent = 'Nog een reeks';
+  b.addEventListener('click', () => { if (completed) startSeries(); });
+  return b;
+}
 function swDoneButton() {
   const b = document.createElement('button'); b.className = 'sw-button'; b.id = 'swDone'; b.type = 'button'; b.textContent = 'Klaar';
   b.setAttribute('aria-describedby', 'endText'); // the focus comes here at once, so a screen reader also says the text above it
@@ -2990,7 +2996,7 @@ function swShowEnd(result = null) {
   $('endScore').textContent = showsScore ? `${score} van de ${max} juist` : '';
   $('endText').innerHTML = endText;
   $('endLevels').replaceChildren(...skills.map(swLevelPill));
-  $('swDone')?.remove();
+  $('swDone')?.remove(); $('swAgain')?.remove();
   showScreen('end');
 }
 async function finish() {
@@ -3008,6 +3014,7 @@ async function finish() {
   // Without Schoolwijs, and in a live session (live sessie), no result card comes. The learner then reads everything here.
   const hasCard = ctx.mode !== 'standalone' && !sw.live;
   if (hasCard) swShowEnd(); else swShowEnd({ score, max, endText, skills });
+  if (hasCard && !isAssignment) $('endLevels').after(swAgainButton());
   const isSaved = await reportDone({ ...(state.answered ? { score, max } : {}), text: swCardText(endText), skills: skills.map(swCardSkill), color: swCardColor() });
   if (!hasCard) return;
   if (!isSaved) {
