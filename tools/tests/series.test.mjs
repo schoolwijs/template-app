@@ -247,6 +247,10 @@ describe('a series in Chrome', { skip: HAS_CHROME ? false : `Chrome not found at
         assert.equal(await run(`await play(); await settled(); return $('swAgain');`), null);
       });
 
+      test('keeps the next series when Schoolwijs answers late that the first one failed', async () => {
+        const r = await run(`let fail; sw.complete = () => new Promise((ok, no) => { fail = no; });
+          await startSeries(); const end = finish(); await settled(); ${goOn} fail(new Error('offline')); await end; await settled(); return ${now};`, {}, FREE);
+        assert.deepEqual(r, { practice: true, start: false, shown: 1, last: [0, 10] });
       });
 
       test('changes nothing during a series, for example after Stoppen', async () => {

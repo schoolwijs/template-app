@@ -3017,7 +3017,7 @@ async function finish() {
   if (hasCard) swShowEnd(); else swShowEnd({ score, max, endText, skills });
   if (hasCard && !isAssignment) $('endLevels').after(swAgainButton());
   const isSaved = await reportDone({ ...(state.answered ? { score, max } : {}), text: swCardText(endText), skills: skills.map(swCardSkill), color: swCardColor() });
-  if (!hasCard) return;
+  if (!hasCard || !completed) return; // the learner (leerling) already plays the next series
   if (!isSaved) {
     swShowEnd({ score, max, endText, skills });
     $('endLevels').after(swDoneButton());
