@@ -937,7 +937,7 @@ const EXERCISE = {
      the skills that had too few get their turn, in the order of the learning path
    ============================================================================ */
 // The version of part 4 and TEMPLATE-COMPONENTS. An app takes it over with tools/upgrade_motor.mjs. Raise it when you change them.
-const SW_ENGINE_VERSION = 15;
+const SW_ENGINE_VERSION = 16;
 const LEVEL_UP = 3, LEVEL_DOWN = 2, MASTERED = 3, RETRY_AFTER = 3, MAX_RETRY = 2;
 // EXERCISE.retry = { max }: how often a wrong item comes back in the series (default 2).
 const retryMax = () => EXERCISE.retry?.max ?? MAX_RETRY;
@@ -2358,7 +2358,9 @@ function swResolveClassSettings(values) {
   return values;
 }
 // The choices for the grade (leerjaar) of the class (klas). In an assignment (taak), the teacher (leerkracht) chose.
-const swGradeDefaults = () => (ctx.assignment ? {} : EXERCISE.gradeDefaults?.[ctx.class?.grade] ?? {});
+// The same goes for a live session (live sessie), a request, and each setting that is not the default.
+const swIsDefault = (key) => { const text = (v) => JSON.stringify(Array.isArray(v) ? [...v].sort() : v); return ctx.settings?.[key] === undefined || text(ctx.settings[key]) === text(EXERCISE.defaults[key]); };
+const swGradeDefaults = () => (ctx.assignment || ctx.request || sw.live ? {} : Object.fromEntries(Object.entries(EXERCISE.gradeDefaults?.[ctx.class?.grade] ?? {}).filter(([key]) => swIsDefault(key))));
 const settings = () => swResolveClassSettings({ ...EXERCISE.defaults, ...(ctx.settings ?? {}), ...swGradeDefaults(), ...(state.choice ?? {}), ...SHOT_SET });
 const questionCount = () => Math.max(1, Number(settings().aantal) || 8);
 
