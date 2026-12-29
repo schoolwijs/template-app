@@ -2341,7 +2341,7 @@ async function swBuildWorksheetPdf(PDFLib, { title, subtitle = '', presetId = '2
 /* <<< PRINT-PDF */
 
 // ---------- Series ----------
-const state = { step: 0, shown: 0, retry: [], asked: new Map(), attempts: new Map(), firstTryCorrect: 0, points: 0, answered: 0, correctStreak: 0, wrongIds: [], history: [], afterExample: null, current: null, shownAt: 0, awaiting: false, choice: null, repeat: [], repeatLater: [], repeated: null, hintFor: null, hint: null, phase: null, answers: 0 };
+const state = { step: 0, shown: 0, retry: [], asked: new Map(), attempts: new Map(), firstTryCorrect: 0, points: 0, answered: 0, revealed: 0, correctStreak: 0, wrongIds: [], history: [], afterExample: null, current: null, shownAt: 0, awaiting: false, choice: null, repeat: [], repeatLater: [], repeated: null, hintFor: null, hint: null, phase: null, answers: 0 };
 // Stream (stroom) and finality (finaliteit): the settings 'stroom' ('a' or 'b') and 'finaliteit' ('doorstroom', 'dubbel' or 'arbeidsmarkt') have
 // the option 'klas' ("Zoals de klas") in the manifest, as the first option and as the default. The engine turns that value into the value of the
 // class (sw.context.class), as llms.txt advises. The app never sees 'klas'. Without a value in the class (a guest, standalone, a mixed group, a
@@ -2595,7 +2595,7 @@ async function startSeries() {
   completed = false;
   model = await loadModel();
   await loadRepeat();
-  Object.assign(state, { step: 0, shown: 0, retry: [], asked: new Map(), attempts: new Map(), firstTryCorrect: 0, points: 0, answered: 0, correctStreak: 0, wrongIds: [], history: [], afterExample: null });
+  Object.assign(state, { step: 0, shown: 0, retry: [], asked: new Map(), attempts: new Map(), firstTryCorrect: 0, points: 0, answered: 0, revealed: 0, correctStreak: 0, wrongIds: [], history: [], afterExample: null });
   if (SHOT && SHOT !== 'voorbeeld') for (const s of EXERCISE.skills) for (let n = 1; n <= N; n++) skillModel(s).seen.push(n); // test modes: no examples
   if (SHOT && SHOT_LEVEL) for (const s of EXERCISE.skills) skillModel(s).level = Math.min(N, SHOT_LEVEL);
   showScreen('practice');
@@ -2810,7 +2810,8 @@ async function handleAnswer(item, response, el) {
       state.correctStreak = 0; state.wrongIds.push(item.id);
       if (attempt <= retryMax()) state.retry.push({ item, dueAt: state.step + RETRY_AFTER });
     }
-    if (!shown) { state.answered++; messages = updateModel(item, correct, attempt === 1, assessment.helped); }
+    if (shown) state.revealed++;
+    else { state.answered++; messages = updateModel(item, correct, attempt === 1, assessment.helped); }
   }
   // First alone, then a hint, then the explanation: at a first wrong attempt, the app shows a hint (if it has one).
   let hint = null;
@@ -3003,7 +3004,7 @@ async function finish() {
   if (completed) return; // a second tap on Afronden
   completed = true;
   cleanUp();
-  const max = questionCount();
+  const max = questionCount() - state.revealed; // nobody answered a question of which the teacher (leerkracht) showed the answer
   const score = state.points; // one point for each question that is correct without a hint, also for a retry
   for (const m of EXERCISE.milestones ?? []) if (m.check({ ...stats(), done: true })) reportMilestone(m.id);
   await save();

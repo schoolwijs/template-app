@@ -168,6 +168,12 @@ describe('a series in Chrome', { skip: HAS_CHROME ? false : `Chrome not found at
       });
     }
 
+    test('on the digibord, a question of which the teacher showed the answer does not count in the score', async () => {
+      const r = await run(`const assess = EXERCISE.assess; let n = 0; EXERCISE.assess = (...x) => ({ ...assess.apply(EXERCISE, x), shown: n++ % 2 === 0 });
+        await play(); return { score: done.score, max: done.max };`, {}, { mode: 'classroom', assignment: null });
+      assert.deepEqual(r, { score: 5, max: 5 });
+    });
+
     test('an answer that the teacher (leerkracht) shows is no answer of the class (klas)', async () => {
       const r = await run(`const sent = []; sw.evidence.answer = async (a) => { sent.push(a); return {}; }; sw.evidence.milestone = async (id) => { sent.push(id); return {}; };
         const assess = EXERCISE.assess; EXERCISE.assess = (...x) => ({ ...assess.apply(EXERCISE, x), shown: true }); EXERCISE.endText = (s) => s.answered + ' ' + s.wrongIds.length;
