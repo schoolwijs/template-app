@@ -168,6 +168,12 @@ describe('a series in Chrome', { skip: HAS_CHROME ? false : `Chrome not found at
       });
     }
 
+    test('on the digibord, a question of which the teacher showed the answer does not count in the score', async () => {
+      const r = await run(`const assess = EXERCISE.assess; let n = 0; EXERCISE.assess = (...x) => ({ ...assess.apply(EXERCISE, x), shown: n++ % 2 === 0 });
+        await play(); return { score: done.score, max: done.max };`, {}, { mode: 'classroom', assignment: null });
+      assert.deepEqual(r, { score: 5, max: 5 });
+    });
+
     test('an answer that the teacher (leerkracht) shows is no answer of the class (klas)', async () => {
       const r = await run(`const sent = []; sw.evidence.answer = async (a) => { sent.push(a); return {}; }; sw.evidence.milestone = async (id) => { sent.push(id); return {}; };
         const assess = EXERCISE.assess; EXERCISE.assess = (...x) => ({ ...assess.apply(EXERCISE, x), shown: true }); EXERCISE.endText = (s) => s.answered + ' ' + s.wrongIds.length;
@@ -229,6 +235,22 @@ describe('a series in Chrome', { skip: HAS_CHROME ? false : `Chrome not found at
         const r = await run(`let calls = 0; const complete = sw.complete; sw.complete = async (c) => { calls++; return complete(c); };
           await play(); await settled(); ${goOn} await playOn(); await settled(); return calls;`, {}, FREE);
         assert.equal(r, 2);
+      });
+
+      // A tab from before a deploy, or a device with an old player (speler), gives no event.
+      test('is also a button on the end screen, under the card, for a player that sends no event', async () => {
+        const r = await run(`await play(); await settled(); const button = $('swAgain'), text = button?.textContent; button?.click(); await settled(); return { text, now: ${now} };`, {}, FREE);
+        assert.deepEqual(r, { text: 'Nog een reeks', now: { practice: true, start: false, shown: 1, last: [0, 10] } });
+      });
+
+      test('has no such button in a task (taak)', async () => {
+        assert.equal(await run(`await play(); await settled(); return $('swAgain');`), null);
+      });
+
+      test('keeps the next series when Schoolwijs answers late that the first one failed', async () => {
+        const r = await run(`let fail; sw.complete = () => new Promise((ok, no) => { fail = no; });
+          await startSeries(); const end = finish(); await settled(); ${goOn} fail(new Error('offline')); await end; await settled(); return ${now};`, {}, FREE);
+        assert.deepEqual(r, { practice: true, start: false, shown: 1, last: [0, 10] });
       });
 
       test('changes nothing during a series, for example after Stoppen', async () => {
