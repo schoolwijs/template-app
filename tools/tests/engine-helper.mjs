@@ -116,11 +116,13 @@ async function inChrome({ query = '', size = [1366, 550], page = 'app/index.html
 const askingSchoolwijs = (ctx, scores, sheets) => `<script>{
   const tell = (call, data) => parent.postMessage({ call, data }, '*');
   addEventListener('error', (e) => tell('error', e.message));
+  addEventListener('unhandledrejection', (e) => tell('error', String(e.reason)));
   // The sheets (bladen) to mark: the next one comes after the reply, as Schoolwijs does it.
   const sheets = ${JSON.stringify(sheets)};
-  let read = null;
-  const next = async () => {
+  let read = null, now = null;
+  const next = () => {
     const sheet = sheets.shift();
+    now = sheet?.id;
     if (!sheet) return tell('done');
     const { width, height, pixels } = sheet.image ?? { width: 1, height: 1, pixels: 'AAAAAA==' };
     const image = new ImageData(Uint8ClampedArray.from(atob(pixels), (c) => c.charCodeAt(0)), width, height);
@@ -128,16 +130,19 @@ const askingSchoolwijs = (ctx, scores, sheets) => `<script>{
   };
   window.Schoolwijs = { connect: async () => ({ context: ${JSON.stringify(ctx)}, ready: () => tell('ready'), exit: () => tell('exit'), progress() {},
     on: (event, listener) => { if (event === 'sheet') { read = listener; setTimeout(next); } return () => {}; },
-    reply: async (reply) => {
-      if (reply.answers.some((a) => a.prompt?.length > 40)) { tell('refused'); throw new Error('prompt is te lang'); }
-      tell('reply', reply); setTimeout(next);
+    reply: async (reply) => { // a reply with a fault also ends the sheet
+      if (reply.sheet !== now) throw new Error('NOT_ALLOWED');
+      now = null;
+      setTimeout(next);
+      if (reply.answers.some((a) => a.prompt?.length > 40)) { tell('refused'); throw new Error('INVALID'); }
+      tell('reply', reply);
     },
     storage: { get: async () => null, set: async () => {}, remove: async () => {}, keys: async () => [] },
     evidence: { ofClass: async () => { const scores = ${JSON.stringify(scores)}; if (!scores) throw new Error('Geen resultaten'); return scores; } },
     print: {
       pdf: async ({ bytes, filename }) => tell('print.pdf', { bytes, filename }),
       code: async (data) => { // the four corners, and a cell for each 1
-        if (!/^[01]{1,170}$/.test(data)) throw new Error('INVALID');
+        if (!/^[01]{0,170}$/.test(data)) throw new Error('INVALID');
         tell('print.code', data);
         return [[14, 14], [196, 14], [196, 283], [14, 283]].map(([x, y]) => ({ x: x - 3.5, y: y - 3.5, w: 7, h: 7 }))
           .concat([...data].flatMap((bit, i) => (bit === '1' ? [{ x: 23.4 + (i % 51) * 3.2, y: 266.7 + Math.floor(i / 51) * 3.2, w: 3.2, h: 3.2 }] : [])));

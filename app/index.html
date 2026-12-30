@@ -2681,15 +2681,15 @@ async function swPrintRequest({ kind, perPage, pages, copies }) {
   if (!presets[kind]) throw new Error(`Dit kan niet op papier: ${JSON.stringify(ctx.request)}`);
   await swGivePdf(await swMakePdf({ kind, preset: presets[kind], pages, copies, learners: await swLearners() }), kind);
 }
-/** Reads each sheet that Schoolwijs gives. The next one comes after the reply, so a sheet that fails also gets one: nobody's, without answers. */
+/** Reads each sheet that Schoolwijs gives. The next one comes after the reply, so a sheet on which the app fails also gets one: nobody's, without answers. */
 function swMarkingRequest() {
   if (!EXERCISE.marking) throw new Error('EXERCISE.marking ontbreekt');
   sw.on('sheet', async ({ id, image, map: m, data }) => {
     const pixelAt = (x, y) => { const depth = m[6] * x + m[7] * y + 1; return [(m[0] * x + m[1] * y + m[2]) / depth, (m[3] * x + m[4] * y + m[5]) / depth]; };
-    const unknown = { sheet: id, learner: null, answers: [] };
-    try {
-      await sw.reply({ ...unknown, ...await EXERCISE.marking({ image, pixelAt, data, settings: settings(), classmates: ctx.classmates ?? [] }) });
-    } catch (e) { swReportError(e); await sw.reply(unknown); }
+    let marked = null;
+    try { marked = await EXERCISE.marking({ image, pixelAt, data, settings: settings(), classmates: ctx.classmates ?? [] }); } catch (e) { swReportError(e); }
+    // A reply that Schoolwijs refuses also ends the sheet, so never reply twice.
+    sw.reply({ sheet: id, learner: null, answers: [], ...marked }).catch(swReportError);
   });
 }
 const swRequestHandler = { print: swPrintRequest, marking: swMarkingRequest }[ctx.request?.type];

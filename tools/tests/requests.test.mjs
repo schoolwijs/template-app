@@ -130,11 +130,11 @@ describe('the request marking (nakijken)', { skip }, () => {
     assert.deepEqual(replies, [{ sheet: 's1', learner: 'b', answers: [{ got: [1, [12.5, 33.5], { data: '101', settings: { skills: ['ordenen'], aantal: 10 }, classmates }] }] }]);
   });
 
-  test('goes on with the next sheet when one fails, or when Schoolwijs refuses the reply', async () => {
+  test('replies without answers when the app fails on a sheet, and not again when Schoolwijs refuses the reply', async () => {
     const edit = first(`EXERCISE.marking = async ({ data }) => { if (data === 'broken') throw new Error('onleesbaar'); return { learner: 'a', answers: [{ prompt: data }] }; };`);
     const { calls, replies } = await ask({ type: 'marking' }, { changes, edit, sheets: [{ id: 's1', data: 'broken' }, { id: 's2', data: 'x'.repeat(41) }, { id: 's3', data: 'good' }] });
-    assert.deepEqual(calls, ['ready', 'error: Uncaught Error: onleesbaar', 'reply', 'refused', 'error: Uncaught Error: prompt is te lang', 'reply', 'reply', 'done']);
-    assert.deepEqual(replies, [nobody('s1'), nobody('s2'), { sheet: 's3', learner: 'a', answers: [{ prompt: 'good' }] }]);
+    assert.deepEqual(calls, ['ready', 'error: Uncaught Error: onleesbaar', 'reply', 'refused', 'error: Uncaught Error: INVALID', 'reply', 'done']);
+    assert.deepEqual(replies, [nobody('s1'), { sheet: 's3', learner: 'a', answers: [{ prompt: 'good' }] }]);
   });
 
   test('tells the error and closes the app when the app cannot mark', async () => {
