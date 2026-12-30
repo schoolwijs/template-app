@@ -17,7 +17,8 @@
     "classroom"
   ],
   "uses": [
-    "storage"
+    "storage",
+    "results"
   ],
   "requests": [
     "print"

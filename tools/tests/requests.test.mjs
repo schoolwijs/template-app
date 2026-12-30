@@ -40,6 +40,13 @@ describe('the request print in a frame that nobody sees', { skip }, () => {
     assert.equal(await pagesOf(pdfs[0]), 4);
   });
 
+  test('puts what a learner had wrong the last time on the cards of the demo', async () => {
+    const edit = first(`{ const make = EXERCISE.print.makeItems; EXERCISE.print.makeItems = (...args) => { const items = make(...args); parent.postMessage({ call: items.slice(0, 5).map((i) => i.item.id).join() }, '*'); return items; }; }`);
+    const scores = { a: { 'v2-46-42': [1, 0], 'v1-3-7': [0, 1], 'k1-3-5-7': [0], 'broken': [0], 'o1-9-4-6': [0.5] } };
+    const { calls } = await ask(cards, { edit, scores, changes: { classmates: classmates.slice(0, 1), settings: { skills: ['vergelijken', 'ordenen'] } } });
+    assert.match(calls[1], /^v1-[\d-]+,v2-46-42,v1-[\d-]+,o1-9-4-6,v1-/); // not what went well later, or another skill
+  });
+
   test('draws no screen', async () => {
     const { calls } = await ask(cards, { edit: (text) => text.replace('sw.ready();\nif (swRequestHandler)', "sw.ready();\nparent.postMessage({ call: 'screens ' + ['start', 'practice', 'printSheet'].filter((id) => $(id) && !$(id).hidden) }, '*');\nif (swRequestHandler)") });
     assert.deepEqual(calls, ['ready', 'screens ', 'print.pdf']);

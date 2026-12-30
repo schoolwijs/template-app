@@ -941,9 +941,11 @@ const EXERCISE = {
     buttonLabel: 'Op papier',
     worksheetPresets: ['2x15'],
     describe: ({ skills }) => skills.map((s) => SKILL_LABELS[s]).join(', '),
-    // Exactly `count` questions. `front` asks, `back` answers.
-    makeItems({ skills, startNiveau = 1 }, { count, rnd }) {
-      const seen = new Set();
+    // Exactly `count` questions. `front` asks, `back` answers. `scores` has the last scores of one learner (leerling) for each item
+    // (opgave), the oldest first: every second question is then one that went wrong the last time, as long as there are.
+    makeItems({ skills, startNiveau = 1 }, { count, rnd, scores = {} }) {
+      const wrong = Object.keys(scores).filter((id) => scores[id].at(-1) < 1).map((id) => EXERCISE.itemFromId(id)).filter((item) => skills.includes(item?.skill));
+      const hard = wrong.map((item) => ({ item, ...PAPER[item.skill](item) })), seen = new Set(hard.map(({ front }) => front));
       const draw = (skill) => {
         for (let i = 0; i < 20; i++) {
           const item = EXERCISE.makeItem(skill, startNiveau, rnd), question = { item, ...PAPER[skill](item) };
@@ -952,7 +954,7 @@ const EXERCISE = {
         seen.clear(); // a small pool: each question comes again
         return draw(skill);
       };
-      return Array.from({ length: count }, (_, i) => draw(skills[i % skills.length]));
+      return Array.from({ length: count }, (_, i) => (i % 2 && hard.shift()) || draw(skills[i % skills.length]));
     },
     // One sheet (blad) for a learner. Draws it on an empty A4 page, and gives what marking() needs to find the questions back: at most
     // 170 times 0 or 1. Schoolwijs keeps the corners and the band at the bottom for its code (README.md, "Op papier").
