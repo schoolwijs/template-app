@@ -9,6 +9,7 @@
 <!-- Local libraries (classic scripts, also work from file://). Remove what you do not use.
      Available in libraries/: interact.min.js (dragging), three.iife.min.js (3D, window.THREE) and pdf-lib.min.js (PDF, window.PDFLib). -->
 <script src="./vendor/interact.min.js"></script>
+<script src="./vendor/pdf-lib.min.js"></script>
 <script src="./speech/speech.js"></script>
 <style>
 /* ============================================================================
@@ -748,6 +749,15 @@ const pairs = (text) => Object.fromEntries(text.split(' ').filter(Boolean).map((
 const asText = (obj) => Object.entries(obj).map(([k, v]) => `${k}=${v}`).sort().join(' ');
 const cardSvg = (a, b, mark) => `<svg viewBox="0 0 200 120" role="img" aria-label="${a} en ${b}"><rect class="dm-face${mark === a ? ' is-correct' : ''}" x="10" y="20" width="80" height="80" rx="16"/><text class="dm-text" x="50" y="70" font-size="${a > 99 ? 28 : 36}" text-anchor="middle">${a}</text><rect class="dm-face${mark === b ? ' is-correct' : ''}" x="110" y="20" width="80" height="80" rx="16"/><text class="dm-text" x="150" y="70" font-size="${b > 99 ? 28 : 36}" text-anchor="middle">${b}</text></svg>`;
 
+// On paper: a short question and its answer, also for an item (opgave) that is a bigger task on the screen.
+const PAPER = {
+  vergelijken: ({ a, b, correct }) => ({ front: `Grootste: ${a} of ${b}?`, back: correct }),
+  ordenen: ({ numbers }) => ({ front: `Kleinste: ${numbers.slice(0, 3).join(', ')}?`, back: String(Math.min(...numbers.slice(0, 3))) }),
+  koppelen: ({ numbers: [n] }) => ({ front: `${n} in letters`, back: WORDS[n] }),
+  sorteren: ({ numbers: [n] }) => ({ front: `${n}: even of oneven?`, back: n % 2 ? 'oneven' : 'even' }),
+  aantikken: ({ limit, numbers: [n] }) => ({ front: `${n} > ${limit}: ja of nee?`, back: n > limit ? 'ja' : 'nee' }),
+};
+
 // A variant: other skills and numbers, with the title, the intro, the start picture and the choices that belong to it.
 const variant = (skills, range, what, start) => ({
   title: `Sjabloon: getallen tot ${range[3]}`,
@@ -904,6 +914,26 @@ const EXERCISE = {
     if (item.skill === 'koppelen') { const g = item.numbers; return asText(Object.fromEntries(g.map((x, i) => [x, WORDS[g[(i + 1) % g.length]]]))); }
     if (item.skill === 'sorteren') return asText(Object.fromEntries(item.numbers.map((x) => [x, Number(String(x)[0]) % 2 ? 'oneven' : 'even'])));
     return item.numbers.filter((x) => x >= item.limit).sort((x, y) => x - y).join(' ');
+  },
+  // Cards (drilkaartjes) and worksheets (invulbladen), with vendor/pdf-lib.min.js (README.md, "Op papier").
+  print: {
+    title: 'Op papier',
+    buttonLabel: 'Op papier',
+    worksheetPresets: ['2x15'],
+    describe: ({ skills }) => skills.map((s) => SKILL_LABELS[s]).join(', '),
+    // Exactly `count` questions. `front` asks, `back` answers.
+    makeItems({ skills, startNiveau = 1 }, { count, rnd }) {
+      const seen = new Set();
+      const draw = (skill) => {
+        for (let i = 0; i < 20; i++) {
+          const question = PAPER[skill](EXERCISE.makeItem(skill, startNiveau, rnd));
+          if (!seen.has(question.front)) { seen.add(question.front); return question; }
+        }
+        seen.clear(); // a small pool: each question comes again
+        return draw(skill);
+      };
+      return Array.from({ length: count }, (_, i) => draw(skills[i % skills.length]));
+    },
   },
   // Milestones (2–5): what the learner can do now. Never speed or number of plays.
   milestones: [

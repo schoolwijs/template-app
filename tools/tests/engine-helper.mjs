@@ -24,7 +24,8 @@ export const context = (changes = {}) => ({
 const fakeSchoolwijs = (ctx) => `<script>window.Schoolwijs = { connect: async () => ({ context: ${JSON.stringify(ctx)}, ready() {}, progress() {}, exit() {}, on: (event, listener) => { (window.testListeners ??= {})[event] = listener; return () => {}; },
   complete: async () => ({ reward: {}, summary: {} }),
   evidence: { answer: async () => ({ reward: {} }), milestone: async () => ({ reward: {}, first: true }) },
-  storage: { get: async () => null, set: async () => {}, remove: async () => {}, keys: async () => [] } }) };</script>`;
+  storage: { get: async () => null, set: async () => {}, remove: async () => {}, keys: async () => [] },
+  print: { pdf: async (pdf) => void (window.testPdfs ??= []).push(pdf) } }) };</script>`;
 
 /**
  * Runs `code` (the body of an async function) in the engine and gives what it returns (JSON). Chrome draws real frames, so the

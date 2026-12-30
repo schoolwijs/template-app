@@ -3,10 +3,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { CHROME, HAS_CHROME, context, inEngine } from './engine-helper.mjs';
 
-// The demo prints nothing, so the test gives it a print part and the library.
-const withPrint = (text) => text.replace('<script src="/_sdk/v1.js"></script>', '<script>window.PDFLib = {};</script><script src="/_sdk/v1.js"></script>')
-  .replace('const sw = await connectToSchoolwijs();', "EXERCISE.print = { makeItems: () => [] };\nconst sw = await connectToSchoolwijs();");
-const run = (code, changes) => inEngine(code, { query: '', edit: withPrint, ctx: context({ assignment: null, request: null, ...changes }) });
+const run = (code, changes) => inEngine(code, { query: '', ctx: context({ assignment: null, request: null, ...changes }) });
 const screen = "{ print: !$('printSheet')?.hidden, start: !$('start').hidden, back: $('printBackButton') ? !$('printBackButton').hidden : null }";
 
 describe('the print screen in Chrome', { skip: HAS_CHROME ? false : `Chrome not found at ${CHROME} (set CHROME_BIN)` }, () => {
@@ -16,6 +13,18 @@ describe('the print screen in Chrome', { skip: HAS_CHROME ? false : `Chrome not 
       assert.deepEqual(r, { open: { print: true, start: false, back: true }, after: true });
     });
   }
+
+  test('gives Schoolwijs cards (drilkaartjes) and a worksheet (invulblad) with the choices of the screen', async () => {
+    const r = await run(`$('printButton').click();
+      const tap = (label) => [...document.querySelectorAll('#printGroups .sw-tile')].find((b) => b.textContent === label).click();
+      const pages = async () => { await swDownloadPrintPdf(); const { bytes, filename } = testPdfs.pop(); return [filename, (await PDFLib.PDFDocument.load(bytes)).getPageCount(), $('printStatus').textContent]; };
+      tap('2 bladen (90)'); const cards = await pages(); tap('Invulblad'); const worksheet = await pages(); tap('Zonder'); return { cards, worksheet, withoutKey: (await pages())[1] };`);
+    assert.deepEqual(r, { cards: ['sjabloon-demo-tot-1000-drilkaartjes.pdf', 4, 'PDF is klaar!'], worksheet: ['sjabloon-demo-tot-1000-invulblad.pdf', 2, 'PDF is klaar!'], withoutKey: 1 });
+  });
+
+  test('says it when the PDF fails', async () => {
+    assert.equal(await run(`$('printButton').click(); EXERCISE.print.makeItems = () => { throw new Error('test'); }; await swDownloadPrintPdf(); return $('printStatus').textContent;`), 'De PDF kon niet worden gemaakt. Probeer opnieuw.');
+  });
 
   test('opens at once at the request (verzoek) print of Schoolwijs, without a way back', async () => {
     assert.deepEqual(await run(`return ${screen};`, { mode: 'teacher', learner: null, request: { type: 'print' } }), { print: true, start: false, back: false });
