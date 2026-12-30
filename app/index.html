@@ -967,7 +967,7 @@ const EXERCISE = {
      the skills that had too few get their turn, in the order of the learning path
    ============================================================================ */
 // The version of part 4 and TEMPLATE-COMPONENTS. An app takes it over with tools/upgrade_motor.mjs. Raise it when you change them.
-const SW_ENGINE_VERSION = 16;
+const SW_ENGINE_VERSION = 17;
 const LEVEL_UP = 3, LEVEL_DOWN = 2, MASTERED = 3, RETRY_AFTER = 3, MAX_RETRY = 2;
 // EXERCISE.retry = { max }: how often a wrong item comes back in the series (default 2).
 const retryMax = () => EXERCISE.retry?.max ?? MAX_RETRY;
@@ -2411,6 +2411,21 @@ function showScreen(id) {
 function cleanUp() { while (cleanups.length) { try { cleanups.pop()(); } catch (e) { console.warn(e); } } keyChoice = null; swStopSpeaking(); sw.item?.(null); }
 
 const swCanPrint = () => Boolean(EXERCISE.print && typeof EXERCISE.print.makeItems === 'function' && window.PDFLib);
+const swPrintRnd = () => makeRnd(SHOT ? 12345 : ((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0));
+/** The PDF of a kind ('cards' or 'worksheet'), with the settings of now. */
+function swMakePdf({ kind, preset, pages = 1, includeKey = true }) {
+  const cfg = EXERCISE.print, chosen = settings(), isCards = kind === 'cards';
+  const { cols, rows } = (isCards ? SW_CARD_PRESETS : SW_WORKSHEET_PRESETS)[preset];
+  const items = cfg.makeItems(chosen, { count: cols * rows * pages, kind, preset, rnd: swPrintRnd() });
+  const accent = getComputedStyle(html).getPropertyValue('--app-accent').trim() || undefined;
+  const options = { title: cfg.pdfTitle || EXERCISE.title, subtitle: cfg.describe?.(chosen), presetId: preset, items, accent };
+  return isCards ? swBuildCardsPdf(window.PDFLib, options) : swBuildWorksheetPdf(window.PDFLib, { ...options, includeKey });
+}
+const SW_PDF_NAMES = { cards: 'drilkaartjes', worksheet: 'invulblad' };
+function swGivePdf(bytes, kind) {
+  const name = EXERCISE.print.filename?.(settings(), kind) ?? `${SW_VARIANT ?? 'oefening'}-${SW_PDF_NAMES[kind]}`;
+  return sw.print.pdf({ bytes, filename: name.toLowerCase().endsWith('.pdf') ? name : `${name}.pdf` });
+}
 let swPrintState = null;
 
 function swEnsurePrintUi() {
@@ -2522,28 +2537,9 @@ async function swDownloadPrintPdf() {
   btn.disabled = true;
   status.textContent = 'PDF wordt gemaakt…';
   try {
-    const cfg = EXERCISE.print;
-    const cur = settings();
-    const accent = getComputedStyle(document.documentElement).getPropertyValue('--app-accent').trim() || '#28543e';
-    const pdfTitle = cfg.pdfTitle || EXERCISE.title;
-    const subtitle = cfg.describe ? cfg.describe(cur) : '';
-    const genRnd = makeRnd(SHOT ? 12345 : ((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0));
-    let bytes;
-    if (swPrintState.kind === 'cards') {
-      const p = SW_CARD_PRESETS[swPrintState.cardPreset];
-      const count = p.cols * p.rows * swPrintState.sheets;
-      const items = cfg.makeItems(cur, { count, kind: 'cards', preset: swPrintState.cardPreset, rnd: genRnd });
-      bytes = await swBuildCardsPdf(window.PDFLib, { title: pdfTitle, subtitle, presetId: swPrintState.cardPreset, items, accent });
-    } else {
-      const p = SW_WORKSHEET_PRESETS[swPrintState.worksheetPreset];
-      const count = p.cols * p.rows;
-      const items = cfg.makeItems(cur, { count, kind: 'worksheet', preset: swPrintState.worksheetPreset, rnd: genRnd });
-      bytes = await swBuildWorksheetPdf(window.PDFLib, { title: pdfTitle, subtitle, presetId: swPrintState.worksheetPreset, items, includeKey: swPrintState.includeKey, accent });
-    }
-    const baseName = cfg.filename ? cfg.filename(cur, swPrintState.kind) : `${SW_VARIANT ?? 'oefening'}-${swPrintState.kind === 'cards' ? 'drilkaartjes' : 'invulblad'}.pdf`;
-    const filename = baseName.toLowerCase().endsWith('.pdf') ? baseName : `${baseName}.pdf`;
-    if (!sw.print?.pdf) throw new Error('Printen wordt niet ondersteund door deze omgeving.');
-    await sw.print.pdf({ bytes, filename });
+    const { kind, cardPreset, worksheetPreset, sheets, includeKey } = swPrintState;
+    const bytes = await swMakePdf(kind === 'cards' ? { kind, preset: cardPreset, pages: sheets } : { kind, preset: worksheetPreset, includeKey });
+    await swGivePdf(bytes, kind);
     status.textContent = 'PDF is klaar!';
   } catch (e) {
     console.warn('print.pdf', e);
