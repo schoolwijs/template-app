@@ -26,10 +26,6 @@ describe('the print screen in Chrome', { skip: HAS_CHROME ? false : `Chrome not 
     assert.equal(await run(`$('printButton').click(); EXERCISE.print.makeItems = () => { throw new Error('test'); }; await swDownloadPrintPdf(); return $('printStatus').textContent;`), 'De PDF kon niet worden gemaakt. Probeer opnieuw.');
   });
 
-  test('opens at once at the request (verzoek) print of Schoolwijs, without a way back', async () => {
-    assert.deepEqual(await run(`return ${screen};`, { mode: 'teacher', learner: null, request: { type: 'print' } }), { print: true, start: false, back: false });
-  });
-
   test('does not open for a teacher (leerkracht) without a request', async () => {
     assert.equal((await run(`return ${screen};`, { mode: 'teacher', learner: null })).start, true);
   });

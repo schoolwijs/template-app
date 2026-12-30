@@ -994,6 +994,8 @@ function registerError(msg) {
   html.dataset.swErrors = String(errors.length);
   html.dataset.swErrorList = JSON.stringify(errors.slice(0, 5));
 }
+/** Also tells Schoolwijs, which listens to the errors of the page. Safari has reportError since 15.4. */
+const swReportError = (error) => (window.reportError ? window.reportError(error) : registerError(error?.message ?? error));
 window.addEventListener('error', (e) => registerError(e.message));
 window.addEventListener('unhandledrejection', (e) => registerError(e.reason?.message ?? e.reason));
 html.dataset.swErrors = '0';
@@ -2449,20 +2451,24 @@ function cleanUp() { while (cleanups.length) { try { cleanups.pop()(); } catch (
 
 const swCanPrint = () => Boolean(EXERCISE.print && typeof EXERCISE.print.makeItems === 'function' && window.PDFLib);
 const swPrintRnd = () => makeRnd(SHOT ? 12345 : ((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0));
-/** The PDF of a kind ('cards' or 'worksheet'), with the settings of now. */
-function swMakePdf({ kind, preset, pages = 1, includeKey = true }) {
+/** The PDF of a kind ('cards' or 'worksheet'), with the settings of now: for the class, or with a set (pakje) for each of the learners (leerlingen). */
+function swMakePdf({ kind, preset, pages = 1, copies = 1, includeKey = true, learners = [null] }) {
   const cfg = EXERCISE.print, chosen = settings(), isCards = kind === 'cards';
   const { cols, rows } = (isCards ? SW_CARD_PRESETS : SW_WORKSHEET_PRESETS)[preset];
-  const items = cfg.makeItems(chosen, { count: cols * rows * pages, kind, preset, rnd: swPrintRnd() });
+  const rnd = swPrintRnd();
+  const sets = learners.map((learner) => ({ name: learner?.alias, items: cfg.makeItems(chosen, { count: cols * rows * pages, kind, preset, rnd, scores: learner?.scores }) }));
+  if (sets.some(({ items }) => !items?.length)) throw new Error('EXERCISE.print.makeItems gaf geen opgaven');
   const accent = getComputedStyle(html).getPropertyValue('--app-accent').trim() || undefined;
-  const options = { title: cfg.pdfTitle || EXERCISE.title, subtitle: cfg.describe?.(chosen), presetId: preset, items, accent };
-  return isCards ? swBuildCardsPdf(window.PDFLib, options) : swBuildWorksheetPdf(window.PDFLib, { ...options, includeKey });
+  const options = { title: cfg.pdfTitle || EXERCISE.title, subtitle: cfg.describe?.(chosen), presetId: preset, sets, accent };
+  return isCards ? swBuildCardsPdf(window.PDFLib, options) : swBuildWorksheetPdf(window.PDFLib, { ...options, copies, includeKey });
 }
 const SW_PDF_NAMES = { cards: 'drilkaartjes', worksheet: 'invulblad' };
 function swGivePdf(bytes, kind) {
   const name = EXERCISE.print.filename?.(settings(), kind) ?? `${SW_VARIANT ?? 'oefening'}-${SW_PDF_NAMES[kind]}`;
   return sw.print.pdf({ bytes, filename: name.toLowerCase().endsWith('.pdf') ? name : `${name}.pdf` });
 }
+const swWorksheetPresets = () => (EXERCISE.print.worksheetPresets?.length ? EXERCISE.print.worksheetPresets : ['2x15', '3x15']).filter((id) => SW_WORKSHEET_PRESETS[id]);
+const swWorksheetPreset = () => { const ids = swWorksheetPresets(), own = EXERCISE.print.defaultWorksheetPreset; return ids.includes(own) ? own : ids[0]; };
 let swPrintState = null;
 
 function swEnsurePrintUi() {
@@ -2474,7 +2480,7 @@ function swEnsurePrintUi() {
     btn.type = 'button';
     btn.className = 'sw-button sw-button--secondary sw-print-trigger';
     btn.textContent = EXERCISE.print.buttonLabel ?? 'Print drilkaartjes';
-    btn.addEventListener('click', () => showPrint(true));
+    btn.addEventListener('click', showPrint);
     actions.append(btn);
   }
   if (!$('printSheet')) {
@@ -2494,13 +2500,13 @@ function swRenderPrintOptions() {
   const cur = settings();
   const kinds = cfg.kinds?.length ? cfg.kinds : ['cards', 'worksheet'];
   const cardPresets = (cfg.cardPresets?.length ? cfg.cardPresets : ['5x9', '4x8', '3x6']).filter((id) => SW_CARD_PRESETS[id]);
-  const wsPresets = (cfg.worksheetPresets?.length ? cfg.worksheetPresets : ['2x15', '3x15']).filter((id) => SW_WORKSHEET_PRESETS[id]);
+  const wsPresets = swWorksheetPresets();
   const maxSheets = Math.max(1, Math.min(4, Number(typeof cfg.maxSheets === 'function' ? cfg.maxSheets(cur) : cfg.maxSheets) || 2));
 
   swPrintState ??= {
     kind: kinds.includes(cfg.defaultKind) ? cfg.defaultKind : kinds[0],
     cardPreset: cardPresets.includes(cfg.defaultCardPreset) ? cfg.defaultCardPreset : cardPresets[0],
-    worksheetPreset: wsPresets.includes(cfg.defaultWorksheetPreset) ? cfg.defaultWorksheetPreset : wsPresets[0],
+    worksheetPreset: swWorksheetPreset(),
     sheets: 1,
     includeKey: true,
   };
@@ -2557,10 +2563,7 @@ function swRenderPrintOptions() {
   measureOverflow();
 }
 
-function showPrint(fromStart = false) {
-  if (!swCanPrint()) return showStart();
-  swEnsurePrintUi();
-  $('printBackButton').hidden = !fromStart;
+function showPrint() {
   swRenderPrintOptions();
   swPhase('print');
   showScreen('printSheet');
@@ -2584,6 +2587,28 @@ async function swDownloadPrintPdf() {
   } finally {
     btn.disabled = false;
   }
+}
+
+// ---------- Requests (verzoeken): what Schoolwijs asks the app to make ----------
+// Nobody sees the app then. So it draws nothing, and waits for no click and no requestAnimationFrame: a hidden frame gets none.
+
+/** Each learner (leerling) with their scores for each item (opgave), or [null] when the whole class gets the same. */
+async function swLearners() {
+  if (!ctx.classmates) return [null];
+  if (!ctx.classmates.length) throw new Error('Er is geen leerling om iets voor af te drukken');
+  const scores = await sw.evidence.ofClass();
+  return ctx.classmates.map((learner) => ({ ...learner, scores: scores[learner.id] ?? {} }));
+}
+async function swPrintRequest({ kind, perPage, pages, copies }) {
+  if (!swCanPrint()) throw new Error('EXERCISE.print of vendor/pdf-lib.min.js ontbreekt');
+  const presets = { cards: Object.keys(SW_CARD_PRESETS).find((id) => SW_CARD_PRESETS[id].cols * SW_CARD_PRESETS[id].rows === perPage), worksheet: swWorksheetPreset() };
+  if (!presets[kind]) throw new Error(`Dit kan niet op papier: ${JSON.stringify(ctx.request)}`);
+  await swGivePdf(await swMakePdf({ kind, preset: presets[kind], pages, copies, learners: await swLearners() }), kind);
+}
+const swRequestHandler = { print: swPrintRequest }[ctx.request?.type];
+/** Without exit(), the teacher (leerkracht) waits for an answer that never comes. */
+async function swAnswerRequest() {
+  try { await swRequestHandler(ctx.request); } catch (e) { swReportError(e); sw.exit(); }
 }
 
 // One group of choices on the start screen. With multiple, all parts are often on: the first tap then chooses only that part, because a
@@ -2844,7 +2869,7 @@ function swIsText(what, x) {
 // The app cannot assess the answer: Schoolwijs gets the error, and the learner goes on. The question does not count, so another one
 // comes in its place. At the second chance the first mistake already counts, so then the question keeps its place.
 function swAssessFailed(item, error) {
-  if (window.reportError) window.reportError(error); else registerError(error?.message ?? error);
+  swReportError(error);
   if (!state.explore) { if (state.hintFor === item.id) sw.progress(state.step, questionCount()); else state.shown--; }
   state.hintFor = null;
   $('panel').querySelectorAll('button, input').forEach((x) => { x.disabled = true; });
@@ -3222,10 +3247,11 @@ if (SW_HEADER.title === false) $('eyebrow').hidden = true;
 swSetLayout();
 $('startButton').addEventListener('click', startSeries);
 document.title = EXERCISE.title;
-await Promise.all([swWaitForVoices(), swWaitForFonts()]);
+if (!swRequestHandler) await Promise.all([swWaitForVoices(), swWaitForFonts()]);
 
-if (SHOT === 'start') showStart();
-else if (SHOT === 'print' || ctx.request?.type === 'print') showPrint(false);
+if (swRequestHandler) { /* nobody sees the app */ }
+else if (SHOT === 'start') showStart();
+else if (SHOT === 'print') { showStart(); $('printButton')?.click(); }
 else if (SHOT === 'voorbeeld' || SHOT === 'vraag') await startSeries();
 else if (SHOT === 'juist') {
   // correct at the first attempt: the short confirmation (in the test modes the engine does not continue by itself), or with read the feedback
@@ -3253,6 +3279,7 @@ if (SHOT) window.__swSpoken = swSpokenList();
 if (!swOffered) swOfferExplore(EXERCISE.skills[0], 1, 'vraag');
 html.dataset.swShotReady = '1';
 sw.ready();
+if (swRequestHandler) swAnswerRequest();
 </script>
 </body>
 </html>
