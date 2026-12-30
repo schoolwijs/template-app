@@ -27,7 +27,7 @@ Wil je eerst een afgewerkte app zien? Kijk dan naar de Tafeltrainer in [`app-rek
 | Map of bestand | Inhoud |
 | - | - |
 | `app/` | De app. Deze map pak je in als zip voor Schoolwijs. |
-| `libraries/` | three.js en interact.js. Kopieer naar `app/vendor/` wat je app nodig heeft, en zet de licentie in `app/vendor/LICENTIES.txt`. |
+| `libraries/` | three.js, interact.js en pdf-lib. Kopieer naar `app/vendor/` wat je app nodig heeft, en zet de licentie in `app/vendor/LICENTIES.txt`. |
 | `tools/` | De controles en de upgrade van de motor, met hun tests in `tools/tests/` |
 | `docs/glossary.md` | De Nederlandse woorden met hun namen in de code, ook die van het platform |
 | `.github/workflows/schoolwijs.yml` | Controleert de app bij elke push, en maakt een release bij elke push naar main |
@@ -78,6 +78,7 @@ Begin een eigen naam in deel 3 niet met `sw`. Gebruik ook geen `$`, `html`, `ui`
 | `correctAnswer(item)`, `wrongAnswer(item)` | Voor de automatische test. Het foute antwoord is de fout die leerlingen het vaakst maken. |
 | `milestones` | `[{ id, check(stats) }]`, 2 tot 5. Elke leerling kan de eerste halen. |
 | `endText(stats)`, `chooseSkill(…)` | Niet verplicht: tekst op de resultaatkaart (zie [Het einde van een reeks](#het-einde-van-een-reeks)), en een eigen keuze van de volgende vaardigheid. Zeg in `endText` wat de leerling nu kan oefenen, en niet de score. `stats.answered` is het aantal antwoorden, dus 0 als de leerkracht elk antwoord toonde. |
+| `print`, `marking({ … })` | Niet verplicht: vragen op papier, en een blad dat de app nakijkt (zie [Op papier](#op-papier)) |
 | `variants` | Niet verplicht: per `id` van een variant in `schoolwijs.json` de velden van `EXERCISE` die de variant vervangt (zie [Varianten](#varianten)) |
 
 ### Het startscherm
@@ -402,6 +403,69 @@ Een leerkracht die de app probeert, krijgt in de balk van Schoolwijs de knop **V
 Tijdens het verkennen stuurt de motor niets naar Schoolwijs (geen antwoorden, voortgang, mijlpalen of einde), blijft het leerlingmodel hetzelfde en gaat hij niet zelf verder. Schoolwijs negeert na de eerste keuze ook zelf het leerbewijs. Volgende toont een nieuwe vraag van dezelfde vaardigheid. `swExplore(null)` zet de leerling terug waar hij was. Zonder Schoolwijs test je het met `?verken=1`, dat de functie op `window.__swExplore` zet. `data-sw-matrix` op `<html>` zegt wat er te kiezen valt: de vaardigheden met hun naam, het aantal niveaus, de niveaus met een voorbeeld, de lay-outs en de schermen.
 
 Een extra dimensie voor alle apps, bijvoorbeeld een context, komt in de motor (`swOfferExplore` en `swExplore`): Schoolwijs toont elke dimensie die een app aanbiedt, tot zes. Pas de motor niet aan in één app.
+
+### Op papier
+
+Een klas kan je vragen ook op papier maken. De motor maakt twee soorten PDF's: drilkaartjes, met het antwoord op de achterkant, en een invulblad met de oplossingen erbij. Je app geeft enkel de vragen.
+
+1. Kopieer `libraries/pdf-lib.min.js` naar `app/vendor/`, en laad het bovenaan `index.html`, zoals in de demo. Zet de licentie in `app/vendor/LICENTIES.txt`.
+2. Geef `EXERCISE.print`, met minstens `makeItems`. In de demo staat het onderaan `EXERCISE`.
+3. Zet `"requests": ["print"]` in `schoolwijs.json`. Schoolwijs toont dan de knop "Op papier" op de pagina van de app.
+4. Telt een instelling niet op papier? Zet er dan `"onPaper": false` bij. Schoolwijs vraagt ze dan niet, en de app krijgt de standaardwaarde. In de demo is dat zo bij het aantal vragen en bij voorlezen.
+
+| Veld van `print` | Wat |
+| - | - |
+| `makeItems(settings, { count, kind, preset, rnd, scores })` | Geeft precies `count` vragen: `[{ front, back }]`. `front` is de vraag en `back` het antwoord, als korte tekst. `kind` is `'cards'` of `'worksheet'`, en `preset` de schikking op het blad, zoals `'5x9'`. Gebruik `rnd()`, nooit `Math.random()`. Over `scores` lees je hieronder. |
+| `describe(settings)` | Niet verplicht: de keuzes in woorden, zoals "Tafel van 3". Die tekst staat bovenaan het blad. |
+| `pdfTitle` | Niet verplicht: de titel op het blad. Standaard is dat `EXERCISE.title`. |
+| `filename(settings, kind)` | Niet verplicht: de naam van het bestand |
+| `worksheetPresets`, `defaultWorksheetPreset` | Niet verplicht: `'2x15'` (30 vragen op een invulblad) of `'3x15'` (45). Kies `'2x15'` bij lange vragen, zoals in de demo. |
+| `title`, `buttonLabel`, `kinds`, `defaultKind`, `cardPresets`, `defaultCardPreset`, `maxSheets` | Niet verplicht, en enkel voor het afdrukscherm van de app zelf |
+
+**Schoolwijs vraagt de PDF.** Een leerkracht of een gast kiest in Schoolwijs wat er op papier komt. Schoolwijs start je app dan met het verzoek `print`, zonder ze te tonen. De motor maakt meteen de PDF, en je hebt daar geen code voor nodig. Lukt het niet, dan meldt de motor de fout en sluit hij de app. Schoolwijs zegt dan dat het niet lukte.
+
+**Elke leerling apart.** Zet je ook `"results"` in `uses`, dan kan een leerkracht voor elke leerling andere kaartjes vragen. De motor roept `makeItems` dan op voor elke leerling, en zet de naam op elk blad. `scores` heeft per `id` van een vraag de laatste vijf scores van die leerling, de oudste eerst: `{ 'v2-46-42': [0, 1] }`. Kies daarmee wat de leerling nog moeilijk vindt. In de demo is elke tweede vraag er een die de vorige keer fout was. Krijgt iedereen hetzelfde, dan is er geen `scores`.
+
+**De knop in de app.** Een leerling, en wie de app zonder Schoolwijs opent, ziet op het startscherm een knop met `buttonLabel`. Die opent het afdrukscherm van de app. Bij een gast en bij een leerkracht die de app probeert, staat die knop er niet: daar is er de knop van Schoolwijs. Met `?scherm=print` open je het afdrukscherm meteen.
+
+#### Een blad dat de app nakijkt
+
+Je app kan ook voor elke leerling een blad maken, en het nakijken op een foto. Schoolwijs zoekt het blad op de foto, en leest van wie en van welke taak het is. Je app zegt enkel wat er juist en fout is. De demo toont de twee functies die je daarvoor schrijft: de leerling kleurt er een vakje bij elke vraag.
+
+> `check.mjs` van Schoolwijs kent het verzoek `marking` nog niet. Daarom staat het nog niet in `requests` van de demo.
+
+`print.sheet({ … })` tekent één blad op een lege A4-pagina. Ze geeft een tekst van hoogstens 170 keer `0` of `1`, waarmee `marking` de vragen terugvindt. De motor zet die in de code op het blad.
+
+| Argument | Wat |
+| - | - |
+| `page`, `PDFLib` | De pagina en de bibliotheek van pdf-lib. pdf-lib rekent in punten van onderaan: `x * 72 / 25.4` en `(297 - y) * 72 / 25.4` voor een plaats in mm van linksboven. |
+| `fonts` | `{ regular, bold }`, het lettertype Helvetica |
+| `learner` | `{ id, alias, scores, … }`: de leerling uit `classmates`, met de scores zoals bij `makeItems` |
+| `className`, `settings`, `rnd` | De naam van de klas, de instellingen van de taak, en het toeval van dit blad |
+| `drawName({ x, y, width, size?, font?, color? })` | Zet de naam van de leerling op het blad. Past die niet in `width`, dan wordt hij kleiner. Een naam met letters die Helvetica niet heeft, zoals de Ł, komt er als afbeelding. Wacht erop met `await`. |
+| `drawBrand({ x, y, height })` | Zet het logo van Schoolwijs op het blad |
+| `pdfText(text)` | Laat uit een tekst de tekens weg die Helvetica niet heeft. Zonder die functie mislukt de PDF bij zo'n teken. |
+
+Houd deze plaatsen wit, want daar komt de code van Schoolwijs:
+
+- 10 mm rond de hoeken (14, 14), (196, 14), (196, 283) en (14, 283), in mm van linksboven;
+- de strook van y = 262 tot y = 281, tussen de twee onderste hoeken.
+
+`marking({ image, pixelAt, data, settings, classmates })` leest één blad. Ze geeft `{ learner, answers }`, of `null` als de app dit blad niet kan nakijken. Ze mag `async` zijn, en heeft 20 seconden.
+
+| Argument | Wat |
+| - | - |
+| `image` | De foto, als `ImageData` |
+| `pixelAt(x, y)` | De plaats `[px, py]` op de foto van een punt op het blad, in mm van linksboven. Rond ze af voor je een pixel leest. |
+| `data` | De 170 tekens uit de code: wat `print.sheet` gaf, met nullen erachter |
+| `settings`, `classmates` | De instellingen van de taak, en de leerlingen die ze kregen |
+
+- `learner` is de `id` van de leerling, of `null` als de app niet weet van wie het blad is.
+- `answers` heeft hoogstens 100 antwoorden: `{ item, skills, prompt, expected, verdict, response?, errorType?, area }`. `prompt` is de vraag, in hoogstens 40 tekens. `verdict` is `'right'`, `'wrong'`, `'empty'` of `'unsure'`. `response` en `errorType` zijn er enkel bij `'wrong'`.
+- `area` is `{ x, y, w, h }` in mm. Schoolwijs toont dat stuk van de foto aan de leerkracht. Bij `'unsure'` beslist de leerkracht.
+- Zet in `data` alles wat de vragen vastlegt, zoals een startgetal. Reken niet op `scores`: die veranderen tussen het afdrukken en het nakijken.
+- Zet er ook iets in waaraan je een blad van een vorige versie van je app herkent. De demo bewaart een controlegetal van de vragen, en geeft `null` als het niet klopt.
+- Mislukt één blad, dan meldt de motor de fout en gaat hij verder met het volgende.
 
 ## Controleren
 
