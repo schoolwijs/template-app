@@ -62,3 +62,75 @@ describe('the request print in a frame that nobody sees', { skip }, () => {
     });
   }
 });
+
+const sheetRequest = { type: 'print', kind: 'sheet' };
+const nobody = (sheet) => ({ sheet, learner: null, answers: [] });
+
+describe('the request print for sheets (bladen) that the app marks', { skip }, () => {
+  test('gives one PDF with a sheet and a code of its own for each learner (leerling)', async () => {
+    const { calls, pdfs, codes } = await ask(sheetRequest, { changes: { classmates, class: { name: '4A' } } });
+    assert.deepEqual(calls, ['ready', 'print.code', 'print.code', 'print.pdf']);
+    assert.equal(pdfs[0].filename, 'sjabloon-demo-tot-1000-bladen.pdf');
+    assert.equal(await pagesOf(pdfs[0]), 2);
+    assert.notEqual(codes[0], codes[1]);
+  });
+
+  for (const [name, options, message] of [
+    ['the app has no sheet', { changes: { classmates }, edit: first('delete EXERCISE.print.sheet;') }, 'Dit kan niet op papier: {"type":"print","kind":"sheet"}'],
+    ['there is no class', {}, 'Dit kan niet op papier: {"type":"print","kind":"sheet"}'],
+    ['the app fails while it draws', { changes: { classmates }, edit: first("EXERCISE.print.sheet = () => { throw new Error('geen plaats'); };") }, 'geen plaats'],
+    ['Schoolwijs refuses the data of the code', { changes: { classmates }, edit: first("EXERCISE.print.sheet = () => 'x';") }, 'INVALID'],
+  ]) {
+    test(`tells the error and closes the app when ${name}`, async () => {
+      assert.deepEqual((await ask(sheetRequest, options)).calls, ['ready', `error: Uncaught Error: ${message}`, 'exit']);
+    });
+  }
+});
+
+/** A picture of an empty page with 3 pixels for each mm. `colored` has [row, choice] of each box (vakje) of the demo that is colored in. */
+function picture(colored) {
+  const width = 630, height = 891, pixels = Buffer.alloc(width * height * 4, 255);
+  for (const [row, choice] of colored) {
+    const left = (96 + choice * 30) * 3, top = Math.round((64 + row * 15.5) * 3);
+    for (let y = top; y < top + 18; y++) for (let x = left; x < left + 18; x++) pixels.fill(80, (y * width + x) * 4, (y * width + x) * 4 + 3);
+  }
+  return { width, height, pixels: pixels.toString('base64') };
+}
+
+describe('the request marking (nakijken)', { skip }, () => {
+  const changes = { classmates, settings: { skills: ['ordenen'] } };
+
+  test('reads a sheet that the demo made: whose it is, and what is right, wrong, empty or unsure', async () => {
+    const { codes: [data] } = await ask(sheetRequest, { changes }), map = [3, 0, 0, 0, 3, 0, 0, 0];
+    const image = picture([...Array.from({ length: 10 }, (_, row) => [row, 0]), [11, 0], [11, 2]]);
+    const otherQuestions = data.slice(0, -1) + (data.endsWith('1') ? '0' : '1');
+    const { calls, replies } = await ask({ type: 'marking' }, { changes, sheets: [{ id: 's1', data: data.padEnd(170, '0'), map, image }, { id: 's2', data: otherQuestions, map, image }] });
+    assert.deepEqual(calls, ['ready', 'reply', 'reply', 'done']);
+    const { sheet, learner, answers } = replies[0];
+    assert.deepEqual([sheet, learner, answers.length], ['s1', 'a', 12]);
+    for (const { prompt, expected, verdict, response } of answers.slice(0, 10)) {
+      const chosen = /\d+/.exec(prompt)[0];
+      assert.deepEqual([verdict, response], chosen === expected ? ['right', undefined] : ['wrong', chosen]);
+    }
+    assert.deepEqual(answers.slice(10).map((a) => a.verdict), ['empty', 'unsure']);
+    assert.deepEqual(answers[0].area, { x: 26, y: 61, w: 160, h: 12 });
+    assert.deepEqual(replies[1], nobody('s2'), 'the questions of another version');
+  });
+
+  test('gives the app the picture, the data, the settings, the class, and the pixel of a place on the page', async () => {
+    const edit = first(`EXERCISE.marking = ({ image, pixelAt, ...rest }) => ({ learner: 'b', answers: [{ got: [image.width, pixelAt(10, 20), rest] }] });`);
+    const { replies } = await ask({ type: 'marking' }, { changes, edit, sheets: [{ id: 's1', data: '101', map: [2, 0, 5, 0, 3, 7, 0.1, 0] }] });
+    assert.deepEqual(replies, [{ sheet: 's1', learner: 'b', answers: [{ got: [1, [12.5, 33.5], { data: '101', settings: { skills: ['ordenen'], aantal: 10 }, classmates }] }] }]);
+  });
+
+  test('goes on with the next sheet when one fails, or when Schoolwijs refuses the reply', async () => {
+    const edit = first(`EXERCISE.marking = async ({ data }) => { if (data === 'broken') throw new Error('onleesbaar'); return { learner: 'a', answers: [{ prompt: data }] }; };`);
+    const { calls, replies } = await ask({ type: 'marking' }, { changes, edit, sheets: [{ id: 's1', data: 'broken' }, { id: 's2', data: 'x'.repeat(41) }, { id: 's3', data: 'good' }] });
+    assert.deepEqual(calls, ['ready', 'error: Uncaught Error: onleesbaar', 'reply', 'refused', 'error: Uncaught Error: prompt is te lang', 'reply', 'reply', 'done']);
+    assert.deepEqual(replies, [nobody('s1'), nobody('s2'), { sheet: 's3', learner: 'a', answers: [{ prompt: 'good' }] }]);
+  });
+
+  test('tells the error and closes the app when the app cannot mark', async () => {
+    assert.deepEqual((await ask({ type: 'marking' }, { changes, edit: first('delete EXERCISE.marking;') })).calls, ['ready', 'error: Uncaught Error: EXERCISE.marking ontbreekt', 'exit']);
+  });
+});

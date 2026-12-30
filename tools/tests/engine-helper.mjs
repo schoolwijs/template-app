@@ -113,37 +113,63 @@ async function inChrome({ query = '', size = [1366, 550], page = 'app/index.html
 }
 
 // Runs in the frame of the app: a fake Schoolwijs that tells the page around it what the app does.
-const askingSchoolwijs = (ctx, scores) => `<script>{
+const askingSchoolwijs = (ctx, scores, sheets) => `<script>{
   const tell = (call, data) => parent.postMessage({ call, data }, '*');
   addEventListener('error', (e) => tell('error', e.message));
-  window.Schoolwijs = { connect: async () => ({ context: ${JSON.stringify(ctx)}, ready: () => tell('ready'), exit: () => tell('exit'), progress() {}, on: () => () => {},
+  // The sheets (bladen) to mark: the next one comes after the reply, as Schoolwijs does it.
+  const sheets = ${JSON.stringify(sheets)};
+  let read = null;
+  const next = async () => {
+    const sheet = sheets.shift();
+    if (!sheet) return tell('done');
+    const { width, height, pixels } = sheet.image ?? { width: 1, height: 1, pixels: 'AAAAAA==' };
+    const image = new ImageData(Uint8ClampedArray.from(atob(pixels), (c) => c.charCodeAt(0)), width, height);
+    read({ data: '', map: [1, 0, 0, 0, 1, 0, 0, 0], ...sheet, image });
+  };
+  window.Schoolwijs = { connect: async () => ({ context: ${JSON.stringify(ctx)}, ready: () => tell('ready'), exit: () => tell('exit'), progress() {},
+    on: (event, listener) => { if (event === 'sheet') { read = listener; setTimeout(next); } return () => {}; },
+    reply: async (reply) => {
+      if (reply.answers.some((a) => a.prompt?.length > 40)) { tell('refused'); throw new Error('prompt is te lang'); }
+      tell('reply', reply); setTimeout(next);
+    },
     storage: { get: async () => null, set: async () => {}, remove: async () => {}, keys: async () => [] },
     evidence: { ofClass: async () => { const scores = ${JSON.stringify(scores)}; if (!scores) throw new Error('Geen resultaten'); return scores; } },
-    print: { pdf: async ({ bytes, filename }) => tell('print.pdf', { bytes, filename }) } }) };
+    print: {
+      pdf: async ({ bytes, filename }) => tell('print.pdf', { bytes, filename }),
+      code: async (data) => { // the four corners, and a cell for each 1
+        if (!/^[01]{1,170}$/.test(data)) throw new Error('INVALID');
+        tell('print.code', data);
+        return [[14, 14], [196, 14], [196, 283], [14, 283]].map(([x, y]) => ({ x: x - 3.5, y: y - 3.5, w: 7, h: 7 }))
+          .concat([...data].flatMap((bit, i) => (bit === '1' ? [{ x: 23.4 + (i % 51) * 3.2, y: 266.7 + Math.floor(i / 51) * 3.2, w: 3.2, h: 3.2 }] : [])));
+      },
+    } }) };
 }</script>`;
 
-// The page around the app hides it, as Schoolwijs does: no size, another origin. An answer or exit() is the end, and nothing may come after it.
+// The page around the app hides it, as Schoolwijs does: no size, another origin. A PDF, exit() or the reply to the last sheet is the end, and nothing may come after it.
 const HOST = `<!DOCTYPE html><div hidden><iframe sandbox="allow-scripts" src="app/index.html"></iframe></div><script>
-  const calls = [], pdfs = [], start = performance.now();
+  const calls = [], pdfs = [], codes = [], replies = [], start = performance.now();
   const text = (bytes) => { let s = ''; for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode(...bytes.subarray(i, i + 8192)); return btoa(s); };
   addEventListener('message', ({ data: { call, data } }) => {
     calls.push(call === 'error' ? 'error: ' + data : call);
     if (call === 'print.pdf') pdfs.push({ filename: data.filename, bytes: text(data.bytes) });
-    if (call !== 'print.pdf' && call !== 'exit') return;
+    if (call === 'print.code') codes.push(data);
+    if (call === 'reply') replies.push(data);
+    if (!['print.pdf', 'exit', 'done'].includes(call)) return;
     const ms = performance.now() - start;
-    setTimeout(() => { const out = document.createElement('pre'); out.id = 'test-result'; out.textContent = JSON.stringify({ calls, pdfs, ms }); document.body.append(out); }, 300);
+    setTimeout(() => { const out = document.createElement('pre'); out.id = 'test-result'; out.textContent = JSON.stringify({ calls, pdfs, codes, replies, ms }); document.body.append(out); }, 300);
   });
 </script>`;
 
 /**
- * Gives the app a request (verzoek) of Schoolwijs in a hidden frame. Returns its calls in order, and its PDFs with `bytes`. `scores` is what
- * evidence.ofClass gives, or null when that fails.
+ * Gives the app a request (verzoek) of Schoolwijs in a hidden frame. Returns its calls in order, its PDFs with `bytes`, the data of its codes
+ * and its replies. `scores` is what evidence.ofClass gives, or null when that fails. `sheets` is [{ id, data?, map?, image?: { width, height,
+ * pixels (base64) } }].
  */
-export async function ask(request, { changes = {}, scores = {}, edit = (t) => t } = {}) {
+export async function ask(request, { changes = {}, scores = {}, sheets = [], edit = (t) => t } = {}) {
   const ctx = context({ mode: 'teacher', learner: null, assignment: null, classmates: null, ...changes, request });
   const result = await inChrome({ page: 'host.html', served: true }, (app, dir) => {
     writeFileSync(join(dir, 'host.html'), HOST);
-    return edit(app).replace(SDK, () => askingSchoolwijs(ctx, scores));
+    return edit(app).replace(SDK, () => askingSchoolwijs(ctx, scores, sheets));
   });
   return { ...result, pdfs: result.pdfs.map((pdf) => ({ ...pdf, bytes: Buffer.from(pdf.bytes, 'base64') })) };
 }
