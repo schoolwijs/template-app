@@ -19,6 +19,9 @@
   "uses": [
     "storage"
   ],
+  "requests": [
+    "print"
+  ],
   "errorTypes": {
     "kleinste-gekozen": "Kleinste in plaats van grootste gekozen",
     "volgorde-omgekeerd": "Van groot naar klein geordend",
@@ -90,7 +93,8 @@
           "label": "Aantal vragen",
           "min": 5,
           "max": 20,
-          "default": 10
+          "default": 10,
+          "onPaper": false
         },
         "startNiveau": {
           "type": "integer",
@@ -102,7 +106,8 @@
         "voorlezen": {
           "type": "boolean",
           "label": "Vragen voorlezen",
-          "default": false
+          "default": false,
+          "onPaper": false
         }
       }
     },
@@ -181,7 +186,8 @@
           "label": "Aantal vragen",
           "min": 5,
           "max": 20,
-          "default": 10
+          "default": 10,
+          "onPaper": false
         },
         "startNiveau": {
           "type": "integer",
@@ -193,7 +199,8 @@
         "voorlezen": {
           "type": "boolean",
           "label": "Vragen voorlezen",
-          "default": false
+          "default": false,
+          "onPaper": false
         }
       }
     }
