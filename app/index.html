@@ -2472,7 +2472,8 @@ const swWorksheetPreset = () => { const ids = swWorksheetPresets(), own = EXERCI
 let swPrintState = null;
 
 function swEnsurePrintUi() {
-  if (!swCanPrint()) return;
+  // A guest (gast) and a teacher (leerkracht) who tries the app have the button "Op papier" of Schoolwijs beside the app.
+  if (!swCanPrint() || ['guest', 'preview'].includes(ctx.mode)) return;
   const actions = document.querySelector('#start .actions');
   if (actions && !$('printButton')) {
     const btn = document.createElement('button');
