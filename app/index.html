@@ -2172,10 +2172,44 @@ function swFitTextSize(font, text, maxWidth, startSize, minSize = 7.5) {
   return Math.max(minSize, size);
 }
 
-async function swBuildCardsPdf(PDFLib, { title, subtitle = '', presetId = '5x9', items = [], accent = '#28543e' }) {
+// A hidden frame gets one tick of a timer per second, so pdf-lib must not wait for a timer while it writes the file.
+const SW_PDF_AT_ONCE = { objectsPerTick: Infinity };
+
+const SW_NAME_PIXELS = 80; // the letters of a name in a picture
+/** The name as a PNG image, in this color. */
+function swPictureOfName(name, { red, green, blue }) {
+  const canvas = document.createElement('canvas'), pen = canvas.getContext('2d'), font = `700 ${SW_NAME_PIXELS}px Helvetica, Arial, sans-serif`;
+  pen.font = font;
+  canvas.width = Math.ceil(pen.measureText(name).width);
+  canvas.height = SW_NAME_PIXELS * 1.5;
+  pen.font = font; // a new size takes the font away
+  pen.fillStyle = `rgb(${[red, green, blue].map((v) => Math.round(v * 255)).join(', ')})`;
+  pen.fillText(name, 0, SW_NAME_PIXELS);
+  return canvas.toDataURL('image/png');
+}
+/**
+ * A name on the page, smaller when it does not fit in the width. Never leave a letter out of a name: one that the font of the PDF does
+ * not have makes the name a picture.
+ */
+async function swDrawName(page, name, { x, y, width, size, font, color }) {
+  const text = name.normalize('NFC');
+  if (swPdfText(text) === text) {
+    page.drawText(text, { x, y, size: Math.min(size, (size * width) / font.widthOfTextAtSize(text, size)), font, color });
+    return;
+  }
+  const image = await page.doc.embedPng(swPictureOfName(text, color)), scale = Math.min(size / SW_NAME_PIXELS, width / image.width);
+  page.drawImage(image, { x, y: y - (image.height - SW_NAME_PIXELS) * scale, width: image.width * scale, height: image.height * scale });
+}
+
+/** The pages of all sets (pakjes). A set starts on a new page. `number` and `count` are those of the page in its set. */
+const swPagesOf = (sets, perPage) => sets.flatMap(({ name, items }) => {
+  const count = Math.max(1, Math.ceil(items.length / perPage));
+  return Array.from({ length: count }, (_, i) => ({ name, number: i + 1, count, slice: items.slice(i * perPage, (i + 1) * perPage) }));
+});
+
+/** `sets` is [{ name?, items }]: one for the class, or one with a name for each learner (leerling). */
+async function swBuildCardsPdf(PDFLib, { title, subtitle = '', presetId = '5x9', items = [], sets = [{ items }], accent = '#28543e' }) {
   const p = SW_CARD_PRESETS[presetId] ?? SW_CARD_PRESETS['5x9'];
-  const perSheet = p.cols * p.rows;
-  const sheetCount = Math.max(1, Math.ceil(items.length / perSheet));
   const { PDFDocument, StandardFonts, rgb } = PDFLib;
   const doc = await PDFDocument.create();
   const fontBold = await doc.embedFont(StandardFonts.HelveticaBold);
@@ -2213,20 +2247,21 @@ async function swBuildCardsPdf(PDFLib, { title, subtitle = '', presetId = '5x9',
   const safeTitle = swPdfText(title || 'Drilkaartjes');
   const safeSub = swPdfText(subtitle);
 
-  for (let s = 0; s < sheetCount; s++) {
-    const slice = items.slice(s * perSheet, (s + 1) * perSheet);
+  for (const { name, number, count, slice } of swPagesOf(sets, p.cols * p.rows)) {
 
     // Front page
     const front = doc.addPage([pageW, pageH]);
     const barH = 10 * SW_MM;
     const barY = (SW_A4_H_MM - 12 - 10) * SW_MM;
     front.drawRectangle({ x: gx, y: barY, width: gw, height: barH, color: accentColor });
-    const titleSize = swFitTextSize(fontBold, safeTitle, gw * 0.48, 12, 9);
-    front.drawText(safeTitle, { x: gx + 3.5 * SW_MM, y: barY + (barH - titleSize * 0.72) / 2, size: titleSize, font: fontBold, color: white });
-    if (safeSub) {
-      const subSize = swFitTextSize(fontReg, safeSub, gw * 0.46, 9.5, 7);
-      const subW = fontReg.widthOfTextAtSize(safeSub, subSize);
-      front.drawText(safeSub, { x: gx + gw - 3.5 * SW_MM - subW, y: barY + (barH - subSize * 0.72) / 2, size: subSize, font: fontReg, color: white });
+    const titleSize = swFitTextSize(fontBold, safeTitle, gw * 0.48, 12, 9), left = { x: gx + 3.5 * SW_MM, y: barY + (barH - titleSize * 0.72) / 2, size: titleSize, font: fontBold, color: white };
+    if (name) await swDrawName(front, name, { ...left, size: 12, width: gw * 0.48 });
+    else front.drawText(safeTitle, left);
+    const right = name ? [safeTitle, safeSub].filter(Boolean).join('  ·  ') : safeSub; // the name takes the place of the title
+    if (right) {
+      const subSize = swFitTextSize(fontReg, right, gw * 0.46, 9.5, 7);
+      const subW = fontReg.widthOfTextAtSize(right, subSize);
+      front.drawText(right, { x: gx + gw - 3.5 * SW_MM - subW, y: barY + (barH - subSize * 0.72) / 2, size: subSize, font: fontReg, color: white });
     }
     drawGrid(front);
 
@@ -2246,14 +2281,15 @@ async function swBuildCardsPdf(PDFLib, { title, subtitle = '', presetId = '5x9',
     }
 
     swDrawSchoolwijsBrand(front, PDFLib, { x: gx, y: 6.2 * SW_MM, height: 5.4 * SW_MM });
-    const footRight = swPdfText(`Blad ${s + 1}/${sheetCount}  ·  Dubbelzijdig afdrukken: omslaan langs lange zijde`);
+    const footRight = swPdfText(`Blad ${number}/${count}  ·  Dubbelzijdig afdrukken: omslaan langs lange zijde`);
     const frW = fontReg.widthOfTextAtSize(footRight, 7.5);
     front.drawText(footRight, { x: gx + gw - frW, y: 7.9 * SW_MM, size: 7.5, font: fontReg, color: mutedColor });
 
     // Back page (horizontally mirrored for exact long-edge duplex alignment)
     const back = doc.addPage([pageW, pageH]);
-    const backNote = swPdfText(`Achterkant  ·  Blad ${s + 1}/${sheetCount}`);
-    back.drawText(backNote, { x: gx, y: (SW_A4_H_MM - 18) * SW_MM, size: 8, font: fontReg, color: mutedColor });
+    const backNote = swPdfText(`Achterkant  ·  Blad ${number}/${count}`), backY = (SW_A4_H_MM - 18) * SW_MM;
+    back.drawText(backNote, { x: name ? gx + gw - fontReg.widthOfTextAtSize(backNote, 8) : gx, y: backY, size: 8, font: fontReg, color: mutedColor });
+    if (name) await swDrawName(back, name, { x: gx, y: backY, width: gw * 0.6, size: 12, font: fontBold, color: inkColor });
     drawGrid(back);
 
     for (let i = 0; i < slice.length; i++) {
@@ -2272,15 +2308,16 @@ async function swBuildCardsPdf(PDFLib, { title, subtitle = '', presetId = '5x9',
     }
 
     swDrawSchoolwijsBrand(back, PDFLib, { x: gx, y: 6.2 * SW_MM, height: 5.4 * SW_MM });
-    const backFootRight = swPdfText(`${safeTitle}  ·  Achterkant ${s + 1}/${sheetCount}`);
+    const backFootRight = swPdfText(`${safeTitle}  ·  Achterkant ${number}/${count}`);
     const bfrW = fontReg.widthOfTextAtSize(backFootRight, 7.5);
     back.drawText(backFootRight, { x: gx + gw - bfrW, y: 7.9 * SW_MM, size: 7.5, font: fontReg, color: mutedColor });
   }
 
-  return doc.save();
+  return doc.save(SW_PDF_AT_ONCE);
 }
 
-async function swBuildWorksheetPdf(PDFLib, { title, subtitle = '', presetId = '2x15', items = [], includeKey = true, accent = '#28543e' }) {
+/** `sets` as for the cards. The file has all pages, `copies` times, and then the answers (verbetersleutel) of each page once. */
+async function swBuildWorksheetPdf(PDFLib, { title, subtitle = '', presetId = '2x15', items = [], sets = [{ items }], copies = 1, includeKey = true, accent = '#28543e' }) {
   const p = SW_WORKSHEET_PRESETS[presetId] ?? SW_WORKSHEET_PRESETS['2x15'];
   const { PDFDocument, StandardFonts, rgb } = PDFLib;
   const doc = await PDFDocument.create();
@@ -2302,15 +2339,15 @@ async function swBuildWorksheetPdf(PDFLib, { title, subtitle = '', presetId = '2
 
   const safeTitle = swPdfText(title || 'Invulblad');
   const safeSub = swPdfText(subtitle);
-  const perPage = p.cols * p.rows;
-  const slice = items.slice(0, perPage);
+  const pages = swPagesOf(sets, p.cols * p.rows);
 
-  const drawPage = (isKey) => {
+  const drawPage = async ({ name, number, count, slice }, isKey) => {
     const page = doc.addPage([pageW, pageH]);
+    const what = `${isKey ? 'Verbetersleutel' : 'Invulblad'}${count > 1 ? ` ${number}` : ''}`;
     const barH = 11 * SW_MM;
     const barY = (SW_A4_H_MM - 13 - 11) * SW_MM;
     page.drawRectangle({ x: gx, y: barY, width: gw, height: barH, color: accentColor });
-    const heading = swPdfText(isKey ? `${safeTitle} — Verbetersleutel` : `${safeTitle} — Invulblad`);
+    const heading = swPdfText(`${safeTitle} — ${what}`);
     const headSize = swFitTextSize(fontBold, heading, gw * 0.58, 12.5, 9);
     page.drawText(heading, { x: gx + 3.5 * SW_MM, y: barY + (barH - headSize * 0.72) / 2, size: headSize, font: fontBold, color: white });
     if (safeSub) {
@@ -2319,15 +2356,15 @@ async function swBuildWorksheetPdf(PDFLib, { title, subtitle = '', presetId = '2
       page.drawText(safeSub, { x: gx + gw - 3.5 * SW_MM - subW, y: barY + (barH - subSize * 0.72) / 2, size: subSize, font: fontReg, color: white });
     }
 
+    const metaY = (SW_A4_H_MM - 33) * SW_MM;
+    const nameAt = { x: gx + 14 * SW_MM, y: metaY, width: 98 * SW_MM, size: 13, font: fontBold, color: inkColor };
+    if (name || !isKey) page.drawText('Naam:', { x: gx, y: metaY, size: 10.5, font: fontBold, color: inkColor });
+    else page.drawText('Antwoorden ter controle (zelfde volgorde als het invulblad).', { x: gx, y: metaY, size: 9.5, font: fontReg, color: mutedColor });
+    if (name) await swDrawName(page, name, nameAt);
     if (!isKey) {
-      const metaY = (SW_A4_H_MM - 33) * SW_MM;
-      page.drawText('Naam:', { x: gx, y: metaY, size: 10.5, font: fontBold, color: inkColor });
-      page.drawLine({ start: { x: gx + 14 * SW_MM, y: metaY - 1 }, end: { x: gx + 112 * SW_MM, y: metaY - 1 }, color: lineColor, thickness: 0.7 });
+      if (!name) page.drawLine({ start: { x: nameAt.x, y: metaY - 1 }, end: { x: nameAt.x + nameAt.width, y: metaY - 1 }, color: lineColor, thickness: 0.7 });
       page.drawText('Datum:', { x: gx + 120 * SW_MM, y: metaY, size: 10.5, font: fontBold, color: inkColor });
       page.drawLine({ start: { x: gx + 136 * SW_MM, y: metaY - 1 }, end: { x: gx + gw, y: metaY - 1 }, color: lineColor, thickness: 0.7 });
-    } else {
-      const noteY = (SW_A4_H_MM - 33) * SW_MM;
-      page.drawText('Antwoorden ter controle (zelfde volgorde als het invulblad).', { x: gx, y: noteY, size: 9.5, font: fontReg, color: mutedColor });
     }
 
     const colGapMm = p.cols === 3 ? 8 : 14;
@@ -2359,14 +2396,14 @@ async function swBuildWorksheetPdf(PDFLib, { title, subtitle = '', presetId = '2
     }
 
     swDrawSchoolwijsBrand(page, PDFLib, { x: gx, y: 6.5 * SW_MM, height: 5.4 * SW_MM });
-    const footRight = swPdfText(`${safeTitle}  ·  ${isKey ? 'Verbetersleutel' : 'Invulblad'}`);
+    const footRight = swPdfText(`${safeTitle}  ·  ${what}`);
     const frW = fontReg.widthOfTextAtSize(footRight, 7.5);
     page.drawText(footRight, { x: gx + gw - frW, y: 8.2 * SW_MM, size: 7.5, font: fontReg, color: mutedColor });
   };
 
-  drawPage(false);
-  if (includeKey) drawPage(true);
-  return doc.save();
+  for (let i = 0; i < copies; i++) for (const page of pages) await drawPage(page, false);
+  if (includeKey) for (const page of pages) await drawPage(page, true);
+  return doc.save(SW_PDF_AT_ONCE);
 }
 /* <<< PRINT-PDF */
 
