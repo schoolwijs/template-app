@@ -580,46 +580,6 @@ html[data-sw-reading='dyslexia'] :is(.question, .feedback, .feedback-reserve, .e
 .choice-picture svg { width: 100%; height: 100%; }
 .choice-spoken { display: inline-flex; align-items: center; gap: .3rem; }
 .choice-spoken .read-aloud { margin: 0; }
-/* Print trigger on the start screen and the print screen (#printSheet, created by the engine when EXERCISE.print exists) */
-#start .actions .sw-print-trigger { min-height: 2.55rem; padding: .5rem 1rem; font-size: .95rem; }
-#printSheet { display: grid; place-items: center; min-height: 0; }
-.sw-print-card { width: 100%; max-width: 44rem; padding: .9rem 1.15rem; display: flex; flex-direction: column; gap: .5rem; max-height: 100%; overflow: hidden; }
-.sw-print-card .sw-title { font-size: 1.35rem; margin: 0; line-height: 1.15; }
-.sw-print-summary { margin: 0; color: var(--app-muted); font-weight: 600; font-size: .92rem; line-height: 1.25; }
-.sw-print-groups { display: flex; flex-direction: column; gap: .5rem; }
-.sw-print-group { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; align-content: flex-start; }
-.sw-print-label { flex-basis: 100%; margin: 0; font: 800 .76rem/1.15 var(--app-font-header); letter-spacing: .06em; text-transform: uppercase; color: var(--app-muted); }
-.sw-print-group .sw-tile { min-height: 2.5rem; padding: .38rem .78rem; font-size: .92rem; }
-.sw-print-tip { margin: 0; padding: .38rem .68rem; border-radius: min(var(--sw-radius-sm), var(--app-corner)); background: var(--app-soft); color: var(--app-ink); font-size: .86rem; line-height: 1.25; }
-.sw-print-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: .1rem; }
-.sw-print-actions .sw-button { min-height: 2.6rem; padding: .55rem 1.15rem; }
-.sw-print-status { margin: 0; font-size: .86rem; font-weight: 700; color: var(--app-accent); min-height: 1.2em; }
-.sw-print-status:empty { display: none; }
-@media (min-width: 600px) {
-  .sw-print-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem .85rem; }
-  .sw-print-group.is-wide { grid-column: 1 / -1; }
-}
-@media (max-height: 640px), (max-width: 599px) {
-  #start .actions .sw-print-trigger { min-height: 2.25rem; padding: .35rem .85rem; font-size: .88rem; }
-  .sw-print-card { padding: .65rem .85rem; gap: .35rem; }
-  .sw-print-card .sw-title { font-size: 1.12rem; }
-  .sw-print-summary { font-size: .84rem; }
-  .sw-print-groups { gap: .35rem .65rem; }
-  .sw-print-group { gap: .3rem; }
-  .sw-print-label { font-size: .7rem; }
-  .sw-print-group .sw-tile { min-height: 2.1rem; padding: .24rem .58rem; font-size: .84rem; }
-  .sw-print-tip { padding: .28rem .55rem; font-size: .78rem; }
-  .sw-print-actions .sw-button { min-height: 2.3rem; padding: .4rem .95rem; font-size: .9rem; }
-}
-html[data-sw-reading='large'] .sw-print-card { padding: .58rem .78rem; gap: .3rem; }
-html[data-sw-reading='large'] .sw-print-card .sw-title { font-size: 1.05rem; }
-html[data-sw-reading='large'] .sw-print-summary { font-size: .8rem; }
-html[data-sw-reading='large'] .sw-print-groups { gap: .3rem .6rem; }
-html[data-sw-reading='large'] .sw-print-group { gap: .25rem; }
-html[data-sw-reading='large'] .sw-print-label { font-size: .68rem; }
-html[data-sw-reading='large'] .sw-print-group .sw-tile { min-height: 1.9rem; padding: .2rem .5rem; font-size: .78rem; }
-html[data-sw-reading='large'] .sw-print-tip { padding: .24rem .5rem; font-size: .74rem; line-height: 1.2; }
-html[data-sw-reading='large'] .sw-print-actions .sw-button { min-height: 2.15rem; padding: .35rem .85rem; font-size: .85rem; }
 /* The level (niveau) on the end screen. Drawn, because ● and ○ come from two fonts and get another size */
 .sw-dots { display: inline-flex; gap: .2em; margin-left: .45em; }
 .sw-dot { box-sizing: border-box; width: .65em; height: .65em; border: .13em solid; border-radius: 50%; }
@@ -938,9 +898,6 @@ const EXERCISE = {
   },
   // Cards (drilkaartjes) and worksheets (invulbladen), with vendor/pdf-lib.min.js (README.md, "Op papier").
   print: {
-    title: 'Op papier',
-    buttonLabel: 'Op papier',
-    worksheetPresets: ['2x15'],
     describe: ({ skills }) => skills.map((s) => SKILL_LABELS[s]).join(', '),
     // Exactly `count` questions. `front` asks, `back` answers. `scores` has the last scores of one learner (leerling) for each item
     // (opgave), the oldest first: every second question is then one that went wrong the last time, as long as there are.
@@ -987,7 +944,7 @@ const EXERCISE = {
     const answers = questions.map(({ item, front, back, choices }, row) => {
       const y = SHEET.rowY(row), ink = choices.map((_, i) => colorIn(image, pixelAt, SHEET.choiceX(i), y));
       const colored = choices.filter((_, i) => ink[i] > 0.2), isClear = colored.length < 2 && !ink.some((dark) => dark > 0.08 && dark <= 0.2);
-      const verdict = !isClear ? 'unsure' : !colored.length ? 'empty' : colored[0] === back ? 'right' : 'wrong';
+      const verdict = !isClear ? 'unsure' : !colored.length ? 'empty' : colored[0] === back ? 'correct' : 'wrong';
       // Only the choices, because the teacher sees the question as text, next to this part of the picture.
       const answer = { item: item.id, skills: [item.skill], prompt: front, expected: back, verdict, area: { x: SHEET.choiceX(0) - 3, y: y - 3, w: SHEET.choiceX(3) - SHEET.choiceX(0), h: SHEET.box + 6 } };
       return verdict === 'wrong' ? { ...answer, response: colored[0] } : answer;
@@ -1026,7 +983,7 @@ const EXERCISE = {
      the skills that had too few get their turn, in the order of the learning path
    ============================================================================ */
 // The version of part 4 and TEMPLATE-COMPONENTS. An app takes it over with tools/upgrade_motor.mjs. Raise it when you change them.
-const SW_ENGINE_VERSION = 17;
+const SW_ENGINE_VERSION = 18;
 const LEVEL_UP = 3, LEVEL_DOWN = 2, MASTERED = 3, RETRY_AFTER = 3, MAX_RETRY = 2;
 // EXERCISE.retry = { max }: how often a wrong item comes back in the series (default 2).
 const retryMax = () => EXERCISE.retry?.max ?? MAX_RETRY;
@@ -2134,20 +2091,20 @@ const ui = {
   },
 };
 
-// ---------- Print & PDF (pure layout helpers + UI, optional via EXERCISE.print) ----------
+// ---------- Print & PDF (pure layout helpers, for EXERCISE.print) ----------
 /* >>> PRINT-PDF */
 const SW_MM = 72 / 25.4;
 const SW_A4_W_MM = 210;
 const SW_A4_H_MM = 297;
 const SW_CARD_PRESETS = {
-  '5x9': { cols: 5, rows: 9, label: 'Compact 5×9 (45)', fontSize: 13.5, answerFontSize: 16 },
-  '4x8': { cols: 4, rows: 8, label: 'Standaard 4×8 (32)', fontSize: 15, answerFontSize: 18 },
-  '3x6': { cols: 3, rows: 6, label: 'Groot 3×6 (18)', fontSize: 18.5, answerFontSize: 22 },
-  '2x5': { cols: 2, rows: 5, label: 'Extra groot 2×5 (10)', fontSize: 23, answerFontSize: 28 },
+  '5x9': { cols: 5, rows: 9, fontSize: 13.5, answerFontSize: 16 },
+  '4x8': { cols: 4, rows: 8, fontSize: 15, answerFontSize: 18 },
+  '3x6': { cols: 3, rows: 6, fontSize: 18.5, answerFontSize: 22 },
+  '2x5': { cols: 2, rows: 5, fontSize: 23, answerFontSize: 28 },
 };
 const SW_WORKSHEET_PRESETS = {
-  '2x15': { cols: 2, rows: 15, label: '2 kolommen (30)', fontSize: 13.5 },
-  '3x15': { cols: 3, rows: 15, label: '3 kolommen (45)', fontSize: 12 },
+  '2x15': { cols: 2, rows: 15, fontSize: 13.5 },
+  '3x15': { cols: 3, rows: 15, fontSize: 12 },
 };
 const SW_BRAND_OWL_EARS = 'M22 34L34 50M98 34L86 50';
 const SW_BRAND_OWL_BEAK = 'M53 72L67 72L60 82Z';
@@ -2377,8 +2334,8 @@ async function swBuildCardsPdf(PDFLib, { title, subtitle = '', presetId = '5x9',
   return doc.save(SW_PDF_AT_ONCE);
 }
 
-/** `sets` as for the cards. The file has all pages, `copies` times, and then the answers (verbetersleutel) of each page once. */
-async function swBuildWorksheetPdf(PDFLib, { title, subtitle = '', presetId = '2x15', items = [], sets = [{ items }], copies = 1, includeKey = true, accent = '#28543e' }) {
+/** The file has all pages, `copies` times, and then the answers (verbetersleutel) of each page once. */
+async function swBuildWorksheetPdf(PDFLib, { title, subtitle = '', presetId = '2x15', items = [], copies = 1, accent = '#28543e' }) {
   const p = SW_WORKSHEET_PRESETS[presetId] ?? SW_WORKSHEET_PRESETS['2x15'];
   const { PDFDocument, StandardFonts, rgb } = PDFLib;
   const doc = await PDFDocument.create();
@@ -2400,9 +2357,9 @@ async function swBuildWorksheetPdf(PDFLib, { title, subtitle = '', presetId = '2
 
   const safeTitle = swPdfText(title || 'Invulblad');
   const safeSub = swPdfText(subtitle);
-  const pages = swPagesOf(sets, p.cols * p.rows);
+  const pages = swPagesOf([{ items }], p.cols * p.rows);
 
-  const drawPage = async ({ name, number, count, slice }, isKey) => {
+  const drawPage = ({ number, count, slice }, isKey) => {
     const page = doc.addPage([pageW, pageH]);
     const what = `${isKey ? 'Verbetersleutel' : 'Invulblad'}${count > 1 ? ` ${number}` : ''}`;
     const barH = 11 * SW_MM;
@@ -2418,12 +2375,10 @@ async function swBuildWorksheetPdf(PDFLib, { title, subtitle = '', presetId = '2
     }
 
     const metaY = (SW_A4_H_MM - 33) * SW_MM;
-    const nameAt = { x: gx + 14 * SW_MM, y: metaY, width: 98 * SW_MM, size: 13, font: fontBold, color: inkColor };
-    if (name || !isKey) page.drawText('Naam:', { x: gx, y: metaY, size: 10.5, font: fontBold, color: inkColor });
-    else page.drawText('Antwoorden ter controle (zelfde volgorde als het invulblad).', { x: gx, y: metaY, size: 9.5, font: fontReg, color: mutedColor });
-    if (name) await swDrawName(page, name, nameAt);
-    if (!isKey) {
-      if (!name) page.drawLine({ start: { x: nameAt.x, y: metaY - 1 }, end: { x: nameAt.x + nameAt.width, y: metaY - 1 }, color: lineColor, thickness: 0.7 });
+    if (isKey) page.drawText('Antwoorden ter controle (zelfde volgorde als het invulblad).', { x: gx, y: metaY, size: 9.5, font: fontReg, color: mutedColor });
+    else {
+      page.drawText('Naam:', { x: gx, y: metaY, size: 10.5, font: fontBold, color: inkColor });
+      page.drawLine({ start: { x: gx + 14 * SW_MM, y: metaY - 1 }, end: { x: gx + 112 * SW_MM, y: metaY - 1 }, color: lineColor, thickness: 0.7 });
       page.drawText('Datum:', { x: gx + 120 * SW_MM, y: metaY, size: 10.5, font: fontBold, color: inkColor });
       page.drawLine({ start: { x: gx + 136 * SW_MM, y: metaY - 1 }, end: { x: gx + gw, y: metaY - 1 }, color: lineColor, thickness: 0.7 });
     }
@@ -2462,8 +2417,8 @@ async function swBuildWorksheetPdf(PDFLib, { title, subtitle = '', presetId = '2
     page.drawText(footRight, { x: gx + gw - frW, y: 8.2 * SW_MM, size: 7.5, font: fontReg, color: mutedColor });
   };
 
-  for (let i = 0; i < copies; i++) for (const page of pages) await drawPage(page, false);
-  if (includeKey) for (const page of pages) await drawPage(page, true);
+  for (let i = 0; i < copies; i++) for (const page of pages) drawPage(page, false);
+  for (const page of pages) drawPage(page, true);
   return doc.save(SW_PDF_AT_ONCE);
 }
 /* <<< PRINT-PDF */
@@ -2493,14 +2448,14 @@ const settings = () => swResolveClassSettings({ ...EXERCISE.defaults, ...(ctx.se
 const questionCount = () => Math.max(1, Number(settings().aantal) || 8);
 
 // The phase is in data-phase on #practice and main.app, so an app can show something different per phase without :has() chains:
-// voorbeeld, vraag, tip (the second chance, with the hint) and feedback (after the last answer); on main.app also start, print and einde.
+// voorbeeld, vraag, tip (the second chance, with the hint) and feedback (after the last answer); on main.app also start and einde.
 function swPhase(f) {
   state.phase = f;
-  if (f !== 'start' && f !== 'einde' && f !== 'print') $('practice').dataset.phase = f;
+  if (f !== 'start' && f !== 'einde') $('practice').dataset.phase = f;
   (document.querySelector('main.app') ?? document.querySelector('main'))?.setAttribute('data-phase', f);
 }
 function showScreen(id) {
-  for (const s of ['start', 'practice', 'end', 'printSheet']) {
+  for (const s of ['start', 'practice', 'end']) {
     const el = $(s);
     if (el) el.hidden = s !== id;
   }
@@ -2509,144 +2464,26 @@ function showScreen(id) {
 function cleanUp() { while (cleanups.length) { try { cleanups.pop()(); } catch (e) { console.warn(e); } } keyChoice = null; swStopSpeaking(); sw.item?.(null); }
 
 const swCanPrint = () => Boolean(EXERCISE.print && typeof EXERCISE.print.makeItems === 'function' && window.PDFLib);
-const swPrintRnd = () => makeRnd(SHOT ? 12345 : ((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0));
-/** The PDF of a kind ('cards' or 'worksheet'), with the settings of now: for the class, or with a set (pakje) for each of the learners (leerlingen). */
-function swMakePdf({ kind, preset, pages = 1, copies = 1, includeKey = true, learners = [null] }) {
+const swPrintRnd = () => makeRnd((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0);
+/** The PDF of a kind ('cards' or 'worksheet'), with the settings of now. Only cards can come in a set (pakje) for each of the learners (leerlingen). */
+function swMakePdf({ kind, preset, pages, copies, learners }) {
   const cfg = EXERCISE.print, chosen = settings(), isCards = kind === 'cards';
   const { cols, rows } = (isCards ? SW_CARD_PRESETS : SW_WORKSHEET_PRESETS)[preset];
   const rnd = swPrintRnd();
-  const sets = learners.map((learner) => ({ name: learner?.alias, items: cfg.makeItems(chosen, { count: cols * rows * pages, kind, preset, rnd, scores: learner?.scores }) }));
-  if (sets.some(({ items }) => !items?.length)) throw new Error('EXERCISE.print.makeItems gaf geen opgaven');
+  const itemsFor = (learner) => {
+    const items = cfg.makeItems(chosen, { count: cols * rows * pages, kind, preset, rnd, scores: learner?.scores });
+    if (!items?.length) throw new Error('EXERCISE.print.makeItems gaf geen opgaven');
+    return items;
+  };
   const accent = getComputedStyle(html).getPropertyValue('--app-accent').trim() || undefined;
-  const options = { title: cfg.pdfTitle || EXERCISE.title, subtitle: cfg.describe?.(chosen), presetId: preset, sets, accent };
-  return isCards ? swBuildCardsPdf(window.PDFLib, options) : swBuildWorksheetPdf(window.PDFLib, { ...options, copies, includeKey });
+  const options = { title: cfg.pdfTitle || EXERCISE.title, subtitle: cfg.describe?.(chosen), presetId: preset, accent };
+  if (!isCards) return swBuildWorksheetPdf(window.PDFLib, { ...options, items: itemsFor(null), copies });
+  return swBuildCardsPdf(window.PDFLib, { ...options, sets: learners.map((learner) => ({ name: learner?.alias, items: itemsFor(learner) })) });
 }
 const SW_PDF_NAMES = { cards: 'drilkaartjes', worksheet: 'invulblad', sheet: 'bladen' };
 function swGivePdf(bytes, kind) {
   const name = EXERCISE.print.filename?.(settings(), kind) ?? `${SW_VARIANT ?? 'oefening'}-${SW_PDF_NAMES[kind]}`;
   return sw.print.pdf({ bytes, filename: name.toLowerCase().endsWith('.pdf') ? name : `${name}.pdf` });
-}
-const swWorksheetPresets = () => (EXERCISE.print.worksheetPresets?.length ? EXERCISE.print.worksheetPresets : ['2x15', '3x15']).filter((id) => SW_WORKSHEET_PRESETS[id]);
-const swWorksheetPreset = () => { const ids = swWorksheetPresets(), own = EXERCISE.print.defaultWorksheetPreset; return ids.includes(own) ? own : ids[0]; };
-let swPrintState = null;
-
-function swEnsurePrintUi() {
-  // A guest (gast) and a teacher (leerkracht) who tries the app have the button "Op papier" of Schoolwijs beside the app.
-  if (!swCanPrint() || ['guest', 'preview'].includes(ctx.mode)) return;
-  const actions = document.querySelector('#start .actions');
-  if (actions && !$('printButton')) {
-    const btn = document.createElement('button');
-    btn.id = 'printButton';
-    btn.type = 'button';
-    btn.className = 'sw-button sw-button--secondary sw-print-trigger';
-    btn.textContent = EXERCISE.print.buttonLabel ?? 'Print drilkaartjes';
-    btn.addEventListener('click', showPrint);
-    actions.append(btn);
-  }
-  if (!$('printSheet')) {
-    const sec = document.createElement('section');
-    sec.id = 'printSheet';
-    sec.hidden = true;
-    sec.setAttribute('aria-labelledby', 'printTitle');
-    sec.innerHTML = `<div class="sw-card sw-print-card"><h1 class="sw-title" id="printTitle"></h1><p class="sw-print-summary" id="printSummary"></p><div class="sw-print-groups" id="printGroups"></div><p class="sw-print-tip" id="printTip"></p><div class="sw-print-actions"><button class="sw-button" id="printDownloadButton" type="button">Download PDF</button><button class="sw-button sw-button--secondary" id="printBackButton" type="button">Terug</button></div><p class="sw-print-status" id="printStatus" role="status" aria-live="polite"></p></div>`;
-    (document.querySelector('main.app') ?? document.querySelector('main')).append(sec);
-    $('printDownloadButton').addEventListener('click', swDownloadPrintPdf);
-    $('printBackButton').addEventListener('click', () => { swPhase('start'); showScreen('start'); $('printButton')?.focus({ preventScroll: true }); });
-  }
-}
-
-function swRenderPrintOptions() {
-  const cfg = EXERCISE.print;
-  const cur = settings();
-  const kinds = cfg.kinds?.length ? cfg.kinds : ['cards', 'worksheet'];
-  const cardPresets = (cfg.cardPresets?.length ? cfg.cardPresets : ['5x9', '4x8', '3x6']).filter((id) => SW_CARD_PRESETS[id]);
-  const wsPresets = swWorksheetPresets();
-  const maxSheets = Math.max(1, Math.min(4, Number(typeof cfg.maxSheets === 'function' ? cfg.maxSheets(cur) : cfg.maxSheets) || 2));
-
-  swPrintState ??= {
-    kind: kinds.includes(cfg.defaultKind) ? cfg.defaultKind : kinds[0],
-    cardPreset: cardPresets.includes(cfg.defaultCardPreset) ? cfg.defaultCardPreset : cardPresets[0],
-    worksheetPreset: swWorksheetPreset(),
-    sheets: 1,
-    includeKey: true,
-  };
-  if (swPrintState.sheets > maxSheets) swPrintState.sheets = maxSheets;
-
-  $('printTitle').textContent = cfg.title ?? `Printen — ${EXERCISE.title}`;
-  $('printSummary').textContent = cfg.describe ? cfg.describe(cur) : EXERCISE.title;
-  const wrap = $('printGroups');
-  wrap.replaceChildren();
-
-  const addGroup = (label, options, currentVal, onSelect, wide = false) => {
-    const group = document.createElement('div');
-    group.className = wide ? 'sw-print-group is-wide' : 'sw-print-group';
-    group.setAttribute('role', 'group');
-    group.setAttribute('aria-label', label);
-    const p = document.createElement('p');
-    p.className = 'sw-print-label';
-    p.textContent = label;
-    group.append(p);
-    for (const o of options) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'sw-tile';
-      b.textContent = o.label;
-      b.setAttribute('aria-pressed', String(o.value === currentVal));
-      b.addEventListener('click', () => { onSelect(o.value); swRenderPrintOptions(); });
-      group.append(b);
-    }
-    wrap.append(group);
-  };
-
-  if (kinds.length > 1) {
-    const kindLabels = { cards: 'Drilkaartjes', worksheet: 'Invulblad' };
-    addGroup('Soort', kinds.map((k) => ({ value: k, label: kindLabels[k] ?? k })), swPrintState.kind, (v) => { swPrintState.kind = v; });
-  }
-
-  if (swPrintState.kind === 'cards') {
-    if (maxSheets > 1) {
-      const perSheet = SW_CARD_PRESETS[swPrintState.cardPreset].cols * SW_CARD_PRESETS[swPrintState.cardPreset].rows;
-      addGroup('Aantal bladen', Array.from({ length: maxSheets }, (_, i) => ({ value: i + 1, label: i === 0 ? `1 blad (${perSheet})` : `${i + 1} bladen (${perSheet * (i + 1)})` })), swPrintState.sheets, (v) => { swPrintState.sheets = v; });
-    }
-    if (cardPresets.length > 1) {
-      addGroup('Formaat per blad', cardPresets.map((id) => ({ value: id, label: SW_CARD_PRESETS[id].label })), swPrintState.cardPreset, (v) => { swPrintState.cardPreset = v; }, true);
-    }
-    $('printTip').textContent = 'Tip: druk dubbelzijdig af (omslaan langs de lange zijde) zodat voor- en achterkant exact op elkaar liggen.';
-  } else {
-    if (wsPresets.length > 1) {
-      addGroup('Aantal oefeningen', wsPresets.map((id) => ({ value: id, label: SW_WORKSHEET_PRESETS[id].label })), swPrintState.worksheetPreset, (v) => { swPrintState.worksheetPreset = v; });
-    }
-    addGroup('Verbetersleutel', [{ value: true, label: 'Met verbetersleutel' }, { value: false, label: 'Zonder' }], swPrintState.includeKey, (v) => { swPrintState.includeKey = v; }, true);
-    $('printTip').textContent = 'A4-werkblad met ruimte voor naam en datum, klaar om af te drukken.';
-  }
-  $('printStatus').textContent = '';
-  measureOverflow();
-}
-
-function showPrint() {
-  swRenderPrintOptions();
-  swPhase('print');
-  showScreen('printSheet');
-  $('printDownloadButton').focus({ preventScroll: true });
-}
-
-async function swDownloadPrintPdf() {
-  if (!swCanPrint() || !swPrintState) return;
-  const btn = $('printDownloadButton');
-  const status = $('printStatus');
-  btn.disabled = true;
-  status.textContent = 'PDF wordt gemaakt…';
-  try {
-    const { kind, cardPreset, worksheetPreset, sheets, includeKey } = swPrintState;
-    const bytes = await swMakePdf(kind === 'cards' ? { kind, preset: cardPreset, pages: sheets } : { kind, preset: worksheetPreset, includeKey });
-    await swGivePdf(bytes, kind);
-    status.textContent = 'PDF is klaar!';
-  } catch (e) {
-    console.warn('print.pdf', e);
-    status.textContent = 'De PDF kon niet worden gemaakt. Probeer opnieuw.';
-  } finally {
-    btn.disabled = false;
-  }
 }
 
 // ---------- Requests (verzoeken): what Schoolwijs asks the app to make ----------
@@ -2678,7 +2515,7 @@ async function swMakeSheets(learners) {
 async function swPrintRequest({ kind, perPage, pages, copies }) {
   if (!swCanPrint()) throw new Error('EXERCISE.print of vendor/pdf-lib.min.js ontbreekt');
   if (kind === 'sheet' && EXERCISE.print.sheet && ctx.classmates) return swGivePdf(await swMakeSheets(await swLearners()), kind);
-  const presets = { cards: Object.keys(SW_CARD_PRESETS).find((id) => SW_CARD_PRESETS[id].cols * SW_CARD_PRESETS[id].rows === perPage), worksheet: swWorksheetPreset() };
+  const presets = { cards: Object.keys(SW_CARD_PRESETS).find((id) => SW_CARD_PRESETS[id].cols * SW_CARD_PRESETS[id].rows === perPage), worksheet: EXERCISE.print.worksheetPreset ?? '2x15' };
   if (!presets[kind]) throw new Error(`Dit kan niet op papier: ${JSON.stringify(ctx.request)}`);
   await swGivePdf(await swMakePdf({ kind, preset: presets[kind], pages, copies, learners: await swLearners() }), kind);
 }
@@ -2760,7 +2597,6 @@ function showStart() {
   const choices = settings().voorlezen === true ? [] : (EXERCISE.choices ?? []).map((k) => `${k.label ?? 'Kies'} ${k.options.map((o) => o.label).join(', ')}.`);
   const spoken = [`${EXERCISE.title}.`, swPlain(EXERCISE.intro), ...choices].join(' ');
   if (swReadAloud(SW_START_LANGUAGE, spoken)) ($('startText').querySelector('p') ?? $('startText')).prepend(swSpeaker(spoken, 'Lees dit voor'));
-  swEnsurePrintUi();
   swPhase('start');
   showScreen('start');
   $('startButton').focus({ preventScroll: true });
@@ -3339,7 +3175,6 @@ if (!swRequestHandler) await Promise.all([swWaitForVoices(), swWaitForFonts()]);
 
 if (swRequestHandler) { /* nobody sees the app */ }
 else if (SHOT === 'start') showStart();
-else if (SHOT === 'print') { showStart(); $('printButton')?.click(); }
 else if (SHOT === 'voorbeeld' || SHOT === 'vraag') await startSeries();
 else if (SHOT === 'juist') {
   // correct at the first attempt: the short confirmation (in the test modes the engine does not continue by itself), or with read the feedback
@@ -3362,7 +3197,7 @@ else showStart();
 // What the app has, for the checker and (later) the bar of the teacher: skills with their name, levels, the levels
 // with an example, the layouts and the screens that swExplore can show.
 const swWithExample = (s) => { const result = []; for (let n = 1; n <= N; n++) { try { if (EXERCISE.example?.(s, n, settings())) result.push(n); } catch {} } return result; };
-html.dataset.swMatrix = JSON.stringify({ skills: EXERCISE.skills, labels: Object.fromEntries(EXERCISE.skills.map((s) => [s, EXERCISE.skillLabel?.(s) ?? s])), levels: N, example: Boolean(EXERCISE.example), examples: Object.fromEntries(EXERCISE.skills.map((s) => [s, swWithExample(s)])), layouts: Object.fromEntries(EXERCISE.skills.map((s) => [s, swLayout(s)])), explore: SW_EXPLORE_SCREENS, print: swCanPrint() });
+html.dataset.swMatrix = JSON.stringify({ skills: EXERCISE.skills, labels: Object.fromEntries(EXERCISE.skills.map((s) => [s, EXERCISE.skillLabel?.(s) ?? s])), levels: N, example: Boolean(EXERCISE.example), examples: Object.fromEntries(EXERCISE.skills.map((s) => [s, swWithExample(s)])), layouts: Object.fromEntries(EXERCISE.skills.map((s) => [s, swLayout(s)])), explore: SW_EXPLORE_SCREENS });
 if (SHOT) window.__swSpoken = swSpokenList();
 if (!swOffered) swOfferExplore(EXERCISE.skills[0], 1, 'vraag');
 html.dataset.swShotReady = '1';

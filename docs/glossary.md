@@ -72,7 +72,7 @@ Voeg een rij toe voor elke nieuwe term. Een app die van dit sjabloon start, kan 
 | kaart (in een app) | `card` | Een kaart die een leerling sorteert of invult (`ui.sort`, `ui.fillIn`). Het is niet de loginkaart van het platform. |
 | bak | `bin` | Een plaats waar een leerling de kaarten legt in `ui.sort` |
 | toeval | `seed` | Een getal dat de willekeurige keuze vastzet, zodat dezelfde vraag terugkomt (`?toeval=`) |
-| pakje | `set` | De drilkaartjes of invulbladen van één leerling, met de naam erop. Krijgt iedereen hetzelfde, dan is er één pakje zonder naam. |
+| pakje | `set` | De drilkaartjes van één leerling, met de naam erop. Krijgt iedereen hetzelfde, dan is er één pakje zonder naam. |
 | motor | `ENGINE` | Deel 4 van `app/index.html`. De motor laat het oefenen draaien. `tools/upgrade_motor.mjs` vervangt de motor. |
 | sleutels | `sw-keys` | De lijst met sleutels die de code gebruikt. Ze moet gelijk zijn aan de sleutels in `schoolwijs.json`. |
 | sjabloon | `template-app` | Deze repository. De meeste apps starten ervan. |

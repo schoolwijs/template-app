@@ -79,33 +79,13 @@ test('swBuildCardsPdf builds valid duplex A4 PDFs for 1 and 2 sheets', async () 
   assert.equal(doc2.getPageCount(), 4);
 });
 
-test('swBuildWorksheetPdf builds valid A4 worksheets with and without answer key', async () => {
-  const items = Array.from({ length: 45 }, (_, i) => ({
-    front: `${i + 1} × 2 = .`,
-    worksheet: `${i + 1} × 2 =`,
-    back: String((i + 1) * 2),
-  }));
-
-  const withKey = await helpers.swBuildWorksheetPdf(PDFLib, {
-    title: 'Tafeltrainer',
-    subtitle: 'Tafel van 2',
-    presetId: '3x15',
-    items,
-    includeKey: true,
-    accent: '#28543e',
-  });
-  assert.equal(new TextDecoder().decode(withKey.slice(0, 5)), '%PDF-');
-  assert.equal((await PDFLib.PDFDocument.load(withKey)).getPageCount(), 2);
-
-  const noKey = await helpers.swBuildWorksheetPdf(PDFLib, {
-    title: 'Tafeltrainer',
-    subtitle: 'Tafel van 2',
-    presetId: '2x15',
-    items: items.slice(0, 30),
-    includeKey: false,
-  });
-  assert.equal(new TextDecoder().decode(noKey.slice(0, 5)), '%PDF-');
-  assert.equal((await PDFLib.PDFDocument.load(noKey)).getPageCount(), 1);
+test('swBuildWorksheetPdf builds an A4 page with the questions, and one with the answers', async () => {
+  for (const [presetId, count] of [['3x15', 45], ['2x15', 30]]) {
+    const items = Array.from({ length: count }, (_, i) => ({ front: `${i + 1} × 2 = .`, worksheet: `${i + 1} × 2 =`, back: String((i + 1) * 2) }));
+    const bytes = await helpers.swBuildWorksheetPdf(PDFLib, { title: 'Tafeltrainer', subtitle: 'Tafel van 2', presetId, items, accent: '#28543e' });
+    assert.equal(new TextDecoder().decode(bytes.slice(0, 5)), '%PDF-');
+    assert.equal((await PDFLib.PDFDocument.load(bytes)).getPageCount(), 2);
+  }
 });
 
 test('swDrawSchoolwijsBrand draws the Schoolwijs owl and schoolwijs.be vector wordmark', () => {
@@ -198,10 +178,4 @@ test('a worksheet (invulblad) comes as often as asked, and the answers once at t
   const headings = ['Tafels — Invulblad 1', 'Tafels — Invulblad 2', 'Tafels — Verbetersleutel 1', 'Tafels — Verbetersleutel 2'];
   assert.deepEqual(pages.map((page) => headings.findIndex((heading) => has(page, heading))), [0, 1, 0, 1, 0, 1, 2, 3]);
   assert.ok(has(pages[0], '× 2') && has(pages[1], '+ 2') && has(pages[6], '× 2') && has(pages[7], '+ 2'));
-});
-
-test('a worksheet and its answers have the name of the learner', async () => {
-  const { pages, library } = recordTexts();
-  await helpers.swBuildWorksheetPdf(library, { title: 'Tafels', presetId: '2x15', sets: [{ name: 'Amina', items: items(30) }, { name: 'Bram', items: items(30) }] });
-  assert.deepEqual(pages.map((page) => [page.find((t) => ['Amina', 'Bram'].includes(t.text)).text, has(page, 'Verbetersleutel')]), [['Amina', false], ['Bram', false], ['Amina', true], ['Bram', true]]);
 });
