@@ -343,7 +343,7 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
   describe('the choices for the grade (leerjaar) of the class (klas)', () => {
     const forGrade2 = (text) => text.replace('defaults: { skills, aantal: 10 },', "defaults: { skills, aantal: 10 }, gradeDefaults: { 2: { skills: ['vergelijken'] } },");
     const skillsFor = (ctx) => inEngine('return settings().skills;', { ctx: context({ assignment: null, class: { grade: '2', stream: null, finality: null }, settings: { skills: ALL, aantal: 10 }, ...ctx }), edit: forGrade2 });
-    const ALL = ['vergelijken', 'ordenen', 'getallenas'];
+    const ALL = ['vergelijken', 'ordenen', 'sorteren', 'aantikken']; // the default of the variant
 
     test('a class of that grade starts with the skills (onderdelen) of that grade', async () => {
       assert.deepEqual(await skillsFor({}), ['vergelijken']);
@@ -356,6 +356,16 @@ describe('the engine in Chrome', { skip: HAS_CHROME ? false : `Chrome not found 
 
     test('an assignment (taak) keeps what the teacher (leerkracht) chose', async () => {
       assert.deepEqual(await skillsFor({ assignment: { id: 'a1', goals: [], dueAt: null } }), ALL);
+    });
+
+    test('a live session (live sessie) and a request keep what the teacher chose', async () => {
+      const skills = await inEngine('sw.live = {}; return settings().skills;', { ctx: context({ assignment: null, class: { grade: '2', stream: null, finality: null }, settings: { skills: ALL, aantal: 10 } }), edit: forGrade2 });
+      assert.deepEqual(skills, ALL);
+      assert.deepEqual(await skillsFor({ request: { kind: 'print' } }), ALL);
+    });
+
+    test('other settings than the default stay, for example when a teacher tries the app', async () => {
+      assert.deepEqual(await skillsFor({ mode: 'preview', settings: { skills: ['ordenen'], aantal: 10 } }), ['ordenen']);
     });
 
     test('the learner (leerling) can still turn on another skill', async () => {

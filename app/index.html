@@ -937,7 +937,7 @@ const EXERCISE = {
      the skills that had too few get their turn, in the order of the learning path
    ============================================================================ */
 // The version of part 4 and TEMPLATE-COMPONENTS. An app takes it over with tools/upgrade_motor.mjs. Raise it when you change them.
-const SW_ENGINE_VERSION = 15;
+const SW_ENGINE_VERSION = 16;
 const LEVEL_UP = 3, LEVEL_DOWN = 2, MASTERED = 3, RETRY_AFTER = 3, MAX_RETRY = 2;
 // EXERCISE.retry = { max }: how often a wrong item comes back in the series (default 2).
 const retryMax = () => EXERCISE.retry?.max ?? MAX_RETRY;
@@ -2341,7 +2341,7 @@ async function swBuildWorksheetPdf(PDFLib, { title, subtitle = '', presetId = '2
 /* <<< PRINT-PDF */
 
 // ---------- Series ----------
-const state = { step: 0, shown: 0, retry: [], asked: new Map(), attempts: new Map(), firstTryCorrect: 0, points: 0, answered: 0, correctStreak: 0, wrongIds: [], history: [], afterExample: null, current: null, shownAt: 0, awaiting: false, choice: null, repeat: [], repeatLater: [], repeated: null, hintFor: null, hint: null, phase: null, answers: 0 };
+const state = { step: 0, shown: 0, retry: [], asked: new Map(), attempts: new Map(), firstTryCorrect: 0, points: 0, answered: 0, revealed: 0, correctStreak: 0, wrongIds: [], history: [], afterExample: null, current: null, shownAt: 0, awaiting: false, choice: null, repeat: [], repeatLater: [], repeated: null, hintFor: null, hint: null, phase: null, answers: 0 };
 // Stream (stroom) and finality (finaliteit): the settings 'stroom' ('a' or 'b') and 'finaliteit' ('doorstroom', 'dubbel' or 'arbeidsmarkt') have
 // the option 'klas' ("Zoals de klas") in the manifest, as the first option and as the default. The engine turns that value into the value of the
 // class (sw.context.class), as llms.txt advises. The app never sees 'klas'. Without a value in the class (a guest, standalone, a mixed group, a
@@ -2358,7 +2358,9 @@ function swResolveClassSettings(values) {
   return values;
 }
 // The choices for the grade (leerjaar) of the class (klas). In an assignment (taak), the teacher (leerkracht) chose.
-const swGradeDefaults = () => (ctx.assignment ? {} : EXERCISE.gradeDefaults?.[ctx.class?.grade] ?? {});
+// The same goes for a live session (live sessie), a request, and each setting that is not the default.
+const swIsDefault = (key) => { const text = (v) => JSON.stringify(Array.isArray(v) ? [...v].sort() : v); return ctx.settings?.[key] === undefined || text(ctx.settings[key]) === text(EXERCISE.defaults[key]); };
+const swGradeDefaults = () => (ctx.assignment || ctx.request || sw.live ? {} : Object.fromEntries(Object.entries(EXERCISE.gradeDefaults?.[ctx.class?.grade] ?? {}).filter(([key]) => swIsDefault(key))));
 const settings = () => swResolveClassSettings({ ...EXERCISE.defaults, ...(ctx.settings ?? {}), ...swGradeDefaults(), ...(state.choice ?? {}), ...SHOT_SET });
 const questionCount = () => Math.max(1, Number(settings().aantal) || 8);
 
@@ -2593,7 +2595,7 @@ async function startSeries() {
   completed = false;
   model = await loadModel();
   await loadRepeat();
-  Object.assign(state, { step: 0, shown: 0, retry: [], asked: new Map(), attempts: new Map(), firstTryCorrect: 0, points: 0, answered: 0, correctStreak: 0, wrongIds: [], history: [], afterExample: null });
+  Object.assign(state, { step: 0, shown: 0, retry: [], asked: new Map(), attempts: new Map(), firstTryCorrect: 0, points: 0, answered: 0, revealed: 0, correctStreak: 0, wrongIds: [], history: [], afterExample: null });
   if (SHOT && SHOT !== 'voorbeeld') for (const s of EXERCISE.skills) for (let n = 1; n <= N; n++) skillModel(s).seen.push(n); // test modes: no examples
   if (SHOT && SHOT_LEVEL) for (const s of EXERCISE.skills) skillModel(s).level = Math.min(N, SHOT_LEVEL);
   showScreen('practice');
@@ -2808,7 +2810,8 @@ async function handleAnswer(item, response, el) {
       state.correctStreak = 0; state.wrongIds.push(item.id);
       if (attempt <= retryMax()) state.retry.push({ item, dueAt: state.step + RETRY_AFTER });
     }
-    if (!shown) { state.answered++; messages = updateModel(item, correct, attempt === 1, assessment.helped); }
+    if (shown) state.revealed++;
+    else { state.answered++; messages = updateModel(item, correct, attempt === 1, assessment.helped); }
   }
   // First alone, then a hint, then the explanation: at a first wrong attempt, the app shows a hint (if it has one).
   let hint = null;
@@ -2973,6 +2976,12 @@ function swLevelPill(skill) {
   pill.firstChild.append(dots, mastered ? ' ★' : '');
   return pill;
 }
+// Under the result card (resultaatkaart), for a player (speler) that closes the card without the event continue.
+function swAgainButton() {
+  const b = document.createElement('button'); b.className = 'sw-button'; b.id = 'swAgain'; b.type = 'button'; b.textContent = 'Nog een reeks';
+  b.addEventListener('click', () => { if (completed) startSeries(); });
+  return b;
+}
 function swDoneButton() {
   const b = document.createElement('button'); b.className = 'sw-button'; b.id = 'swDone'; b.type = 'button'; b.textContent = 'Klaar';
   b.setAttribute('aria-describedby', 'endText'); // the focus comes here at once, so a screen reader also says the text above it
@@ -2988,14 +2997,14 @@ function swShowEnd(result = null) {
   $('endScore').textContent = showsScore ? `${score} van de ${max} juist` : '';
   $('endText').innerHTML = endText;
   $('endLevels').replaceChildren(...skills.map(swLevelPill));
-  $('swDone')?.remove();
+  $('swDone')?.remove(); $('swAgain')?.remove();
   showScreen('end');
 }
 async function finish() {
   if (completed) return; // a second tap on Afronden
   completed = true;
   cleanUp();
-  const max = questionCount();
+  const max = questionCount() - state.revealed; // nobody answered a question of which the teacher (leerkracht) showed the answer
   const score = state.points; // one point for each question that is correct without a hint, also for a retry
   for (const m of EXERCISE.milestones ?? []) if (m.check({ ...stats(), done: true })) reportMilestone(m.id);
   await save();
@@ -3006,8 +3015,9 @@ async function finish() {
   // Without Schoolwijs, and in a live session (live sessie), no result card comes. The learner then reads everything here.
   const hasCard = ctx.mode !== 'standalone' && !sw.live;
   if (hasCard) swShowEnd(); else swShowEnd({ score, max, endText, skills });
+  if (hasCard && !isAssignment) $('endLevels').after(swAgainButton());
   const isSaved = await reportDone({ ...(state.answered ? { score, max } : {}), text: swCardText(endText), skills: skills.map(swCardSkill), color: swCardColor() });
-  if (!hasCard) return;
+  if (!hasCard || !completed) return; // the learner (leerling) already plays the next series
   if (!isSaved) {
     swShowEnd({ score, max, endText, skills });
     $('endLevels').after(swDoneButton());

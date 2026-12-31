@@ -58,7 +58,7 @@ Begin een eigen naam in deel 3 niet met `sw`. Gebruik ook geen `$`, `html`, `ui`
 | - | - |
 | `title`, `eyebrow`, `intro`, `startPicture()` | Het startscherm bij vrij oefenen. Houd `intro` kort: op een gsm moet de knop Start zichtbaar blijven. |
 | `choices`, `defaults` | De keuzes op het startscherm: `[{ setting, label, multiple?, options: [{ value, label, picture? }] }]`. `setting` is een sleutel uit `settings`. `picture` is een kleine svg voor de naam, zoals in de demo. Doe dat zeker in een app voor het 1ste leerjaar: die leerling leest nog niet goed (zie [Het startscherm](#het-startscherm)). |
-| `gradeDefaults` | Optioneel: per leerjaar de keuzes die dan aanstaan, zoals `{ 3: { skills: ['ordenen'] } }`. Gebruik dit als een onderdeel te moeilijk is voor een leerjaar van de app. De leerling kan het onderdeel nog aanzetten. In een taak telt de keuze van de leerkracht, en een gast krijgt `defaults`. |
+| `gradeDefaults` | Optioneel: per leerjaar de keuzes die dan aanstaan, zoals `{ 3: { skills: ['ordenen'] } }`. Gebruik dit als een onderdeel te moeilijk is voor een leerjaar van de app. De leerling kan het onderdeel nog aanzetten. Koos de leerkracht zelf iets, in een taak, een live sessie of bij het uitproberen, dan telt die keuze. Een gast krijgt `defaults`. |
 | `skills`, `levels`, `skillLabel(s)` | De vaardigheden in de volgorde van de leerlijn, het aantal niveaus en de labels |
 | `layout`, `questionOnTop` | Niet verplicht: de lay-out (zie [Lay-out en eigen gezicht](#lay-out-en-eigen-gezicht)), en de vraag boven het beeld op een smal scherm |
 | `header` | Niet verplicht: `{ title, skill, progress }`. Met `false` verdwijnt een deel uit de kop. `progress` kan ook een functie zijn die een andere tekst geeft, zoals in de demo: "3 van 10" in de plaats van "3 / 10". Een schermlezer hoort dan "Vraag 3 van 10". De speler van Schoolwijs toont zelf een balk met de vragen die klaar zijn. Daar laat de motor `progress` weg, want een tweede teller loopt één vraag voor. Je ziet `progress` dus enkel bij een gast en zonder Schoolwijs. Het niveau staat niet in de kop. |
@@ -95,7 +95,7 @@ Na de laatste vraag toont Schoolwijs de resultaatkaart. De motor maakt geen eige
 - het niveau van elke vaardigheid, met bolletjes en een ster;
 - de kleur `--app-accent`, voor de lijn en de bolletjes op de kaart.
 
-Kiest de leerling "Verder spelen", dan sluit de kaart en begint meteen een nieuwe reeks, met dezelfde keuze en de niveaus van daarnet. Je app start dan niet opnieuw. Schoolwijs meldt dat met `sw.on('continue', …)`, en de motor luistert daarnaar. Telt je app zelf iets per reeks, zoals de soorten fouten voor `endText`? Zet dat in `endText` weer op nul: de motor roept die functie één keer op per reeks. In een taak komt er geen nieuwe reeks, want een leerling maakt een taak één keer.
+Kiest de leerling "Verder spelen", dan sluit de kaart en begint meteen een nieuwe reeks, met dezelfde keuze en de niveaus van daarnet. Je app start dan niet opnieuw. Schoolwijs meldt dat met `sw.on('continue', …)`, en de motor luistert daarnaar. Onder de kaart staat ook een knop "Nog een reeks", voor een speler die dat niet meldt. Telt je app zelf iets per reeks, zoals de soorten fouten voor `endText`? Zet dat in `endText` weer op nul: de motor roept die functie één keer op per reeks. In een taak komt er geen nieuwe reeks, want een leerling maakt een taak één keer.
 
 Soms komt er geen kaart. De motor toont de score, de tekst en de niveaus dan zelf:
 
