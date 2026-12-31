@@ -17,7 +17,12 @@
     "classroom"
   ],
   "uses": [
-    "storage"
+    "storage",
+    "results"
+  ],
+  "requests": [
+    "print",
+    "marking"
   ],
   "errorTypes": {
     "kleinste-gekozen": "Kleinste in plaats van grootste gekozen",
@@ -90,7 +95,8 @@
           "label": "Aantal vragen",
           "min": 5,
           "max": 20,
-          "default": 10
+          "default": 10,
+          "onPaper": false
         },
         "startNiveau": {
           "type": "integer",
@@ -102,7 +108,8 @@
         "voorlezen": {
           "type": "boolean",
           "label": "Vragen voorlezen",
-          "default": false
+          "default": false,
+          "onPaper": false
         }
       }
     },
@@ -181,7 +188,8 @@
           "label": "Aantal vragen",
           "min": 5,
           "max": 20,
-          "default": 10
+          "default": 10,
+          "onPaper": false
         },
         "startNiveau": {
           "type": "integer",
@@ -193,7 +201,8 @@
         "voorlezen": {
           "type": "boolean",
           "label": "Vragen voorlezen",
-          "default": false
+          "default": false,
+          "onPaper": false
         }
       }
     }
