@@ -420,13 +420,12 @@ Een klas kan je vragen ook op papier maken. De motor maakt twee soorten PDF's: d
 | `pdfTitle` | Niet verplicht: de titel op het blad. Standaard is dat `EXERCISE.title`. |
 | `filename(settings, kind)` | Niet verplicht: de naam van het bestand |
 | `worksheetPresets`, `defaultWorksheetPreset` | Niet verplicht: `'2x15'` (30 vragen op een invulblad) of `'3x15'` (45). Kies `'2x15'` bij lange vragen, zoals in de demo. |
-| `title`, `buttonLabel`, `kinds`, `defaultKind`, `cardPresets`, `defaultCardPreset`, `maxSheets` | Niet verplicht, en enkel voor het afdrukscherm van de app zelf |
 
 **Schoolwijs vraagt de PDF.** Een leerkracht of een gast kiest in Schoolwijs wat er op papier komt. Schoolwijs start je app dan met het verzoek `print`, zonder ze te tonen. De motor maakt meteen de PDF, en je hebt daar geen code voor nodig. Lukt het niet, dan meldt de motor de fout en sluit hij de app. Schoolwijs zegt dan dat het niet lukte.
 
 **Elke leerling apart.** Zet je ook `"results"` in `uses`, dan kan een leerkracht voor elke leerling andere kaartjes vragen. De motor roept `makeItems` dan op voor elke leerling, en zet de naam op elk blad. `scores` heeft per `id` van een vraag de laatste vijf scores van die leerling, de oudste eerst: `{ 'v2-46-42': [0, 1] }`. Kies daarmee wat de leerling nog moeilijk vindt. In de demo is elke tweede vraag er een die de vorige keer fout was. Krijgt iedereen hetzelfde, dan is er geen `scores`.
 
-**De knop in de app.** Een leerling, en wie de app zonder Schoolwijs opent, ziet op het startscherm een knop met `buttonLabel`. Die opent het afdrukscherm van de app. Bij een gast en bij een leerkracht die de app probeert, staat die knop er niet: daar is er de knop van Schoolwijs. Met `?scherm=print` open je het afdrukscherm meteen.
+De app heeft zelf geen knop om af te drukken. Wie iets wil afdrukken, gebruikt de knop "Op papier" van Schoolwijs.
 
 #### Een blad dat de app nakijkt
 

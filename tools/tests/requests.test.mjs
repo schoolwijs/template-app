@@ -48,7 +48,7 @@ describe('the request print in a frame that nobody sees', { skip }, () => {
   });
 
   test('draws no screen', async () => {
-    const { calls } = await ask(cards, { edit: (text) => text.replace('sw.ready();\nif (swRequestHandler)', "sw.ready();\nparent.postMessage({ call: 'screens ' + ['start', 'practice', 'printSheet'].filter((id) => $(id) && !$(id).hidden) }, '*');\nif (swRequestHandler)") });
+    const { calls } = await ask(cards, { edit: (text) => text.replace('sw.ready();\nif (swRequestHandler)', "sw.ready();\nparent.postMessage({ call: 'screens ' + ['start', 'practice', 'end'].filter((id) => $(id) && !$(id).hidden) }, '*');\nif (swRequestHandler)") });
     assert.deepEqual(calls, ['ready', 'screens ', 'print.pdf']);
   });
 
