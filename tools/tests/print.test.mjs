@@ -158,3 +158,50 @@ test('swBuildCardsPdf draws solid black cut lines equal to the outer border on f
     assert.equal(l.thickness, 0.85);
   }
 });
+
+/** PDFLib that keeps the texts of each page: [{ text, size, font, x }]. */
+function recordTexts() {
+  const pages = [];
+  const create = async () => {
+    const doc = await PDFLib.PDFDocument.create(), addPage = doc.addPage.bind(doc);
+    doc.addPage = (...args) => {
+      const page = addPage(...args), drawText = page.drawText.bind(page), texts = [];
+      pages.push(texts);
+      page.drawText = (text, options) => { texts.push({ text, ...options }); drawText(text, options); };
+      return page;
+    };
+    return doc;
+  };
+  return { pages, library: { ...PDFLib, PDFDocument: { create } } };
+}
+const items = (n, sign = '×') => Array.from({ length: n }, (_, i) => ({ front: `${i + 1} ${sign} 2 = .`, back: String((i + 1) * 2) }));
+const has = (page, text) => page.some((t) => t.text.includes(text));
+
+test('cards (drilkaartjes) come in a set (pakje) for each learner (leerling), with the name on both sides', async () => {
+  const { pages, library } = recordTexts();
+  await helpers.swBuildCardsPdf(library, { title: 'Tafels', subtitle: 'Tafel van 2', presetId: '3x6', sets: [{ name: 'Amina', items: items(20) }, { name: 'Bram', items: items(18) }] });
+  assert.deepEqual(pages.map((page) => ['Amina', 'Bram'].filter((name) => has(page, name)).join()), ['Amina', 'Amina', 'Amina', 'Amina', 'Bram', 'Bram']);
+  assert.ok(has(pages[0], 'Blad 1/2') && has(pages[2], 'Blad 2/2') && has(pages[4], 'Blad 1/1'), 'a set counts its own sheets');
+  assert.ok(has(pages[0], 'Tafels  ·  Tafel van 2'), 'the title stays');
+});
+
+test('a long name gets smaller, so that it stays in its width', async () => {
+  const { pages, library } = recordTexts(), name = 'Maximiliaan-Alexander Van den Broeck-Vandermeersch de Montmorency';
+  await helpers.swBuildCardsPdf(library, { title: 'Tafels', presetId: '5x9', sets: [{ name, items: items(45) }] });
+  const { size, font } = pages[0].find((t) => t.text === name);
+  assert.ok(size < 12 && font.widthOfTextAtSize(name, size) <= 0.48 * 186 * helpers.SW_MM + 0.01, `size ${size}`);
+});
+
+test('a worksheet (invulblad) comes as often as asked, and the answers once at the end', async () => {
+  const { pages, library } = recordTexts();
+  await helpers.swBuildWorksheetPdf(library, { title: 'Tafels', presetId: '2x15', items: [...items(30), ...items(30, '+')], copies: 3 });
+  const headings = ['Tafels — Invulblad 1', 'Tafels — Invulblad 2', 'Tafels — Verbetersleutel 1', 'Tafels — Verbetersleutel 2'];
+  assert.deepEqual(pages.map((page) => headings.findIndex((heading) => has(page, heading))), [0, 1, 0, 1, 0, 1, 2, 3]);
+  assert.ok(has(pages[0], '× 2') && has(pages[1], '+ 2') && has(pages[6], '× 2') && has(pages[7], '+ 2'));
+});
+
+test('a worksheet and its answers have the name of the learner', async () => {
+  const { pages, library } = recordTexts();
+  await helpers.swBuildWorksheetPdf(library, { title: 'Tafels', presetId: '2x15', sets: [{ name: 'Amina', items: items(30) }, { name: 'Bram', items: items(30) }] });
+  assert.deepEqual(pages.map((page) => [page.find((t) => ['Amina', 'Bram'].includes(t.text)).text, has(page, 'Verbetersleutel')]), [['Amina', false], ['Bram', false], ['Amina', true], ['Bram', true]]);
+});

@@ -9,6 +9,7 @@
 <!-- Local libraries (classic scripts, also work from file://). Remove what you do not use.
      Available in libraries/: interact.min.js (dragging), three.iife.min.js (3D, window.THREE) and pdf-lib.min.js (PDF, window.PDFLib). -->
 <script src="./vendor/interact.min.js"></script>
+<script src="./vendor/pdf-lib.min.js"></script>
 <script src="./speech/speech.js"></script>
 <style>
 /* ============================================================================
@@ -726,7 +727,8 @@ html[data-sw-reading='large'] .sw-print-actions .sw-button { min-height: 2.15rem
    chance, with the hint), afterCorrect ('read': also after a correct answer the explanation, with Next;
    'first': only the first 2 times per skill and level),
    layout ('naast', 'gestapeld', 'podium', 'eigen'), questionOnTop, header, milestones,
-   endText, chooseSkill, variants ({ '<id>': { fields } }: per variant the fields that it replaces).
+   endText, chooseSkill, print and marking (questions on paper, and a sheet that the app marks),
+   variants ({ '<id>': { fields } }: per variant the fields that it replaces).
    Always give answer() text. See README.md.
    For your own CSS classes, use an app prefix (for example .bl-…) to avoid clashes.
    ============================================================================ */
@@ -747,6 +749,35 @@ const unique = (rnd, n, make) => { const s = new Set(); let i = 0; while (s.size
 const pairs = (text) => Object.fromEntries(text.split(' ').filter(Boolean).map((x) => x.split('=')));
 const asText = (obj) => Object.entries(obj).map(([k, v]) => `${k}=${v}`).sort().join(' ');
 const cardSvg = (a, b, mark) => `<svg viewBox="0 0 200 120" role="img" aria-label="${a} en ${b}"><rect class="dm-face${mark === a ? ' is-correct' : ''}" x="10" y="20" width="80" height="80" rx="16"/><text class="dm-text" x="50" y="70" font-size="${a > 99 ? 28 : 36}" text-anchor="middle">${a}</text><rect class="dm-face${mark === b ? ' is-correct' : ''}" x="110" y="20" width="80" height="80" rx="16"/><text class="dm-text" x="150" y="70" font-size="${b > 99 ? 28 : 36}" text-anchor="middle">${b}</text></svg>`;
+
+// On paper: a short question and its answer, also for an item (opgave) that is a bigger task on the screen. On a sheet (blad) that the
+// app marks, the learner (leerling) colors one of the choices.
+const PAPER = {
+  vergelijken: ({ a, b, correct }) => ({ front: `Grootste: ${a} of ${b}?`, back: correct, choices: [String(a), String(b)] }),
+  ordenen: ({ numbers }) => ({ front: `Kleinste: ${numbers.slice(0, 3).join(', ')}?`, back: String(Math.min(...numbers.slice(0, 3))), choices: numbers.slice(0, 3).map(String) }),
+  koppelen: ({ numbers }) => ({ front: `${numbers[0]} in letters`, back: WORDS[numbers[0]], choices: numbers.slice(0, 3).map((n) => WORDS[n]).sort() }),
+  sorteren: ({ numbers: [n] }) => ({ front: `${n}: even of oneven?`, back: n % 2 ? 'oneven' : 'even', choices: ['even', 'oneven'] }),
+  aantikken: ({ limit, numbers: [n] }) => ({ front: `${n} > ${limit}: ja of nee?`, back: n > limit ? 'ja' : 'nee', choices: ['ja', 'nee'] }),
+};
+// The sheet, in mm from the top left of the page. The app draws and reads a box at the same place.
+const SHEET = { count: 12, left: 26, box: 6, rowY: (i) => 64 + i * 15.5, choiceX: (i) => 96 + i * 30 };
+// The same number and settings always give the same questions. No scores here: those change between the printing and the marking.
+const sheetQuestions = (start, settings) => EXERCISE.print.makeItems(settings, { count: SHEET.count, rnd: makeRnd(start) });
+const hash = (text) => [...text].reduce((h, letter) => Math.imul(h ^ letter.codePointAt(0), 16777619), 2166136261) >>> 0;
+const hashOfQuestions = (questions) => hash(questions.map((q) => q.front).join());
+/** How much of a box is colored in, from 0 to about 1, compared with the paper to the left of it. */
+function colorIn(image, pixelAt, x, y) {
+  const light = (left, top, size) => {
+    let sum = 0;
+    for (let i = 0; i < 144; i++) {
+      const [px, py] = pixelAt(left + ((i % 12) * size) / 11, top + (Math.floor(i / 12) * size) / 11).map(Math.round);
+      const at = (Math.min(image.height - 1, Math.max(0, py)) * image.width + Math.min(image.width - 1, Math.max(0, px))) * 4;
+      sum += image.data[at] + image.data[at + 1] + image.data[at + 2];
+    }
+    return sum;
+  };
+  return 1 - light(x + 1.5, y + 1.5, SHEET.box - 3) / Math.max(1, light(x - 4, y + 1.5, SHEET.box - 3));
+}
 
 // A variant: other skills and numbers, with the title, the intro, the start picture and the choices that belong to it.
 const variant = (skills, range, what, start) => ({
@@ -905,6 +936,64 @@ const EXERCISE = {
     if (item.skill === 'sorteren') return asText(Object.fromEntries(item.numbers.map((x) => [x, Number(String(x)[0]) % 2 ? 'oneven' : 'even'])));
     return item.numbers.filter((x) => x >= item.limit).sort((x, y) => x - y).join(' ');
   },
+  // Cards (drilkaartjes) and worksheets (invulbladen), with vendor/pdf-lib.min.js (README.md, "Op papier").
+  print: {
+    title: 'Op papier',
+    buttonLabel: 'Op papier',
+    worksheetPresets: ['2x15'],
+    describe: ({ skills }) => skills.map((s) => SKILL_LABELS[s]).join(', '),
+    // Exactly `count` questions. `front` asks, `back` answers. `scores` has the last scores of one learner (leerling) for each item
+    // (opgave), the oldest first: every second question is then one that went wrong the last time, as long as there are.
+    makeItems({ skills, startNiveau = 1 }, { count, rnd, scores = {} }) {
+      const wrong = Object.keys(scores).filter((id) => scores[id].at(-1) < 1).map((id) => EXERCISE.itemFromId(id)).filter((item) => skills.includes(item?.skill));
+      const hard = wrong.map((item) => ({ item, ...PAPER[item.skill](item) })), seen = new Set(hard.map(({ front }) => front));
+      const draw = (skill) => {
+        for (let i = 0; i < 20; i++) {
+          const item = EXERCISE.makeItem(skill, startNiveau, rnd), question = { item, ...PAPER[skill](item) };
+          if (!seen.has(question.front)) { seen.add(question.front); return question; }
+        }
+        seen.clear(); // a small pool: each question comes again
+        return draw(skill);
+      };
+      return Array.from({ length: count }, (_, i) => (i % 2 && hard.shift()) || draw(skills[i % skills.length]));
+    },
+    // One sheet (blad) for a learner. Draws it on an empty A4 page, and gives what marking() needs to find the questions back: at most
+    // 170 times 0 or 1. Schoolwijs keeps the corners and the band at the bottom for its code (README.md, "Op papier").
+    async sheet({ page, PDFLib, fonts, learner, className, settings, rnd, pdfText, drawName, drawBrand }) {
+      const mm = 72 / 25.4, fromTop = (y) => (297 - y) * mm;
+      const write = (text, x, y, size = 12, font = fonts.regular) => page.drawText(pdfText(text), { x: x * mm, y: fromTop(y), size, font });
+      const start = Math.floor(rnd() * 2 ** 32), questions = sheetQuestions(start, settings);
+      write(`${EXERCISE.title}${className && ` · ${className}`}`, SHEET.left, 34, 15, fonts.bold);
+      write('Kleur bij elke vraag het vakje van het juiste antwoord.', SHEET.left, 52, 11);
+      questions.forEach(({ front, choices }, row) => {
+        const y = SHEET.rowY(row);
+        write(`${row + 1}.  ${front}`, SHEET.left, y + 4.5);
+        choices.forEach((choice, i) => {
+          page.drawRectangle({ x: SHEET.choiceX(i) * mm, y: fromTop(y + SHEET.box), width: SHEET.box * mm, height: SHEET.box * mm, borderWidth: 0.8, borderColor: PDFLib.rgb(0, 0, 0) });
+          write(choice, SHEET.choiceX(i) + SHEET.box + 2, y + 4.5);
+        });
+      });
+      drawBrand({ x: SHEET.left * mm, y: fromTop(290), height: 14 });
+      await drawName({ x: SHEET.left * mm, y: fromTop(43), width: 158 * mm });
+      return [start, hash(learner.id), hashOfQuestions(questions)].map((n) => n.toString(2).padStart(32, '0')).join('');
+    },
+  },
+  // Marks (nakijken) one sheet. pixelAt(x, y) gives the pixel of a place on the page in mm. null: the app cannot mark this sheet, such
+  // as one with the questions of an older version.
+  marking({ image, pixelAt, data, settings, classmates }) {
+    const [start, learnerHash, questionsHash] = data.slice(0, 96).match(/.{32}/g).map((bits) => parseInt(bits, 2));
+    const questions = sheetQuestions(start, settings);
+    if (hashOfQuestions(questions) !== questionsHash) return null;
+    const answers = questions.map(({ item, front, back, choices }, row) => {
+      const y = SHEET.rowY(row), ink = choices.map((_, i) => colorIn(image, pixelAt, SHEET.choiceX(i), y));
+      const colored = choices.filter((_, i) => ink[i] > 0.2), isClear = colored.length < 2 && !ink.some((dark) => dark > 0.08 && dark <= 0.2);
+      const verdict = !isClear ? 'unsure' : !colored.length ? 'empty' : colored[0] === back ? 'right' : 'wrong';
+      // Only the choices, because the teacher sees the question as text, next to this part of the picture.
+      const answer = { item: item.id, skills: [item.skill], prompt: front, expected: back, verdict, area: { x: SHEET.choiceX(0) - 3, y: y - 3, w: SHEET.choiceX(3) - SHEET.choiceX(0), h: SHEET.box + 6 } };
+      return verdict === 'wrong' ? { ...answer, response: colored[0] } : answer;
+    });
+    return { learner: classmates.find(({ id }) => hash(id) === learnerHash)?.id ?? null, answers };
+  },
   // Milestones (2–5): what the learner can do now. Never speed or number of plays.
   milestones: [
     { id: 'vergelijken-niveau-3', check: (s) => s.model.vergelijken?.level >= 3 },
@@ -937,7 +1026,7 @@ const EXERCISE = {
      the skills that had too few get their turn, in the order of the learning path
    ============================================================================ */
 // The version of part 4 and TEMPLATE-COMPONENTS. An app takes it over with tools/upgrade_motor.mjs. Raise it when you change them.
-const SW_ENGINE_VERSION = 16;
+const SW_ENGINE_VERSION = 17;
 const LEVEL_UP = 3, LEVEL_DOWN = 2, MASTERED = 3, RETRY_AFTER = 3, MAX_RETRY = 2;
 // EXERCISE.retry = { max }: how often a wrong item comes back in the series (default 2).
 const retryMax = () => EXERCISE.retry?.max ?? MAX_RETRY;
@@ -964,6 +1053,8 @@ function registerError(msg) {
   html.dataset.swErrors = String(errors.length);
   html.dataset.swErrorList = JSON.stringify(errors.slice(0, 5));
 }
+/** Also tells Schoolwijs, which listens to the errors of the page. Safari has reportError since 15.4. */
+const swReportError = (error) => (window.reportError ? window.reportError(error) : registerError(error?.message ?? error));
 window.addEventListener('error', (e) => registerError(e.message));
 window.addEventListener('unhandledrejection', (e) => registerError(e.reason?.message ?? e.reason));
 html.dataset.swErrors = '0';
@@ -2142,10 +2233,44 @@ function swFitTextSize(font, text, maxWidth, startSize, minSize = 7.5) {
   return Math.max(minSize, size);
 }
 
-async function swBuildCardsPdf(PDFLib, { title, subtitle = '', presetId = '5x9', items = [], accent = '#28543e' }) {
+// A hidden frame gets one tick of a timer per second, so pdf-lib must not wait for a timer while it writes the file.
+const SW_PDF_AT_ONCE = { objectsPerTick: Infinity };
+
+const SW_NAME_PIXELS = 80; // the letters of a name in a picture
+/** The name as a PNG image, in this color. */
+function swPictureOfName(name, { red, green, blue }) {
+  const canvas = document.createElement('canvas'), pen = canvas.getContext('2d'), font = `700 ${SW_NAME_PIXELS}px Helvetica, Arial, sans-serif`;
+  pen.font = font;
+  canvas.width = Math.ceil(pen.measureText(name).width);
+  canvas.height = SW_NAME_PIXELS * 1.5;
+  pen.font = font; // a new size takes the font away
+  pen.fillStyle = `rgb(${[red, green, blue].map((v) => Math.round(v * 255)).join(', ')})`;
+  pen.fillText(name, 0, SW_NAME_PIXELS);
+  return canvas.toDataURL('image/png');
+}
+/**
+ * A name on the page, smaller when it does not fit in the width. Never leave a letter out of a name: one that the font of the PDF does
+ * not have makes the name a picture.
+ */
+async function swDrawName(page, name, { x, y, width, size, font, color }) {
+  const text = name.normalize('NFC');
+  if (swPdfText(text) === text) {
+    page.drawText(text, { x, y, size: Math.min(size, (size * width) / font.widthOfTextAtSize(text, size)), font, color });
+    return;
+  }
+  const image = await page.doc.embedPng(swPictureOfName(text, color)), scale = Math.min(size / SW_NAME_PIXELS, width / image.width);
+  page.drawImage(image, { x, y: y - (image.height - SW_NAME_PIXELS) * scale, width: image.width * scale, height: image.height * scale });
+}
+
+/** The pages of all sets (pakjes). A set starts on a new page. `number` and `count` are those of the page in its set. */
+const swPagesOf = (sets, perPage) => sets.flatMap(({ name, items }) => {
+  const count = Math.max(1, Math.ceil(items.length / perPage));
+  return Array.from({ length: count }, (_, i) => ({ name, number: i + 1, count, slice: items.slice(i * perPage, (i + 1) * perPage) }));
+});
+
+/** `sets` is [{ name?, items }]: one for the class, or one with a name for each learner (leerling). */
+async function swBuildCardsPdf(PDFLib, { title, subtitle = '', presetId = '5x9', items = [], sets = [{ items }], accent = '#28543e' }) {
   const p = SW_CARD_PRESETS[presetId] ?? SW_CARD_PRESETS['5x9'];
-  const perSheet = p.cols * p.rows;
-  const sheetCount = Math.max(1, Math.ceil(items.length / perSheet));
   const { PDFDocument, StandardFonts, rgb } = PDFLib;
   const doc = await PDFDocument.create();
   const fontBold = await doc.embedFont(StandardFonts.HelveticaBold);
@@ -2183,20 +2308,21 @@ async function swBuildCardsPdf(PDFLib, { title, subtitle = '', presetId = '5x9',
   const safeTitle = swPdfText(title || 'Drilkaartjes');
   const safeSub = swPdfText(subtitle);
 
-  for (let s = 0; s < sheetCount; s++) {
-    const slice = items.slice(s * perSheet, (s + 1) * perSheet);
+  for (const { name, number, count, slice } of swPagesOf(sets, p.cols * p.rows)) {
 
     // Front page
     const front = doc.addPage([pageW, pageH]);
     const barH = 10 * SW_MM;
     const barY = (SW_A4_H_MM - 12 - 10) * SW_MM;
     front.drawRectangle({ x: gx, y: barY, width: gw, height: barH, color: accentColor });
-    const titleSize = swFitTextSize(fontBold, safeTitle, gw * 0.48, 12, 9);
-    front.drawText(safeTitle, { x: gx + 3.5 * SW_MM, y: barY + (barH - titleSize * 0.72) / 2, size: titleSize, font: fontBold, color: white });
-    if (safeSub) {
-      const subSize = swFitTextSize(fontReg, safeSub, gw * 0.46, 9.5, 7);
-      const subW = fontReg.widthOfTextAtSize(safeSub, subSize);
-      front.drawText(safeSub, { x: gx + gw - 3.5 * SW_MM - subW, y: barY + (barH - subSize * 0.72) / 2, size: subSize, font: fontReg, color: white });
+    const titleSize = swFitTextSize(fontBold, safeTitle, gw * 0.48, 12, 9), left = { x: gx + 3.5 * SW_MM, y: barY + (barH - titleSize * 0.72) / 2, size: titleSize, font: fontBold, color: white };
+    if (name) await swDrawName(front, name, { ...left, size: 12, width: gw * 0.48 });
+    else front.drawText(safeTitle, left);
+    const right = name ? [safeTitle, safeSub].filter(Boolean).join('  ·  ') : safeSub; // the name takes the place of the title
+    if (right) {
+      const subSize = swFitTextSize(fontReg, right, gw * 0.46, 9.5, 7);
+      const subW = fontReg.widthOfTextAtSize(right, subSize);
+      front.drawText(right, { x: gx + gw - 3.5 * SW_MM - subW, y: barY + (barH - subSize * 0.72) / 2, size: subSize, font: fontReg, color: white });
     }
     drawGrid(front);
 
@@ -2216,14 +2342,15 @@ async function swBuildCardsPdf(PDFLib, { title, subtitle = '', presetId = '5x9',
     }
 
     swDrawSchoolwijsBrand(front, PDFLib, { x: gx, y: 6.2 * SW_MM, height: 5.4 * SW_MM });
-    const footRight = swPdfText(`Blad ${s + 1}/${sheetCount}  ·  Dubbelzijdig afdrukken: omslaan langs lange zijde`);
+    const footRight = swPdfText(`Blad ${number}/${count}  ·  Dubbelzijdig afdrukken: omslaan langs lange zijde`);
     const frW = fontReg.widthOfTextAtSize(footRight, 7.5);
     front.drawText(footRight, { x: gx + gw - frW, y: 7.9 * SW_MM, size: 7.5, font: fontReg, color: mutedColor });
 
     // Back page (horizontally mirrored for exact long-edge duplex alignment)
     const back = doc.addPage([pageW, pageH]);
-    const backNote = swPdfText(`Achterkant  ·  Blad ${s + 1}/${sheetCount}`);
-    back.drawText(backNote, { x: gx, y: (SW_A4_H_MM - 18) * SW_MM, size: 8, font: fontReg, color: mutedColor });
+    const backNote = swPdfText(`Achterkant  ·  Blad ${number}/${count}`), backY = (SW_A4_H_MM - 18) * SW_MM;
+    back.drawText(backNote, { x: name ? gx + gw - fontReg.widthOfTextAtSize(backNote, 8) : gx, y: backY, size: 8, font: fontReg, color: mutedColor });
+    if (name) await swDrawName(back, name, { x: gx, y: backY, width: gw * 0.6, size: 12, font: fontBold, color: inkColor });
     drawGrid(back);
 
     for (let i = 0; i < slice.length; i++) {
@@ -2242,15 +2369,16 @@ async function swBuildCardsPdf(PDFLib, { title, subtitle = '', presetId = '5x9',
     }
 
     swDrawSchoolwijsBrand(back, PDFLib, { x: gx, y: 6.2 * SW_MM, height: 5.4 * SW_MM });
-    const backFootRight = swPdfText(`${safeTitle}  ·  Achterkant ${s + 1}/${sheetCount}`);
+    const backFootRight = swPdfText(`${safeTitle}  ·  Achterkant ${number}/${count}`);
     const bfrW = fontReg.widthOfTextAtSize(backFootRight, 7.5);
     back.drawText(backFootRight, { x: gx + gw - bfrW, y: 7.9 * SW_MM, size: 7.5, font: fontReg, color: mutedColor });
   }
 
-  return doc.save();
+  return doc.save(SW_PDF_AT_ONCE);
 }
 
-async function swBuildWorksheetPdf(PDFLib, { title, subtitle = '', presetId = '2x15', items = [], includeKey = true, accent = '#28543e' }) {
+/** `sets` as for the cards. The file has all pages, `copies` times, and then the answers (verbetersleutel) of each page once. */
+async function swBuildWorksheetPdf(PDFLib, { title, subtitle = '', presetId = '2x15', items = [], sets = [{ items }], copies = 1, includeKey = true, accent = '#28543e' }) {
   const p = SW_WORKSHEET_PRESETS[presetId] ?? SW_WORKSHEET_PRESETS['2x15'];
   const { PDFDocument, StandardFonts, rgb } = PDFLib;
   const doc = await PDFDocument.create();
@@ -2272,15 +2400,15 @@ async function swBuildWorksheetPdf(PDFLib, { title, subtitle = '', presetId = '2
 
   const safeTitle = swPdfText(title || 'Invulblad');
   const safeSub = swPdfText(subtitle);
-  const perPage = p.cols * p.rows;
-  const slice = items.slice(0, perPage);
+  const pages = swPagesOf(sets, p.cols * p.rows);
 
-  const drawPage = (isKey) => {
+  const drawPage = async ({ name, number, count, slice }, isKey) => {
     const page = doc.addPage([pageW, pageH]);
+    const what = `${isKey ? 'Verbetersleutel' : 'Invulblad'}${count > 1 ? ` ${number}` : ''}`;
     const barH = 11 * SW_MM;
     const barY = (SW_A4_H_MM - 13 - 11) * SW_MM;
     page.drawRectangle({ x: gx, y: barY, width: gw, height: barH, color: accentColor });
-    const heading = swPdfText(isKey ? `${safeTitle} — Verbetersleutel` : `${safeTitle} — Invulblad`);
+    const heading = swPdfText(`${safeTitle} — ${what}`);
     const headSize = swFitTextSize(fontBold, heading, gw * 0.58, 12.5, 9);
     page.drawText(heading, { x: gx + 3.5 * SW_MM, y: barY + (barH - headSize * 0.72) / 2, size: headSize, font: fontBold, color: white });
     if (safeSub) {
@@ -2289,15 +2417,15 @@ async function swBuildWorksheetPdf(PDFLib, { title, subtitle = '', presetId = '2
       page.drawText(safeSub, { x: gx + gw - 3.5 * SW_MM - subW, y: barY + (barH - subSize * 0.72) / 2, size: subSize, font: fontReg, color: white });
     }
 
+    const metaY = (SW_A4_H_MM - 33) * SW_MM;
+    const nameAt = { x: gx + 14 * SW_MM, y: metaY, width: 98 * SW_MM, size: 13, font: fontBold, color: inkColor };
+    if (name || !isKey) page.drawText('Naam:', { x: gx, y: metaY, size: 10.5, font: fontBold, color: inkColor });
+    else page.drawText('Antwoorden ter controle (zelfde volgorde als het invulblad).', { x: gx, y: metaY, size: 9.5, font: fontReg, color: mutedColor });
+    if (name) await swDrawName(page, name, nameAt);
     if (!isKey) {
-      const metaY = (SW_A4_H_MM - 33) * SW_MM;
-      page.drawText('Naam:', { x: gx, y: metaY, size: 10.5, font: fontBold, color: inkColor });
-      page.drawLine({ start: { x: gx + 14 * SW_MM, y: metaY - 1 }, end: { x: gx + 112 * SW_MM, y: metaY - 1 }, color: lineColor, thickness: 0.7 });
+      if (!name) page.drawLine({ start: { x: nameAt.x, y: metaY - 1 }, end: { x: nameAt.x + nameAt.width, y: metaY - 1 }, color: lineColor, thickness: 0.7 });
       page.drawText('Datum:', { x: gx + 120 * SW_MM, y: metaY, size: 10.5, font: fontBold, color: inkColor });
       page.drawLine({ start: { x: gx + 136 * SW_MM, y: metaY - 1 }, end: { x: gx + gw, y: metaY - 1 }, color: lineColor, thickness: 0.7 });
-    } else {
-      const noteY = (SW_A4_H_MM - 33) * SW_MM;
-      page.drawText('Antwoorden ter controle (zelfde volgorde als het invulblad).', { x: gx, y: noteY, size: 9.5, font: fontReg, color: mutedColor });
     }
 
     const colGapMm = p.cols === 3 ? 8 : 14;
@@ -2329,14 +2457,14 @@ async function swBuildWorksheetPdf(PDFLib, { title, subtitle = '', presetId = '2
     }
 
     swDrawSchoolwijsBrand(page, PDFLib, { x: gx, y: 6.5 * SW_MM, height: 5.4 * SW_MM });
-    const footRight = swPdfText(`${safeTitle}  ·  ${isKey ? 'Verbetersleutel' : 'Invulblad'}`);
+    const footRight = swPdfText(`${safeTitle}  ·  ${what}`);
     const frW = fontReg.widthOfTextAtSize(footRight, 7.5);
     page.drawText(footRight, { x: gx + gw - frW, y: 8.2 * SW_MM, size: 7.5, font: fontReg, color: mutedColor });
   };
 
-  drawPage(false);
-  if (includeKey) drawPage(true);
-  return doc.save();
+  for (let i = 0; i < copies; i++) for (const page of pages) await drawPage(page, false);
+  if (includeKey) for (const page of pages) await drawPage(page, true);
+  return doc.save(SW_PDF_AT_ONCE);
 }
 /* <<< PRINT-PDF */
 
@@ -2381,10 +2509,30 @@ function showScreen(id) {
 function cleanUp() { while (cleanups.length) { try { cleanups.pop()(); } catch (e) { console.warn(e); } } keyChoice = null; swStopSpeaking(); sw.item?.(null); }
 
 const swCanPrint = () => Boolean(EXERCISE.print && typeof EXERCISE.print.makeItems === 'function' && window.PDFLib);
+const swPrintRnd = () => makeRnd(SHOT ? 12345 : ((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0));
+/** The PDF of a kind ('cards' or 'worksheet'), with the settings of now: for the class, or with a set (pakje) for each of the learners (leerlingen). */
+function swMakePdf({ kind, preset, pages = 1, copies = 1, includeKey = true, learners = [null] }) {
+  const cfg = EXERCISE.print, chosen = settings(), isCards = kind === 'cards';
+  const { cols, rows } = (isCards ? SW_CARD_PRESETS : SW_WORKSHEET_PRESETS)[preset];
+  const rnd = swPrintRnd();
+  const sets = learners.map((learner) => ({ name: learner?.alias, items: cfg.makeItems(chosen, { count: cols * rows * pages, kind, preset, rnd, scores: learner?.scores }) }));
+  if (sets.some(({ items }) => !items?.length)) throw new Error('EXERCISE.print.makeItems gaf geen opgaven');
+  const accent = getComputedStyle(html).getPropertyValue('--app-accent').trim() || undefined;
+  const options = { title: cfg.pdfTitle || EXERCISE.title, subtitle: cfg.describe?.(chosen), presetId: preset, sets, accent };
+  return isCards ? swBuildCardsPdf(window.PDFLib, options) : swBuildWorksheetPdf(window.PDFLib, { ...options, copies, includeKey });
+}
+const SW_PDF_NAMES = { cards: 'drilkaartjes', worksheet: 'invulblad', sheet: 'bladen' };
+function swGivePdf(bytes, kind) {
+  const name = EXERCISE.print.filename?.(settings(), kind) ?? `${SW_VARIANT ?? 'oefening'}-${SW_PDF_NAMES[kind]}`;
+  return sw.print.pdf({ bytes, filename: name.toLowerCase().endsWith('.pdf') ? name : `${name}.pdf` });
+}
+const swWorksheetPresets = () => (EXERCISE.print.worksheetPresets?.length ? EXERCISE.print.worksheetPresets : ['2x15', '3x15']).filter((id) => SW_WORKSHEET_PRESETS[id]);
+const swWorksheetPreset = () => { const ids = swWorksheetPresets(), own = EXERCISE.print.defaultWorksheetPreset; return ids.includes(own) ? own : ids[0]; };
 let swPrintState = null;
 
 function swEnsurePrintUi() {
-  if (!swCanPrint()) return;
+  // A guest (gast) and a teacher (leerkracht) who tries the app have the button "Op papier" of Schoolwijs beside the app.
+  if (!swCanPrint() || ['guest', 'preview'].includes(ctx.mode)) return;
   const actions = document.querySelector('#start .actions');
   if (actions && !$('printButton')) {
     const btn = document.createElement('button');
@@ -2392,7 +2540,7 @@ function swEnsurePrintUi() {
     btn.type = 'button';
     btn.className = 'sw-button sw-button--secondary sw-print-trigger';
     btn.textContent = EXERCISE.print.buttonLabel ?? 'Print drilkaartjes';
-    btn.addEventListener('click', () => showPrint(true));
+    btn.addEventListener('click', showPrint);
     actions.append(btn);
   }
   if (!$('printSheet')) {
@@ -2412,13 +2560,13 @@ function swRenderPrintOptions() {
   const cur = settings();
   const kinds = cfg.kinds?.length ? cfg.kinds : ['cards', 'worksheet'];
   const cardPresets = (cfg.cardPresets?.length ? cfg.cardPresets : ['5x9', '4x8', '3x6']).filter((id) => SW_CARD_PRESETS[id]);
-  const wsPresets = (cfg.worksheetPresets?.length ? cfg.worksheetPresets : ['2x15', '3x15']).filter((id) => SW_WORKSHEET_PRESETS[id]);
+  const wsPresets = swWorksheetPresets();
   const maxSheets = Math.max(1, Math.min(4, Number(typeof cfg.maxSheets === 'function' ? cfg.maxSheets(cur) : cfg.maxSheets) || 2));
 
   swPrintState ??= {
     kind: kinds.includes(cfg.defaultKind) ? cfg.defaultKind : kinds[0],
     cardPreset: cardPresets.includes(cfg.defaultCardPreset) ? cfg.defaultCardPreset : cardPresets[0],
-    worksheetPreset: wsPresets.includes(cfg.defaultWorksheetPreset) ? cfg.defaultWorksheetPreset : wsPresets[0],
+    worksheetPreset: swWorksheetPreset(),
     sheets: 1,
     includeKey: true,
   };
@@ -2475,10 +2623,7 @@ function swRenderPrintOptions() {
   measureOverflow();
 }
 
-function showPrint(fromStart = false) {
-  if (!swCanPrint()) return showStart();
-  swEnsurePrintUi();
-  $('printBackButton').hidden = !fromStart;
+function showPrint() {
   swRenderPrintOptions();
   swPhase('print');
   showScreen('printSheet');
@@ -2492,28 +2637,9 @@ async function swDownloadPrintPdf() {
   btn.disabled = true;
   status.textContent = 'PDF wordt gemaakt…';
   try {
-    const cfg = EXERCISE.print;
-    const cur = settings();
-    const accent = getComputedStyle(document.documentElement).getPropertyValue('--app-accent').trim() || '#28543e';
-    const pdfTitle = cfg.pdfTitle || EXERCISE.title;
-    const subtitle = cfg.describe ? cfg.describe(cur) : '';
-    const genRnd = makeRnd(SHOT ? 12345 : ((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0));
-    let bytes;
-    if (swPrintState.kind === 'cards') {
-      const p = SW_CARD_PRESETS[swPrintState.cardPreset];
-      const count = p.cols * p.rows * swPrintState.sheets;
-      const items = cfg.makeItems(cur, { count, kind: 'cards', preset: swPrintState.cardPreset, rnd: genRnd });
-      bytes = await swBuildCardsPdf(window.PDFLib, { title: pdfTitle, subtitle, presetId: swPrintState.cardPreset, items, accent });
-    } else {
-      const p = SW_WORKSHEET_PRESETS[swPrintState.worksheetPreset];
-      const count = p.cols * p.rows;
-      const items = cfg.makeItems(cur, { count, kind: 'worksheet', preset: swPrintState.worksheetPreset, rnd: genRnd });
-      bytes = await swBuildWorksheetPdf(window.PDFLib, { title: pdfTitle, subtitle, presetId: swPrintState.worksheetPreset, items, includeKey: swPrintState.includeKey, accent });
-    }
-    const baseName = cfg.filename ? cfg.filename(cur, swPrintState.kind) : `${SW_VARIANT ?? 'oefening'}-${swPrintState.kind === 'cards' ? 'drilkaartjes' : 'invulblad'}.pdf`;
-    const filename = baseName.toLowerCase().endsWith('.pdf') ? baseName : `${baseName}.pdf`;
-    if (!sw.print?.pdf) throw new Error('Printen wordt niet ondersteund door deze omgeving.');
-    await sw.print.pdf({ bytes, filename });
+    const { kind, cardPreset, worksheetPreset, sheets, includeKey } = swPrintState;
+    const bytes = await swMakePdf(kind === 'cards' ? { kind, preset: cardPreset, pages: sheets } : { kind, preset: worksheetPreset, includeKey });
+    await swGivePdf(bytes, kind);
     status.textContent = 'PDF is klaar!';
   } catch (e) {
     console.warn('print.pdf', e);
@@ -2521,6 +2647,56 @@ async function swDownloadPrintPdf() {
   } finally {
     btn.disabled = false;
   }
+}
+
+// ---------- Requests (verzoeken): what Schoolwijs asks the app to make ----------
+// Nobody sees the app then. So it draws nothing, and waits for no click and no requestAnimationFrame: a hidden frame gets none.
+
+/** Each learner (leerling) with their scores for each item (opgave), or [null] when the whole class gets the same. */
+async function swLearners() {
+  if (!ctx.classmates) return [null];
+  if (!ctx.classmates.length) throw new Error('Er is geen leerling om iets voor af te drukken');
+  const scores = await sw.evidence.ofClass();
+  return ctx.classmates.map((learner) => ({ ...learner, scores: scores[learner.id] ?? {} }));
+}
+/** One sheet (blad) for each learner that Schoolwijs reads later: the app draws the questions, and the engine the code of Schoolwijs. */
+async function swMakeSheets(learners) {
+  const PDFLib = window.PDFLib, { PDFDocument, StandardFonts, rgb } = PDFLib, doc = await PDFDocument.create();
+  const fonts = { regular: await doc.embedFont(StandardFonts.Helvetica), bold: await doc.embedFont(StandardFonts.HelveticaBold) };
+  for (const learner of learners) {
+    // A series of numbers for each learner: a start number out of one series gives the rest of that series again.
+    const rnd = swPrintRnd(), page = doc.addPage([SW_A4_W_MM * SW_MM, SW_A4_H_MM * SW_MM]);
+    const data = await EXERCISE.print.sheet({
+      page, PDFLib, fonts, learner, className: ctx.class?.name ?? '', settings: settings(), rnd, pdfText: swPdfText,
+      drawName: (options) => swDrawName(page, learner.alias, { size: 13, font: fonts.bold, color: rgb(0, 0, 0), ...options }),
+      drawBrand: (options) => swDrawSchoolwijsBrand(page, PDFLib, options),
+    });
+    for (const { x, y, w, h } of await sw.print.code(data)) page.drawRectangle({ x: x * SW_MM, y: (SW_A4_H_MM - y - h) * SW_MM, width: w * SW_MM, height: h * SW_MM, color: rgb(0, 0, 0) });
+  }
+  return doc.save(SW_PDF_AT_ONCE);
+}
+async function swPrintRequest({ kind, perPage, pages, copies }) {
+  if (!swCanPrint()) throw new Error('EXERCISE.print of vendor/pdf-lib.min.js ontbreekt');
+  if (kind === 'sheet' && EXERCISE.print.sheet && ctx.classmates) return swGivePdf(await swMakeSheets(await swLearners()), kind);
+  const presets = { cards: Object.keys(SW_CARD_PRESETS).find((id) => SW_CARD_PRESETS[id].cols * SW_CARD_PRESETS[id].rows === perPage), worksheet: swWorksheetPreset() };
+  if (!presets[kind]) throw new Error(`Dit kan niet op papier: ${JSON.stringify(ctx.request)}`);
+  await swGivePdf(await swMakePdf({ kind, preset: presets[kind], pages, copies, learners: await swLearners() }), kind);
+}
+/** Reads each sheet that Schoolwijs gives. The next one comes after the reply, so a sheet on which the app fails also gets one: nobody's, without answers. */
+function swMarkingRequest() {
+  if (!EXERCISE.marking) throw new Error('EXERCISE.marking ontbreekt');
+  sw.on('sheet', async ({ id, image, map: m, data }) => {
+    const pixelAt = (x, y) => { const depth = m[6] * x + m[7] * y + 1; return [(m[0] * x + m[1] * y + m[2]) / depth, (m[3] * x + m[4] * y + m[5]) / depth]; };
+    let marked = null;
+    try { marked = await EXERCISE.marking({ image, pixelAt, data, settings: settings(), classmates: ctx.classmates ?? [] }); } catch (e) { swReportError(e); }
+    // A reply that Schoolwijs refuses also ends the sheet, so never reply twice.
+    sw.reply({ sheet: id, learner: null, answers: [], ...marked }).catch(swReportError);
+  });
+}
+const swRequestHandler = { print: swPrintRequest, marking: swMarkingRequest }[ctx.request?.type];
+/** Without exit(), the teacher (leerkracht) waits for an answer that never comes. */
+async function swAnswerRequest() {
+  try { await swRequestHandler(ctx.request); } catch (e) { swReportError(e); sw.exit(); }
 }
 
 // One group of choices on the start screen. With multiple, all parts are often on: the first tap then chooses only that part, because a
@@ -2781,7 +2957,7 @@ function swIsText(what, x) {
 // The app cannot assess the answer: Schoolwijs gets the error, and the learner goes on. The question does not count, so another one
 // comes in its place. At the second chance the first mistake already counts, so then the question keeps its place.
 function swAssessFailed(item, error) {
-  if (window.reportError) window.reportError(error); else registerError(error?.message ?? error);
+  swReportError(error);
   if (!state.explore) { if (state.hintFor === item.id) sw.progress(state.step, questionCount()); else state.shown--; }
   state.hintFor = null;
   $('panel').querySelectorAll('button, input').forEach((x) => { x.disabled = true; });
@@ -3159,10 +3335,11 @@ if (SW_HEADER.title === false) $('eyebrow').hidden = true;
 swSetLayout();
 $('startButton').addEventListener('click', startSeries);
 document.title = EXERCISE.title;
-await Promise.all([swWaitForVoices(), swWaitForFonts()]);
+if (!swRequestHandler) await Promise.all([swWaitForVoices(), swWaitForFonts()]);
 
-if (SHOT === 'start') showStart();
-else if (SHOT === 'print' || ctx.request?.type === 'print') showPrint(false);
+if (swRequestHandler) { /* nobody sees the app */ }
+else if (SHOT === 'start') showStart();
+else if (SHOT === 'print') { showStart(); $('printButton')?.click(); }
 else if (SHOT === 'voorbeeld' || SHOT === 'vraag') await startSeries();
 else if (SHOT === 'juist') {
   // correct at the first attempt: the short confirmation (in the test modes the engine does not continue by itself), or with read the feedback
@@ -3190,6 +3367,7 @@ if (SHOT) window.__swSpoken = swSpokenList();
 if (!swOffered) swOfferExplore(EXERCISE.skills[0], 1, 'vraag');
 html.dataset.swShotReady = '1';
 sw.ready();
+if (swRequestHandler) swAnswerRequest();
 </script>
 </body>
 </html>
