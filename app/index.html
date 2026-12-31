@@ -987,7 +987,7 @@ const EXERCISE = {
     const answers = questions.map(({ item, front, back, choices }, row) => {
       const y = SHEET.rowY(row), ink = choices.map((_, i) => colorIn(image, pixelAt, SHEET.choiceX(i), y));
       const colored = choices.filter((_, i) => ink[i] > 0.2), isClear = colored.length < 2 && !ink.some((dark) => dark > 0.08 && dark <= 0.2);
-      const verdict = !isClear ? 'unsure' : !colored.length ? 'empty' : colored[0] === back ? 'right' : 'wrong';
+      const verdict = !isClear ? 'unsure' : !colored.length ? 'empty' : colored[0] === back ? 'correct' : 'wrong';
       // Only the choices, because the teacher sees the question as text, next to this part of the picture.
       const answer = { item: item.id, skills: [item.skill], prompt: front, expected: back, verdict, area: { x: SHEET.choiceX(0) - 3, y: y - 3, w: SHEET.choiceX(3) - SHEET.choiceX(0), h: SHEET.box + 6 } };
       return verdict === 'wrong' ? { ...answer, response: colored[0] } : answer;

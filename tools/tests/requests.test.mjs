@@ -107,7 +107,7 @@ function picture(colored) {
 describe('the request marking (nakijken)', { skip }, () => {
   const changes = { classmates, settings: { skills: ['ordenen'] } };
 
-  test('reads a sheet that the demo made: whose it is, and what is right, wrong, empty or unsure', async () => {
+  test('reads a sheet that the demo made: whose it is, and what is correct, wrong, empty or unsure', async () => {
     const { codes: [data] } = await ask(sheetRequest, { changes }), map = [3, 0, 0, 0, 3, 0, 0, 0];
     const image = picture([...Array.from({ length: 10 }, (_, row) => [row, 0]), [11, 0], [11, 2]]);
     const otherQuestions = data.slice(0, -1) + (data.endsWith('1') ? '0' : '1');
@@ -117,7 +117,7 @@ describe('the request marking (nakijken)', { skip }, () => {
     assert.deepEqual([sheet, learner, answers.length], ['s1', 'a', 12]);
     for (const { prompt, expected, verdict, response } of answers.slice(0, 10)) {
       const chosen = /\d+/.exec(prompt)[0];
-      assert.deepEqual([verdict, response], chosen === expected ? ['right', undefined] : ['wrong', chosen]);
+      assert.deepEqual([verdict, response], chosen === expected ? ['correct', undefined] : ['wrong', chosen]);
     }
     assert.deepEqual(answers.slice(10).map((a) => a.verdict), ['empty', 'unsure']);
     assert.deepEqual(answers[0].area, { x: 93, y: 61, w: 90, h: 12 });

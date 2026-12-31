@@ -461,7 +461,7 @@ Houd deze plaatsen wit, want daar komt de code van Schoolwijs:
 | `settings`, `classmates` | De instellingen van de taak, en de leerlingen die ze kregen |
 
 - `learner` is de `id` van de leerling, of `null` als de app niet weet van wie het blad is.
-- `answers` heeft hoogstens 100 antwoorden: `{ item, skills, prompt, expected, verdict, response?, errorType?, area }`. `prompt` is de vraag, in hoogstens 40 tekens. `verdict` is `'right'`, `'wrong'`, `'empty'` of `'unsure'`. `response` en `errorType` zijn er enkel bij `'wrong'`.
+- `answers` heeft hoogstens 100 antwoorden: `{ item, skills, prompt, expected, verdict, response?, errorType?, area }`. `prompt` is de vraag, in hoogstens 40 tekens. `verdict` is `'correct'`, `'wrong'`, `'empty'` of `'unsure'`. `response` en `errorType` zijn er enkel bij `'wrong'`.
 - `area` is `{ x, y, w, h }` in mm. Schoolwijs toont dat stuk van de foto aan de leerkracht. Bij `'unsure'` beslist de leerkracht.
 - Zet in `data` alles wat de vragen vastlegt, zoals een startgetal. Reken niet op `scores`: die veranderen tussen het afdrukken en het nakijken.
 - Zet er ook iets in waaraan je een blad van een vorige versie van je app herkent. De demo bewaart een controlegetal van de vragen, en geeft `null` als het niet klopt.
