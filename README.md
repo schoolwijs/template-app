@@ -430,9 +430,9 @@ Een klas kan je vragen ook op papier maken. De motor maakt twee soorten PDF's: d
 
 #### Een blad dat de app nakijkt
 
-Je app kan ook voor elke leerling een blad maken, en het nakijken op een foto. Schoolwijs zoekt het blad op de foto, en leest van wie en van welke taak het is. Je app zegt enkel wat er juist en fout is. De demo toont de twee functies die je daarvoor schrijft: de leerling kleurt er een vakje bij elke vraag.
+Je app kan ook voor elke leerling een blad maken, en het nakijken op een foto. Schoolwijs zoekt het blad op de foto, en leest van welke taak het is. Je app zegt van wie het blad is, en wat er juist en fout is. De demo toont de twee functies die je daarvoor schrijft: de leerling kleurt er een vakje bij elke vraag.
 
-> `check.mjs` van Schoolwijs kent het verzoek `marking` nog niet. Daarom staat het nog niet in `requests` van de demo.
+Zet daarvoor `"requests": ["print", "marking"]` en `"results"` in `uses` in `schoolwijs.json`. Schoolwijs geeft enkel bladen aan een app die het team goedkeurde.
 
 `print.sheet({ … })` tekent één blad op een lege A4-pagina. Ze geeft een tekst van hoogstens 170 keer `0` of `1`, waarmee `marking` de vragen terugvindt. De motor zet die in de code op het blad.
 

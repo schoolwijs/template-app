@@ -21,7 +21,8 @@
     "results"
   ],
   "requests": [
-    "print"
+    "print",
+    "marking"
   ],
   "errorTypes": {
     "kleinste-gekozen": "Kleinste in plaats van grootste gekozen",
