@@ -120,7 +120,7 @@ describe('the request marking (nakijken)', { skip }, () => {
       assert.deepEqual([verdict, response], chosen === expected ? ['right', undefined] : ['wrong', chosen]);
     }
     assert.deepEqual(answers.slice(10).map((a) => a.verdict), ['empty', 'unsure']);
-    assert.deepEqual(answers[0].area, { x: 26, y: 61, w: 160, h: 12 });
+    assert.deepEqual(answers[0].area, { x: 93, y: 61, w: 90, h: 12 });
     assert.deepEqual(replies[1], nobody('s2'), 'the questions of another version');
   });
 
