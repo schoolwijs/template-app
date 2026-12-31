@@ -199,9 +199,3 @@ test('a worksheet (invulblad) comes as often as asked, and the answers once at t
   assert.deepEqual(pages.map((page) => headings.findIndex((heading) => has(page, heading))), [0, 1, 0, 1, 0, 1, 2, 3]);
   assert.ok(has(pages[0], '× 2') && has(pages[1], '+ 2') && has(pages[6], '× 2') && has(pages[7], '+ 2'));
 });
-
-test('a worksheet and its answers have the name of the learner', async () => {
-  const { pages, library } = recordTexts();
-  await helpers.swBuildWorksheetPdf(library, { title: 'Tafels', presetId: '2x15', sets: [{ name: 'Amina', items: items(30) }, { name: 'Bram', items: items(30) }] });
-  assert.deepEqual(pages.map((page) => [page.find((t) => ['Amina', 'Bram'].includes(t.text)).text, has(page, 'Verbetersleutel')]), [['Amina', false], ['Bram', false], ['Amina', true], ['Bram', true]]);
-});

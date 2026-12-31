@@ -1026,7 +1026,7 @@ const EXERCISE = {
      the skills that had too few get their turn, in the order of the learning path
    ============================================================================ */
 // The version of part 4 and TEMPLATE-COMPONENTS. An app takes it over with tools/upgrade_motor.mjs. Raise it when you change them.
-const SW_ENGINE_VERSION = 17;
+const SW_ENGINE_VERSION = 18;
 const LEVEL_UP = 3, LEVEL_DOWN = 2, MASTERED = 3, RETRY_AFTER = 3, MAX_RETRY = 2;
 // EXERCISE.retry = { max }: how often a wrong item comes back in the series (default 2).
 const retryMax = () => EXERCISE.retry?.max ?? MAX_RETRY;
@@ -2377,8 +2377,8 @@ async function swBuildCardsPdf(PDFLib, { title, subtitle = '', presetId = '5x9',
   return doc.save(SW_PDF_AT_ONCE);
 }
 
-/** `sets` as for the cards. The file has all pages, `copies` times, and then the answers (verbetersleutel) of each page once. */
-async function swBuildWorksheetPdf(PDFLib, { title, subtitle = '', presetId = '2x15', items = [], sets = [{ items }], copies = 1, includeKey = true, accent = '#28543e' }) {
+/** The file has all pages, `copies` times, and then the answers (verbetersleutel) of each page once. */
+async function swBuildWorksheetPdf(PDFLib, { title, subtitle = '', presetId = '2x15', items = [], copies = 1, includeKey = true, accent = '#28543e' }) {
   const p = SW_WORKSHEET_PRESETS[presetId] ?? SW_WORKSHEET_PRESETS['2x15'];
   const { PDFDocument, StandardFonts, rgb } = PDFLib;
   const doc = await PDFDocument.create();
@@ -2400,9 +2400,9 @@ async function swBuildWorksheetPdf(PDFLib, { title, subtitle = '', presetId = '2
 
   const safeTitle = swPdfText(title || 'Invulblad');
   const safeSub = swPdfText(subtitle);
-  const pages = swPagesOf(sets, p.cols * p.rows);
+  const pages = swPagesOf([{ items }], p.cols * p.rows);
 
-  const drawPage = async ({ name, number, count, slice }, isKey) => {
+  const drawPage = ({ number, count, slice }, isKey) => {
     const page = doc.addPage([pageW, pageH]);
     const what = `${isKey ? 'Verbetersleutel' : 'Invulblad'}${count > 1 ? ` ${number}` : ''}`;
     const barH = 11 * SW_MM;
@@ -2418,12 +2418,10 @@ async function swBuildWorksheetPdf(PDFLib, { title, subtitle = '', presetId = '2
     }
 
     const metaY = (SW_A4_H_MM - 33) * SW_MM;
-    const nameAt = { x: gx + 14 * SW_MM, y: metaY, width: 98 * SW_MM, size: 13, font: fontBold, color: inkColor };
-    if (name || !isKey) page.drawText('Naam:', { x: gx, y: metaY, size: 10.5, font: fontBold, color: inkColor });
-    else page.drawText('Antwoorden ter controle (zelfde volgorde als het invulblad).', { x: gx, y: metaY, size: 9.5, font: fontReg, color: mutedColor });
-    if (name) await swDrawName(page, name, nameAt);
-    if (!isKey) {
-      if (!name) page.drawLine({ start: { x: nameAt.x, y: metaY - 1 }, end: { x: nameAt.x + nameAt.width, y: metaY - 1 }, color: lineColor, thickness: 0.7 });
+    if (isKey) page.drawText('Antwoorden ter controle (zelfde volgorde als het invulblad).', { x: gx, y: metaY, size: 9.5, font: fontReg, color: mutedColor });
+    else {
+      page.drawText('Naam:', { x: gx, y: metaY, size: 10.5, font: fontBold, color: inkColor });
+      page.drawLine({ start: { x: gx + 14 * SW_MM, y: metaY - 1 }, end: { x: gx + 112 * SW_MM, y: metaY - 1 }, color: lineColor, thickness: 0.7 });
       page.drawText('Datum:', { x: gx + 120 * SW_MM, y: metaY, size: 10.5, font: fontBold, color: inkColor });
       page.drawLine({ start: { x: gx + 136 * SW_MM, y: metaY - 1 }, end: { x: gx + gw, y: metaY - 1 }, color: lineColor, thickness: 0.7 });
     }
@@ -2462,8 +2460,8 @@ async function swBuildWorksheetPdf(PDFLib, { title, subtitle = '', presetId = '2
     page.drawText(footRight, { x: gx + gw - frW, y: 8.2 * SW_MM, size: 7.5, font: fontReg, color: mutedColor });
   };
 
-  for (let i = 0; i < copies; i++) for (const page of pages) await drawPage(page, false);
-  if (includeKey) for (const page of pages) await drawPage(page, true);
+  for (let i = 0; i < copies; i++) for (const page of pages) drawPage(page, false);
+  if (includeKey) for (const page of pages) drawPage(page, true);
   return doc.save(SW_PDF_AT_ONCE);
 }
 /* <<< PRINT-PDF */
@@ -2510,16 +2508,20 @@ function cleanUp() { while (cleanups.length) { try { cleanups.pop()(); } catch (
 
 const swCanPrint = () => Boolean(EXERCISE.print && typeof EXERCISE.print.makeItems === 'function' && window.PDFLib);
 const swPrintRnd = () => makeRnd(SHOT ? 12345 : ((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0));
-/** The PDF of a kind ('cards' or 'worksheet'), with the settings of now: for the class, or with a set (pakje) for each of the learners (leerlingen). */
+/** The PDF of a kind ('cards' or 'worksheet'), with the settings of now. Only cards can come in a set (pakje) for each of the learners (leerlingen). */
 function swMakePdf({ kind, preset, pages = 1, copies = 1, includeKey = true, learners = [null] }) {
   const cfg = EXERCISE.print, chosen = settings(), isCards = kind === 'cards';
   const { cols, rows } = (isCards ? SW_CARD_PRESETS : SW_WORKSHEET_PRESETS)[preset];
   const rnd = swPrintRnd();
-  const sets = learners.map((learner) => ({ name: learner?.alias, items: cfg.makeItems(chosen, { count: cols * rows * pages, kind, preset, rnd, scores: learner?.scores }) }));
-  if (sets.some(({ items }) => !items?.length)) throw new Error('EXERCISE.print.makeItems gaf geen opgaven');
+  const itemsFor = (learner) => {
+    const items = cfg.makeItems(chosen, { count: cols * rows * pages, kind, preset, rnd, scores: learner?.scores });
+    if (!items?.length) throw new Error('EXERCISE.print.makeItems gaf geen opgaven');
+    return items;
+  };
   const accent = getComputedStyle(html).getPropertyValue('--app-accent').trim() || undefined;
-  const options = { title: cfg.pdfTitle || EXERCISE.title, subtitle: cfg.describe?.(chosen), presetId: preset, sets, accent };
-  return isCards ? swBuildCardsPdf(window.PDFLib, options) : swBuildWorksheetPdf(window.PDFLib, { ...options, copies, includeKey });
+  const options = { title: cfg.pdfTitle || EXERCISE.title, subtitle: cfg.describe?.(chosen), presetId: preset, accent };
+  if (!isCards) return swBuildWorksheetPdf(window.PDFLib, { ...options, items: itemsFor(null), copies, includeKey });
+  return swBuildCardsPdf(window.PDFLib, { ...options, sets: learners.map((learner) => ({ name: learner?.alias, items: itemsFor(learner) })) });
 }
 const SW_PDF_NAMES = { cards: 'drilkaartjes', worksheet: 'invulblad', sheet: 'bladen' };
 function swGivePdf(bytes, kind) {
