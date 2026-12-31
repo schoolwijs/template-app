@@ -33,6 +33,12 @@ describe('the request print in a frame that nobody sees', { skip }, () => {
     });
   }
 
+  test('puts the questions of a worksheet in the columns that the app chooses', async () => {
+    const edit = (text) => logged(first("EXERCISE.print.worksheetPreset = '3x15';")(text));
+    const { calls } = await ask(worksheet, { edit, changes: { settings: { skills: ['ordenen'] } } });
+    assert.equal(calls[1], 'makeItems [1,{"count":45,"kind":"worksheet","preset":"3x15"}]');
+  });
+
   test('makes a set (pakje) for each learner (leerling), with what they find hard', async () => {
     const { calls, pdfs } = await ask(cards, { edit: logged, changes: { classmates }, scores: { a: { 'v2-46-42': [0, 1] } } });
     const got = (scores) => `makeItems [4,${JSON.stringify({ count: 45, kind: 'cards', preset: '5x9', scores })}]`;

@@ -419,7 +419,7 @@ Een klas kan je vragen ook op papier maken. De motor maakt twee soorten PDF's: d
 | `describe(settings)` | Niet verplicht: de keuzes in woorden, zoals "Tafel van 3". Die tekst staat bovenaan het blad. |
 | `pdfTitle` | Niet verplicht: de titel op het blad. Standaard is dat `EXERCISE.title`. |
 | `filename(settings, kind)` | Niet verplicht: de naam van het bestand |
-| `worksheetPresets`, `defaultWorksheetPreset` | Niet verplicht: `'2x15'` (30 vragen op een invulblad) of `'3x15'` (45). Kies `'2x15'` bij lange vragen, zoals in de demo. |
+| `worksheetPreset` | Niet verplicht: `'2x15'` (30 vragen op een invulblad) of `'3x15'` (45). Standaard is dat `'2x15'`. Kies `'3x15'` enkel bij korte vragen. |
 
 **Schoolwijs vraagt de PDF.** Een leerkracht of een gast kiest in Schoolwijs wat er op papier komt. Schoolwijs start je app dan met het verzoek `print`, zonder ze te tonen. De motor maakt meteen de PDF, en je hebt daar geen code voor nodig. Lukt het niet, dan meldt de motor de fout en sluit hij de app. Schoolwijs zegt dan dat het niet lukte.
 

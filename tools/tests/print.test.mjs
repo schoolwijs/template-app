@@ -79,33 +79,13 @@ test('swBuildCardsPdf builds valid duplex A4 PDFs for 1 and 2 sheets', async () 
   assert.equal(doc2.getPageCount(), 4);
 });
 
-test('swBuildWorksheetPdf builds valid A4 worksheets with and without answer key', async () => {
-  const items = Array.from({ length: 45 }, (_, i) => ({
-    front: `${i + 1} × 2 = .`,
-    worksheet: `${i + 1} × 2 =`,
-    back: String((i + 1) * 2),
-  }));
-
-  const withKey = await helpers.swBuildWorksheetPdf(PDFLib, {
-    title: 'Tafeltrainer',
-    subtitle: 'Tafel van 2',
-    presetId: '3x15',
-    items,
-    includeKey: true,
-    accent: '#28543e',
-  });
-  assert.equal(new TextDecoder().decode(withKey.slice(0, 5)), '%PDF-');
-  assert.equal((await PDFLib.PDFDocument.load(withKey)).getPageCount(), 2);
-
-  const noKey = await helpers.swBuildWorksheetPdf(PDFLib, {
-    title: 'Tafeltrainer',
-    subtitle: 'Tafel van 2',
-    presetId: '2x15',
-    items: items.slice(0, 30),
-    includeKey: false,
-  });
-  assert.equal(new TextDecoder().decode(noKey.slice(0, 5)), '%PDF-');
-  assert.equal((await PDFLib.PDFDocument.load(noKey)).getPageCount(), 1);
+test('swBuildWorksheetPdf builds an A4 page with the questions, and one with the answers', async () => {
+  for (const [presetId, count] of [['3x15', 45], ['2x15', 30]]) {
+    const items = Array.from({ length: count }, (_, i) => ({ front: `${i + 1} × 2 = .`, worksheet: `${i + 1} × 2 =`, back: String((i + 1) * 2) }));
+    const bytes = await helpers.swBuildWorksheetPdf(PDFLib, { title: 'Tafeltrainer', subtitle: 'Tafel van 2', presetId, items, accent: '#28543e' });
+    assert.equal(new TextDecoder().decode(bytes.slice(0, 5)), '%PDF-');
+    assert.equal((await PDFLib.PDFDocument.load(bytes)).getPageCount(), 2);
+  }
 });
 
 test('swDrawSchoolwijsBrand draws the Schoolwijs owl and schoolwijs.be vector wordmark', () => {

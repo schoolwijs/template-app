@@ -898,7 +898,6 @@ const EXERCISE = {
   },
   // Cards (drilkaartjes) and worksheets (invulbladen), with vendor/pdf-lib.min.js (README.md, "Op papier").
   print: {
-    worksheetPresets: ['2x15'],
     describe: ({ skills }) => skills.map((s) => SKILL_LABELS[s]).join(', '),
     // Exactly `count` questions. `front` asks, `back` answers. `scores` has the last scores of one learner (leerling) for each item
     // (opgave), the oldest first: every second question is then one that went wrong the last time, as long as there are.
@@ -2098,14 +2097,14 @@ const SW_MM = 72 / 25.4;
 const SW_A4_W_MM = 210;
 const SW_A4_H_MM = 297;
 const SW_CARD_PRESETS = {
-  '5x9': { cols: 5, rows: 9, label: 'Compact 5×9 (45)', fontSize: 13.5, answerFontSize: 16 },
-  '4x8': { cols: 4, rows: 8, label: 'Standaard 4×8 (32)', fontSize: 15, answerFontSize: 18 },
-  '3x6': { cols: 3, rows: 6, label: 'Groot 3×6 (18)', fontSize: 18.5, answerFontSize: 22 },
-  '2x5': { cols: 2, rows: 5, label: 'Extra groot 2×5 (10)', fontSize: 23, answerFontSize: 28 },
+  '5x9': { cols: 5, rows: 9, fontSize: 13.5, answerFontSize: 16 },
+  '4x8': { cols: 4, rows: 8, fontSize: 15, answerFontSize: 18 },
+  '3x6': { cols: 3, rows: 6, fontSize: 18.5, answerFontSize: 22 },
+  '2x5': { cols: 2, rows: 5, fontSize: 23, answerFontSize: 28 },
 };
 const SW_WORKSHEET_PRESETS = {
-  '2x15': { cols: 2, rows: 15, label: '2 kolommen (30)', fontSize: 13.5 },
-  '3x15': { cols: 3, rows: 15, label: '3 kolommen (45)', fontSize: 12 },
+  '2x15': { cols: 2, rows: 15, fontSize: 13.5 },
+  '3x15': { cols: 3, rows: 15, fontSize: 12 },
 };
 const SW_BRAND_OWL_EARS = 'M22 34L34 50M98 34L86 50';
 const SW_BRAND_OWL_BEAK = 'M53 72L67 72L60 82Z';
@@ -2336,7 +2335,7 @@ async function swBuildCardsPdf(PDFLib, { title, subtitle = '', presetId = '5x9',
 }
 
 /** The file has all pages, `copies` times, and then the answers (verbetersleutel) of each page once. */
-async function swBuildWorksheetPdf(PDFLib, { title, subtitle = '', presetId = '2x15', items = [], copies = 1, includeKey = true, accent = '#28543e' }) {
+async function swBuildWorksheetPdf(PDFLib, { title, subtitle = '', presetId = '2x15', items = [], copies = 1, accent = '#28543e' }) {
   const p = SW_WORKSHEET_PRESETS[presetId] ?? SW_WORKSHEET_PRESETS['2x15'];
   const { PDFDocument, StandardFonts, rgb } = PDFLib;
   const doc = await PDFDocument.create();
@@ -2419,7 +2418,7 @@ async function swBuildWorksheetPdf(PDFLib, { title, subtitle = '', presetId = '2
   };
 
   for (let i = 0; i < copies; i++) for (const page of pages) drawPage(page, false);
-  if (includeKey) for (const page of pages) drawPage(page, true);
+  for (const page of pages) drawPage(page, true);
   return doc.save(SW_PDF_AT_ONCE);
 }
 /* <<< PRINT-PDF */
@@ -2465,9 +2464,9 @@ function showScreen(id) {
 function cleanUp() { while (cleanups.length) { try { cleanups.pop()(); } catch (e) { console.warn(e); } } keyChoice = null; swStopSpeaking(); sw.item?.(null); }
 
 const swCanPrint = () => Boolean(EXERCISE.print && typeof EXERCISE.print.makeItems === 'function' && window.PDFLib);
-const swPrintRnd = () => makeRnd(SHOT ? 12345 : ((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0));
+const swPrintRnd = () => makeRnd((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0);
 /** The PDF of a kind ('cards' or 'worksheet'), with the settings of now. Only cards can come in a set (pakje) for each of the learners (leerlingen). */
-function swMakePdf({ kind, preset, pages = 1, copies = 1, includeKey = true, learners = [null] }) {
+function swMakePdf({ kind, preset, pages, copies, learners }) {
   const cfg = EXERCISE.print, chosen = settings(), isCards = kind === 'cards';
   const { cols, rows } = (isCards ? SW_CARD_PRESETS : SW_WORKSHEET_PRESETS)[preset];
   const rnd = swPrintRnd();
@@ -2478,7 +2477,7 @@ function swMakePdf({ kind, preset, pages = 1, copies = 1, includeKey = true, lea
   };
   const accent = getComputedStyle(html).getPropertyValue('--app-accent').trim() || undefined;
   const options = { title: cfg.pdfTitle || EXERCISE.title, subtitle: cfg.describe?.(chosen), presetId: preset, accent };
-  if (!isCards) return swBuildWorksheetPdf(window.PDFLib, { ...options, items: itemsFor(null), copies, includeKey });
+  if (!isCards) return swBuildWorksheetPdf(window.PDFLib, { ...options, items: itemsFor(null), copies });
   return swBuildCardsPdf(window.PDFLib, { ...options, sets: learners.map((learner) => ({ name: learner?.alias, items: itemsFor(learner) })) });
 }
 const SW_PDF_NAMES = { cards: 'drilkaartjes', worksheet: 'invulblad', sheet: 'bladen' };
@@ -2486,8 +2485,6 @@ function swGivePdf(bytes, kind) {
   const name = EXERCISE.print.filename?.(settings(), kind) ?? `${SW_VARIANT ?? 'oefening'}-${SW_PDF_NAMES[kind]}`;
   return sw.print.pdf({ bytes, filename: name.toLowerCase().endsWith('.pdf') ? name : `${name}.pdf` });
 }
-const swWorksheetPresets = () => (EXERCISE.print.worksheetPresets?.length ? EXERCISE.print.worksheetPresets : ['2x15', '3x15']).filter((id) => SW_WORKSHEET_PRESETS[id]);
-const swWorksheetPreset = () => { const ids = swWorksheetPresets(), own = EXERCISE.print.defaultWorksheetPreset; return ids.includes(own) ? own : ids[0]; };
 
 // ---------- Requests (verzoeken): what Schoolwijs asks the app to make ----------
 // Nobody sees the app then. So it draws nothing, and waits for no click and no requestAnimationFrame: a hidden frame gets none.
@@ -2518,7 +2515,7 @@ async function swMakeSheets(learners) {
 async function swPrintRequest({ kind, perPage, pages, copies }) {
   if (!swCanPrint()) throw new Error('EXERCISE.print of vendor/pdf-lib.min.js ontbreekt');
   if (kind === 'sheet' && EXERCISE.print.sheet && ctx.classmates) return swGivePdf(await swMakeSheets(await swLearners()), kind);
-  const presets = { cards: Object.keys(SW_CARD_PRESETS).find((id) => SW_CARD_PRESETS[id].cols * SW_CARD_PRESETS[id].rows === perPage), worksheet: swWorksheetPreset() };
+  const presets = { cards: Object.keys(SW_CARD_PRESETS).find((id) => SW_CARD_PRESETS[id].cols * SW_CARD_PRESETS[id].rows === perPage), worksheet: EXERCISE.print.worksheetPreset ?? '2x15' };
   if (!presets[kind]) throw new Error(`Dit kan niet op papier: ${JSON.stringify(ctx.request)}`);
   await swGivePdf(await swMakePdf({ kind, preset: presets[kind], pages, copies, learners: await swLearners() }), kind);
 }
