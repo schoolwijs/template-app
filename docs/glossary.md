@@ -28,7 +28,7 @@ Voeg een rij toe voor elke nieuwe term. Een app die van dit sjabloon start, kan 
 | keuze | `choice` | Wat een leerkracht in de app zelf koos bij het geven van een taak |
 | speler | `Player` | De pagina van het portaal rond een app die draait |
 | verkennen | `explore` | In "Probeer zelf" springt een leerkracht naar een deel van een app, zoals een vaardigheid, een niveau of een uitleg. De app biedt de keuzes aan. Verkennen geeft geen leerbewijs en geen XP. |
-| nepspeler | `localPlayer` | De speler op je eigen computer, met een nep-API: `npm run local-player`. Daarmee speel je de apps in een map, zonder account, database of upload. |
+| nepspeler | `localPlayer` | De speler op je eigen computer, met een fake API: `npm run local-player`. Daarmee speel je de apps in een map, zonder account, database of upload. |
 | bridge | `bridge` | De berichten tussen een app en Schoolwijs |
 | digibord | `classroom` | De leerkracht toont een app aan de hele klas. Dat geeft geen XP. |
 | leerling | `learner` | |
