@@ -24,6 +24,7 @@ Voeg een rij toe voor elke nieuwe term. Een app die van dit sjabloon start, kan 
 | leerbewijs | `evidence` | Wat een app meldt over de antwoorden van een leerling |
 | mijlpaal | `milestone` | Een prestatie die een app één keer beloont. Van een app zonder vaardigheden toont Resultaten de mijlpalen. |
 | voorkeuren | `preferences` | Hoe een leerling graag leest en oefent, zoals met grotere letters. |
+| gids | `guide` | Wie een leerling zegt wat te doen, of een tip of uitleg geeft. Achter de knop bovenaan antwoordt de gids op vragen over de pagina. Nu is dat de uil. Een app toont de gids met `<sw-guide>`. |
 | taak | `assignment` | Iets dat een leerkracht aan leerlingen geeft om te doen, met of zonder app, op een toestel of op papier. Een taak is voor een klas of een deel van de leerlingen, en kan een einddatum hebben. Elke leerling maakt de taak één keer. Geeft de leerkracht de taak een naam, dan ziet de leerling die. |
 | keuze | `choice` | Wat een leerkracht in de app zelf koos bij het geven van een taak |
 | speler | `Player` | De pagina van het portaal rond een app die draait |

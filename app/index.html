@@ -518,7 +518,7 @@ main.app:where([data-layout='podium']) #start .picture { background: var(--app-s
 .sw-advance-layer { position: fixed; inset: 0; z-index: 60; }
 .choices-grid .sw-tile.mark-good .key { background: var(--good); color: #fff; }
 .choices-grid .sw-tile.mark-wrong .key { background: var(--wrong); color: #fff; }
-.hint-box { margin: 0; padding: .5rem .85rem; border-radius: min(var(--sw-radius-sm), var(--app-corner)); background: var(--sw-lavender); color: var(--app-accent); }
+.hint-box { --sw-guide-size: 2.3em; display: block; max-width: none; min-height: 0; margin: 0; padding: .5rem .85rem; border-radius: min(var(--sw-radius-sm), var(--app-corner)); background: var(--sw-lavender); color: var(--app-accent); }
 
 /* read aloud and listen */
 .read-aloud { flex: none; display: inline-grid; place-items: center; width: 2.4rem; height: 2.4rem; margin-right: .4rem; vertical-align: middle; border: 2px solid var(--app-border); border-radius: 50%; background: var(--app-card); color: var(--app-accent); cursor: pointer; }
@@ -562,7 +562,7 @@ html[data-sw-reading='dyslexia'] :is(.question, .feedback, .feedback-reserve, .e
   #practice[data-reserve='off']:is([data-phase='tip'], [data-phase='feedback']) .panel .question-sub { display: none; }
   #start .sw-tile { min-height: 2.75rem; padding: .3rem .8rem; font-size: 1rem; }
   #start .picture { max-height: 22vh; }
-  .hint-box { padding: .35rem .65rem; line-height: 1.3; }
+  .hint-box { --sw-guide-size: 1.9em; padding: .35rem .65rem; line-height: 1.3; }
   .sort.is-rows .bins { grid-template-columns: minmax(0, 1fr); gap: .4rem; }
   .sort.is-rows .bin { flex-direction: row; align-items: center; padding: .3rem .45rem; }
   .sort.is-rows .bin-title { flex: 0 0 auto; min-width: 4.5rem; max-width: 40%; text-align: left; }
@@ -983,7 +983,7 @@ const EXERCISE = {
      the skills that had too few get their turn, in the order of the learning path
    ============================================================================ */
 // The version of part 4 and TEMPLATE-COMPONENTS. An app takes it over with tools/upgrade_motor.mjs. Raise it when you change them.
-const SW_ENGINE_VERSION = 18;
+const SW_ENGINE_VERSION = 19;
 const LEVEL_UP = 3, LEVEL_DOWN = 2, MASTERED = 3, RETRY_AFTER = 3, MAX_RETRY = 2;
 // EXERCISE.retry = { max }: how often a wrong item comes back in the series (default 2).
 const retryMax = () => EXERCISE.retry?.max ?? MAX_RETRY;
@@ -2733,10 +2733,11 @@ function showQuestion(item, hint = null, previous = hint ? state.previousRespons
   measureOverflow(!hint && previous == null); // the same question again (the second chance) keeps the letter size
 }
 
-// A hint box under the question, or under its explanation. reserve: an invisible box that only keeps the space. into: the
-// element that holds that invisible box (the .feedback-slot), instead of the place under the question.
+// A hint box under the question, or under its explanation. Schoolwijs draws the guide (gids) in it (<sw-guide>).
+// reserve: an invisible box that only keeps the space. into: the element that holds that invisible box (the .feedback-slot),
+// instead of the place under the question.
 function swHintBox(hint, reserve = false, into = null) {
-  const t = document.createElement('p'); t.className = 'hint-box'; t.innerHTML = `<strong>Nog niet. Tip:</strong> ${hint}`;
+  const t = document.createElement('sw-guide'); t.className = 'hint-box'; t.innerHTML = `<strong>Nog niet. Tip:</strong> ${hint}`;
   if (reserve) { t.classList.add('is-reserve'); t.setAttribute('aria-hidden', 'true'); t.inert = true; }
   if (into) { t.classList.add('is-shared'); into.append(t); return; }
   const panel = $('panel'), anchor = panel.querySelector('.question-sub') ?? panel.querySelector('.question');
