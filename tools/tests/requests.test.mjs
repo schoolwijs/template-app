@@ -9,7 +9,7 @@ const { PDFDocument } = createRequire(import.meta.url)(fileURLToPath(new URL('..
 const skip = HAS_CHROME ? false : `Chrome not found at ${CHROME} (set CHROME_BIN)`;
 const cards = { type: 'print', kind: 'cards', perPage: 45, pages: 1 };
 const worksheet = { type: 'print', kind: 'worksheet', pages: 1, copies: 3 };
-const classmates = [{ id: 'a', alias: 'Amina', avatar: '' }, { id: 'b', alias: 'Łukasz', avatar: '' }];
+const classmates = [{ id: 'a', alias: 'Amina', face: 'data:,' }, { id: 'b', alias: 'Łukasz', face: 'data:,' }];
 /** Runs this code after the exercise and before the engine. */
 const first = (code) => (text) => text.replace('const sw = await connectToSchoolwijs();', () => `${code}\nconst sw = await connectToSchoolwijs();`);
 /** Tells the page around the app what makeItems gets, as errors that do no harm. */

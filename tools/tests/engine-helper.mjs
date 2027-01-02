@@ -19,7 +19,7 @@ const END_OF_ENGINE = "html.dataset.swShotReady = '1';";
 /** The context that Schoolwijs gives to a learner (leerling) in an assignment, with changes. */
 export const context = (changes = {}) => ({
   protocol: 1, app: { id: 'test', version: '1', title: 'Test' }, variant: 'sjabloon-demo-tot-1000', mode: 'learner', locale: 'nl-BE',
-  learner: { alias: 'Test', avatar: '', pseudoId: 'x' }, assignment: { id: 'a', goals: [], dueAt: null }, class: null, subject: 'wiskunde',
+  learner: { alias: 'Test', face: 'data:,', pseudoId: 'x' }, assignment: { id: 'a', goals: [], dueAt: null }, class: null, subject: 'wiskunde',
   settings: {}, preferences: { sound: false, reducedMotion: true, reading: 'default', readAloud: false }, ...changes,
 });
 
