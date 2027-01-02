@@ -421,7 +421,7 @@ Een klas kan je vragen ook op papier maken. De motor maakt twee soorten PDF's: d
 | `filename(settings, kind)` | Niet verplicht: de naam van het bestand |
 | `worksheetPreset` | Niet verplicht: `'2x15'` (30 vragen op een invulblad) of `'3x15'` (45). Standaard is dat `'2x15'`. Kies `'3x15'` enkel bij korte vragen. |
 
-**Schoolwijs vraagt de PDF.** Een leerkracht of een gast kiest in Schoolwijs wat er op papier komt. Schoolwijs start je app dan met het verzoek `print`, zonder ze te tonen. De motor maakt meteen de PDF, en je hebt daar geen code voor nodig. Lukt het niet, dan meldt de motor de fout en sluit hij de app. Schoolwijs zegt dan dat het niet lukte.
+**Schoolwijs vraagt de PDF.** Een leerkracht of een gast kiest in Schoolwijs wat er op papier komt. Schoolwijs start je app dan met de request `print`, zonder ze te tonen. De motor maakt meteen de PDF, en je hebt daar geen code voor nodig. Lukt het niet, dan meldt de motor de fout en sluit hij de app. Schoolwijs zegt dan dat het niet lukte.
 
 **Elke leerling apart.** Zet je ook `"results"` in `uses`, dan kan een leerkracht voor elke leerling andere kaartjes vragen. De motor roept `makeItems` dan op voor elke leerling, en zet de naam op elk blad. `scores` heeft per `id` van een vraag de laatste vijf scores van die leerling, de oudste eerst: `{ 'v2-46-42': [0, 1] }`. Kies daarmee wat de leerling nog moeilijk vindt. In de demo is elke tweede vraag er een die de vorige keer fout was. Krijgt iedereen hetzelfde, dan is er geen `scores`.
 
