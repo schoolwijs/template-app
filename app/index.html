@@ -2502,7 +2502,7 @@ function swGivePdf(bytes, kind) {
   return sw.print.pdf({ bytes, filename: name.toLowerCase().endsWith('.pdf') ? name : `${name}.pdf` });
 }
 
-// ---------- Requests (verzoeken): what Schoolwijs asks the app to make ----------
+// ---------- Requests: what Schoolwijs asks the app to make ----------
 // Nobody sees the app then. So it draws nothing, and waits for no click and no requestAnimationFrame: a hidden frame gets none.
 
 /** Each learner (leerling) with their scores for each item (opgave), or [null] when the whole class gets the same. */
