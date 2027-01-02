@@ -55,7 +55,7 @@ Voeg een rij toe voor elke nieuwe term. Een app die van dit sjabloon start, kan 
 | vraag | `question` | De tekst die de leerling iets vraagt, boven de bediening (`ui.question`). |
 | niveau | `level` | Een stap in moeilijkheid binnen een vaardigheid, van 1 tot `levels`. Na drie juiste antwoorden op rij ga je één niveau omhoog, na twee fouten op rij één niveau omlaag. |
 | reeks | `series` | De vragen die een leerling in één keer beantwoordt (`startSeries`). De instelling `aantal` bepaalt hoeveel. |
-| tip | `hint` | De hulp na een eerste fout antwoord |
+| tip | `hint` | De hulp bij een vraag: na een eerste fout antwoord, of vóór het antwoord als de leerling erom vraagt (`hintBefore`) |
 | tweede kans | `swSecondChance` | Na een eerste fout antwoord blijft de vraag staan, met de tip. De leerling antwoordt opnieuw. |
 | uitleg | `explanation` | De tekst die zegt waarom een antwoord juist of fout is |
 | voorbeeld | `example` | Een uitgewerkt voorbeeld vóór de vragen (`EXERCISE.example`, `showExample`) |

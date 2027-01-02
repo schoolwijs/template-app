@@ -356,7 +356,14 @@ html:not([data-sw-keyboard]) :focus-visible:not(.is-chosen) { outline: none; }
 }
 /* the feedback slot catches no click: Check under it stays usable */
 .feedback-slot { pointer-events: none; }
-.feedback-slot > .feedback { pointer-events: auto; }
+.feedback-slot > :is(.feedback, .is-early) { pointer-events: auto; }
+/* the tip that a learner (leerling) can ask before the answer: in the space that is kept for the feedback, under Check */
+.feedback-slot > .is-early { min-height: max(46px, 3em); padding-top: .75em; padding-bottom: .75em; }
+.check-row + .feedback-slot > .is-early { margin-top: calc(var(--check-height) + var(--panel-gap)); }
+@media (min-width: 800px) { /* gestapeld: the slot is next to the controls, or next to Check when the panel has no controls */
+  #practice[data-layout='gestapeld'] .feedback-slot > .is-early { margin-top: 0; }
+  #practice[data-layout='gestapeld'][data-panel='narrow'] .feedback-slot > .is-early { align-self: center; margin-left: 45%; }
+}
 /* gestapeld: a window around the whole practice area, with --app-window (and --app-window-space) in block 2b */
 #practice:where([data-layout='gestapeld']) { background: var(--app-window); padding: var(--app-window-space); border-radius: var(--app-corner); }
 
@@ -684,8 +691,9 @@ html[data-sw-reading='dyslexia'] :is(.question, .feedback, .feedback-reserve, .e
    defaults, skillLabel, startPicture, example (→ {stage, html, after?(ctx)}),
    afterAnswer(item, response, verdict, {stage, panel, ui, correct, el, classroom}) for app-specific
    reactions after the answer (show the solution, hide buttons), afterHint (the same at the second
-   chance, with the hint), afterCorrect ('read': also after a correct answer the explanation, with Next;
-   'first': only the first 2 times per skill and level),
+   chance, with the hint), hintBefore(item) (a tip that the learner can ask before the answer),
+   afterCorrect ('read': also after a correct answer the explanation, with Next; 'first': only the
+   first 2 times per skill and level),
    layout ('naast', 'gestapeld', 'podium', 'eigen'), questionOnTop, header, milestones,
    endText, chooseSkill, print and marking (questions on paper, and a sheet that the app marks),
    variants ({ '<id>': { fields } }: per variant the fields that it replaces).
@@ -887,6 +895,14 @@ const EXERCISE = {
     if (item.skill === 'sorteren') this._s?.mark((k, b) => j[k] === b);
     if (item.skill === 'aantikken') this._a?.mark((id) => Number(id) > item.limit);
   },
+  // The tip (tip) that the learner (leerling) can ask before the answer: how to start, never the answer.
+  hintBefore: (item) => ({
+    vergelijken: 'Het getal dat later komt als je telt, is het grootst.',
+    ordenen: 'Zoek eerst het kleinste getal. Zoek dan het kleinste van wat overblijft.',
+    koppelen: 'Begin met de woorden die je al kent.',
+    sorteren: 'Een even getal kun je eerlijk verdelen in twee.',
+    aantikken: `Waar staat ${item.limit} op de getallenlijn? Groter staat rechts.`,
+  })[item.skill],
   // For the automatic test (?scherm=…): a correct and a typical wrong answer (same form as the response).
   correctAnswer: (item) => item.correct,
   wrongAnswer(item) {
@@ -2424,7 +2440,7 @@ async function swBuildWorksheetPdf(PDFLib, { title, subtitle = '', presetId = '2
 /* <<< PRINT-PDF */
 
 // ---------- Series ----------
-const state = { step: 0, shown: 0, retry: [], asked: new Map(), attempts: new Map(), firstTryCorrect: 0, points: 0, answered: 0, revealed: 0, correctStreak: 0, wrongIds: [], history: [], afterExample: null, current: null, shownAt: 0, awaiting: false, choice: null, repeat: [], repeatLater: [], repeated: null, hintFor: null, hint: null, phase: null, answers: 0 };
+const state = { step: 0, shown: 0, retry: [], asked: new Map(), attempts: new Map(), firstTryCorrect: 0, points: 0, answered: 0, revealed: 0, correctStreak: 0, wrongIds: [], history: [], afterExample: null, current: null, shownAt: 0, awaiting: false, choice: null, repeat: [], repeatLater: [], repeated: null, hintFor: null, hint: null, hintAsked: null, phase: null, answers: 0 };
 // Stream (stroom) and finality (finaliteit): the settings 'stroom' ('a' or 'b') and 'finaliteit' ('doorstroom', 'dubbel' or 'arbeidsmarkt') have
 // the option 'klas' ("Zoals de klas") in the manifest, as the first option and as the default. The engine turns that value into the value of the
 // class (sw.context.class), as llms.txt advises. The app never sees 'klas'. Without a value in the class (a guest, standalone, a mixed group, a
@@ -2780,7 +2796,19 @@ function swReserveSpace(item, hint) {
     const right = EXERCISE.assess(item, EXERCISE.correctAnswer(item)), l = right.read ?? EXERCISE.afterCorrect;
     if (classroom || l === true || l === 'read' || (l === 'first' && (skillModel(item.skill).explainedCorrect?.[swLevelOf(item)] ?? 0) < SW_FIRST)) slot.append(swFeedbackBox(right, true, state.reserved.messages, false, true));
   } catch { /* the answer itself reports an error of the app */ }
+  if (!hint) swHintBefore(item, slot);
   panel.append(slot);
+}
+// EXERCISE.hintBefore(item): a tip (tip) that the learner (leerling) can ask before the answer. The button and the tip are in the
+// space of the feedback, so nothing moves. Without Schoolwijs there is no button, and the tip shows at once.
+function swHintBefore(item, slot) {
+  let text = null;
+  try { text = EXERCISE.hintBefore?.(item) ?? null; } catch (e) { registerError(e.message); }
+  if (!text) return;
+  const t = document.createElement('sw-guide'); t.className = 'hint-box is-early'; t.innerHTML = `<strong>Tip:</strong> ${text}`;
+  t.toggleAttribute('waits', state.hintAsked !== item);
+  t.addEventListener('open', () => { state.hintAsked = item; });
+  slot.append(t);
 }
 
 // The response and the correct answer go as text to Schoolwijs: the overview of the teacher shows them. An object
@@ -2812,6 +2840,9 @@ async function handleAnswer(item, response, el) {
   try { assessment = EXERCISE.assess(item, response); correct = assessment.correct ?? assessment.score === 1; } catch (e) { return swAssessFailed(item, e); }
   const withHint = state.hintFor === item.id; // second chance, with hint
   state.hintFor = null;
+  const helped = Boolean(assessment.helped) || state.hintAsked === item; // help in the app, or a tip before the answer
+  state.hintAsked = null;
+  $('panel').querySelector('.is-early')?.removeAttribute('waits');
   const exploring = Boolean(state.explore); // the teacher explores: nothing to Schoolwijs, the model stays
   let attempt = exploring ? 1 : state.attempts.get(item.id) ?? 0, messages = [];
   const shown = assessment.shown === true; // the teacher (leerkracht) showed the answer: nobody answered
@@ -2824,7 +2855,7 @@ async function handleAnswer(item, response, el) {
       if (attempt <= retryMax()) state.retry.push({ item, dueAt: state.step + RETRY_AFTER });
     }
     if (shown) state.revealed++;
-    else { state.answered++; messages = updateModel(item, correct, attempt === 1, assessment.helped); }
+    else { state.answered++; messages = updateModel(item, correct, attempt === 1, helped); }
   }
   // First alone, then a hint, then the explanation: at a first wrong attempt, the app shows a hint (if it has one).
   let hint = null;
@@ -2846,7 +2877,7 @@ async function handleAnswer(item, response, el) {
     if (advance) swAdvance(messages.length ? SW_WAIT_MESSAGE : SW_WAIT_CORRECT);
   }
   if (exploring) return;
-  if (!shown) reportAnswer({ item: item.id, skills: [item.skill], correct: correct, score: assessment.score, response: response, expected: EXERCISE.correctAnswer(item), errorType: correct ? undefined : (assessment.errorType ?? 'andere'), hints: withHint || assessment.helped ? 1 : undefined, ms: time });
+  if (!shown) reportAnswer({ item: item.id, skills: [item.skill], correct: correct, score: assessment.score, response: response, expected: EXERCISE.correctAnswer(item), errorType: correct ? undefined : (assessment.errorType ?? 'andere'), hints: withHint || helped ? 1 : undefined, ms: time });
   sw.progress(state.step - (state.hintFor ? 1 : 0), questionCount()); // at the hint, the question is not finished
   for (const m of EXERCISE.milestones ?? []) if (m.check(stats())) reportMilestone(m.id);
   save();
