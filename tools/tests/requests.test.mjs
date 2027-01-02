@@ -1,4 +1,4 @@
-// Tests of the requests (verzoeken) of Schoolwijs in the engine of app/index.html: in headless Chrome, in a frame that nobody sees.
+// Tests of the requests of Schoolwijs in the engine of app/index.html: in headless Chrome, in a frame that nobody sees.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { describe, test } from 'node:test';

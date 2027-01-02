@@ -166,7 +166,7 @@ const HOST = `<!DOCTYPE html><div hidden><iframe sandbox="allow-scripts" src="ap
 </script>`;
 
 /**
- * Gives the app a request (verzoek) of Schoolwijs in a hidden frame. Returns its calls in order, its PDFs with `bytes`, the data of its codes
+ * Gives the app a request of Schoolwijs in a hidden frame. Returns its calls in order, its PDFs with `bytes`, the data of its codes
  * and its replies. `scores` is what evidence.ofClass gives, or null when that fails. `sheets` is [{ id, data?, map?, image?: { width, height,
  * pixels (base64) } }].
  */
