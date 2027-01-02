@@ -1,7 +1,7 @@
 // The hint (tip) that the learner (leerling) can ask before the answer.
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { CHROME, HAS_CHROME, inEngine } from './engine-helper.mjs';
+import { CHROME, HAS_CHROME, context, inEngine } from './engine-helper.mjs';
 
 describe('the hint before the answer in Chrome', { skip: HAS_CHROME ? false : `Chrome not found at ${CHROME} (set CHROME_BIN)` }, () => {
   /** Keeps what goes to Schoolwijs. `ask` does what <sw-guide> does when the learner opens the hint. */
@@ -33,6 +33,13 @@ describe('the hint before the answer in Chrome', { skip: HAS_CHROME ? false : `C
   test('the hint waits again when the same question comes back in the series (reeks)', async () => {
     const r = await inEngine(`${SETUP} ask(); await wrong(); await wrong(); showQuestion(item); return early().hasAttribute('waits');`);
     assert.equal(r, true);
+  });
+
+  test('with read aloud on, a speaker reads the hint', async () => {
+    const r = await inEngine(`const said = []; speechSynthesis.getVoices = () => [{ lang: 'nl-BE', name: 'Testje' }]; speechSynthesis.speak = (u) => said.push(u.text);
+      window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+      EXERCISE.hintBefore = () => 'Begin bij <b>5</b>.'; showQuestion(state.current); $('panel').querySelector('.is-early .read-aloud').click(); return said;`, { ctx: context({ preferences: { sound: true, reducedMotion: true, reading: 'default', readAloud: true } }) });
+    assert.deepEqual(r, ['Tip: Begin bij 5.']);
   });
 
   test('an error in hintBefore does not stop the question', async () => {

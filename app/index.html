@@ -2806,6 +2806,8 @@ function swHintBefore(item, slot) {
   try { text = EXERCISE.hintBefore?.(item) ?? null; } catch (e) { registerError(e.message); }
   if (!text) return;
   const t = document.createElement('sw-guide'); t.className = 'hint-box is-early'; t.innerHTML = `<strong>Tip:</strong> ${text}`;
+  const spoken = t.textContent;
+  if (swReadAloud(SW_START_LANGUAGE, spoken)) t.prepend(swSpeaker(spoken, 'Lees de tip voor'));
   t.toggleAttribute('waits', state.hintAsked !== item);
   t.addEventListener('open', () => { state.hintAsked = item; });
   slot.append(t);
